@@ -48,3 +48,155 @@ body {
     transition: none !important;
   }
 }
+
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.grow-bar {
+  transform-origin: bottom;
+  animation: grow .8s var(--ease-ios) both;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+/* Hover effects – mouse/trackpad only */
+@keyframes ring {
+
+  0%,
+  100% {
+    transform: rotate(0)
+  }
+
+  15% {
+    transform: rotate(14deg)
+  }
+
+  30% {
+    transform: rotate(-12deg)
+  }
+
+  45% {
+    transform: rotate(9deg)
+  }
+
+  60% {
+    transform: rotate(-6deg)
+  }
+
+  75% {
+    transform: rotate(3deg)
+  }
+}
+
+@keyframes badge-pop {
+  50% {
+    transform: scale(1.18)
+  }
+}
+
+.bell {
+  transition: background-color .3s var(--ease-ios)
+}
+
+.bell svg {
+  transform-origin: 50% 3px
+}
+
+.bell-badge {
+  transition: transform .3s var(--ease-ios)
+}
+
+.well {
+  transition: box-shadow .35s var(--ease-ios), background-color .35s var(--ease-ios);
+}
+
+.well svg {
+  transition: transform .35s var(--ease-ios)
+}
+
+.row {
+  transition: background-color .25s var(--ease-ios)
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .bell:hover {
+    background: #EAEAE7
+  }
+
+  .bell:hover svg {
+    animation: ring .8s var(--ease-ios)
+  }
+
+  .bell:hover .bell-badge {
+    animation: badge-pop .5s var(--ease-ios)
+  }
+
+  /* pressed-in look, no lift */
+  .well:hover {
+    background: #FAFAF8;
+    box-shadow:
+      inset 0 3px 8px rgba(0, 0, 0, .09),
+      inset 0 -1px 0 rgba(255, 255, 255, .9),
+      inset 0 0 0 1px rgba(0, 0, 0, .05);
+  }
+
+  .well:hover svg {
+    transform: scale(.92)
+  }
+
+  .row:hover {
+    background: #F7F7F5
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .bell:hover svg,
+  .bell:hover .bell-badge {
+    animation: none
+  }
+}
+
+/* Sidebar */
+.side-hover {
+  opacity: 0;
+  transform: scale(.96);
+  transition: opacity .3s var(--ease-ios), transform .3s var(--ease-ios);
+}
+
+.side-icon,
+.side-plus {
+  transition: transform .35s var(--ease-ios)
+}
+
+.side-add {
+  transition: background-color .3s var(--ease-ios), box-shadow .3s var(--ease-ios)
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .side-link:hover .side-hover {
+    opacity: 1;
+    transform: scale(1)
+  }
+
+  .side-link:hover .side-icon {
+    transform: translateX(2px)
+  }
+
+  .side-add:hover {
+    background: #1C1C1B;
+    box-shadow: inset 0 2px 8px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .06);
+  }
+
+  .side-add:hover .side-plus {
+    transform: rotate(90deg)
+  }
+}
