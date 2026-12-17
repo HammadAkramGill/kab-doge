@@ -33,7 +33,7 @@ function Dot({ color, text }: { color: string; text: string }) {
 
 export default function HomePage() {
     return (
-        <main className="pt-[max(env(safe-area-inset-top),48px)] lg:pt-10">
+        <main className="pt-[calc(env(safe-area-inset-top)+16px)] lg:pt-10">
             <header className="in px-5 flex items-center gap-3">
                 <span className="lg:hidden size-13 rounded-full bg-mist flex items-center justify-center"><Logo /></span>
                 <div className="flex-1">
@@ -65,7 +65,7 @@ export default function HomePage() {
                     </div>
                     <p className="mt-3.5 text-[clamp(40px,9vw,46px)] lg:text-[56px] font-bold tracking-[-2.4px] leading-none tabular-nums whitespace-nowrap">Rs 66,000</p>
                     <p className="mt-1.5 text-[15px] text-[#A3A3A0] tabular-nums">
-                        collected of Rs 90,000 · <span className="text-[#4ADE80] font-semibold">Rs 24,000 to go</span>
+                        collected of Rs 90,000 · <span className="text-[#4ADE80] font-semibold whitespace-nowrap">Rs 24,000 to go</span>
                     </p>
                     <div className="mt-4 h-[92px] lg:h-auto lg:min-h-[180px] lg:flex-1 flex gap-2" role="img" aria-label="Collections for the last 6 months">
                         {months.map(([m, v], i) => {
