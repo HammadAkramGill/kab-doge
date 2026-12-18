@@ -27,10 +27,15 @@ export default function Toast({
     plain?: boolean;
 }) {
     const [visible, setVisible] = useState(false);
+    // on a phone a sheet covers the bottom of the screen: the toast moves to the top so it hides no buttons
+    const [overSheet, setOverSheet] = useState(false);
 
     useEffect(() => {
         if (!toast) return;
-        const raf = requestAnimationFrame(() => setVisible(true));
+        const raf = requestAnimationFrame(() => {
+            setOverSheet(!!document.querySelector('[role="dialog"]'));
+            setVisible(true);
+        });
         const hide = setTimeout(() => setVisible(false), duration);
         const done = setTimeout(onDone, duration + 400);
         return () => {
@@ -50,7 +55,7 @@ export default function Toast({
         <div
             role="status"
             aria-live="polite"
-            className={`fixed z-[70] left-1/2 -translate-x-1/2 print:hidden ${plain ? "bottom-[max(env(safe-area-inset-bottom),24px)]" : "lg:left-[calc(50%+128px)] bottom-[calc(max(env(safe-area-inset-bottom),20px)+96px)] lg:bottom-8"} transition-[opacity,translate] duration-400 ease-ios ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3 pointer-events-none"}`}
+            className={`fixed z-[70] left-1/2 -translate-x-1/2 print:hidden ${plain ? "bottom-[max(env(safe-area-inset-bottom),24px)]" : "lg:left-[calc(50%+128px)] bottom-[calc(max(env(safe-area-inset-bottom),20px)+96px)] lg:bottom-8"} ${overSheet ? "max-lg:top-[calc(env(safe-area-inset-top)+16px)] max-lg:bottom-auto" : ""} transition-[opacity,translate] duration-400 ease-ios ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3 pointer-events-none"}`}
         >
             <div className="h-12 pl-5 pr-2 rounded-full bg-ink text-white flex items-center gap-3 shadow-[0_16px_34px_-14px_rgba(0,0,0,.55)] whitespace-nowrap">
                 <span className="text-[15px] font-semibold">{shown.message}</span>

@@ -1,8 +1,20 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { useBusiness } from "./business";
-import { addMonths, ensureMonthBills, markBillPaid, markBillPending, monthStart, reverseBillPayment, type Bill, type Customer } from "./bills";
+import {
+    addMonths,
+    billState,
+    confirmClaimPatch,
+    ensureMonthBills,
+    monthStart,
+    paidPatch,
+    rejectClaimPatch,
+    reversePatch,
+    saveBill,
+    type Bill,
+    type Customer,
+} from "./bills";
 
 /**
  * Bills of the last `months` months (this month included) and every customer of the business,
@@ -62,52 +74,7 @@ export function useBills(months = 6) {
         setBills((bs) => bs.filter((b) => b.customer_id !== id));
     }, []);
 
-    /** Marks paid now. Resolves false (and puts it back) if it couldn't be saved. */
-    const markPaid = useCallback(
-        async (bill: Bill, via: string) => {
-            const before = { status: bill.status, paid_at: bill.paid_at, paid_via: bill.paid_via };
-            patchBill(bill.id, { status: "paid", paid_at: new Date().toISOString(), paid_via: via });
-            try {
-                await markBillPaid(bill.id, via);
-                return true;
-            } catch {
-                patchBill(bill.id, before);
-                return false;
-            }
-        },
-        [patchBill],
-    );
-
-    const markPending = useCallback(
-        async (bill: Bill) => {
-            const before = { status: bill.status, paid_at: bill.paid_at, paid_via: bill.paid_via };
-            patchBill(bill.id, { status: "pending", paid_at: null, paid_via: null });
-            try {
-                await markBillPending(bill.id);
-                return true;
-            } catch {
-                patchBill(bill.id, before);
-                return false;
-            }
-        },
-        [patchBill],
-    );
-
-    /** Reverse payment: unpaid again, straight away. Resolves false (and puts it back) if it couldn't be saved. */
-    const reversePaid = useCallback(
-        async (bill: Bill) => {
-            const before = { status: bill.status, paid_at: bill.paid_at, paid_via: bill.paid_via, reversed_at: bill.reversed_at };
-            patchBill(bill.id, { status: "pending", paid_at: null, paid_via: null, reversed_at: new Date().toISOString() });
-            try {
-                await reverseBillPayment(bill.id);
-                return true;
-            } catch {
-                patchBill(bill.id, before);
-                return false;
-            }
-        },
-        [patchBill],
-    );
+    const actions = useBillActions(patchBill);
 
     return {
         business,
@@ -121,8 +88,43 @@ export function useBills(months = 6) {
         patchBill,
         patchCustomer,
         removeCustomer,
-        markPaid,
-        markPending,
-        reversePaid,
+        ...actions,
+    };
+}
+
+/**
+ * What the owner can do to a bill, for any page that keeps its own list of bills: each change shows
+ * straight away and is put back if it couldn't be saved. Each resolves true once saved.
+ */
+export function useBillActions(patchBill: (id: string, patch: Partial<Bill>) => void) {
+    // the last change saved to each bill, so a failed Undo can show that state again
+    const lastSaved = useRef(new Map<string, Partial<Bill>>());
+
+    const change = useCallback(
+        async (bill: Bill, patch: Partial<Bill>, rollback: Partial<Bill> = billState(bill)) => {
+            patchBill(bill.id, patch);
+            try {
+                await saveBill(bill.id, patch);
+                lastSaved.current.set(bill.id, patch);
+                return true;
+            } catch {
+                patchBill(bill.id, rollback);
+                return false;
+            }
+        },
+        [patchBill],
+    );
+
+    return {
+        /** the owner's own Mark paid (clears any claim) */
+        markPaid: useCallback((bill: Bill, via: string) => change(bill, paidPatch(via)), [change]),
+        /** Undo: the bill exactly as it was before (pass the bill from before the change) */
+        restore: useCallback((before: Bill) => change(before, billState(before), lastSaved.current.get(before.id) ?? {}), [change]),
+        /** Reverse payment: unpaid again */
+        reversePaid: useCallback((bill: Bill) => change(bill, reversePatch()), [change]),
+        /** Confirm the parent's claim: paid when and how they said */
+        confirmClaim: useCallback((bill: Bill) => change(bill, confirmClaimPatch(bill)), [change]),
+        /** "Not received" */
+        rejectClaim: useCallback((bill: Bill) => change(bill, rejectClaimPatch()), [change]),
     };
 }

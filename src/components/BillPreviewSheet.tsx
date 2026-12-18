@@ -4,7 +4,8 @@ import { ExternalLink, Link2, MessageCircle } from "lucide-react";
 import Sheet from "./Sheet";
 import BillCard, { type BillMethod } from "./BillCard";
 import ReverseConfirm from "./ReverseConfirm";
-import { payMethods, type Bill, type Customer } from "@/lib/bills";
+import ClaimCard from "./ClaimCard";
+import { hasOpenClaim, payMethods, type Bill, type Customer } from "@/lib/bills";
 import { billLink, markReminded, reminderMessage, waMessageLink } from "@/lib/reminder";
 import { copyText } from "@/lib/share";
 import type { Business } from "@/lib/business";
@@ -19,11 +20,15 @@ type Props = {
     onReminded: (billId: string, at: string) => void;
     /** takes back a payment marked by mistake; resolves true once it's unpaid again */
     onReverse: (bill: Bill) => Promise<boolean>;
+    /** the parent's "I've paid": Confirm paid / Not received (resolve true once saved) */
+    onConfirmClaim: (bill: Bill) => Promise<boolean>;
+    onRejectClaim: (bill: Bill) => Promise<boolean>;
     toast: (message: string) => void;
 };
 
 /** The bill exactly as the customer sees it, with the owner's actions under it. */
-export default function BillPreviewSheet({ bill, customer, business, methods, onClose, onMarkPaid, onReminded, onReverse, toast }: Props) {
+export default function BillPreviewSheet({ bill, customer, business, methods, onClose, onMarkPaid, onReminded, onReverse, onConfirmClaim, onRejectClaim, toast }: Props) {
+    const claim = hasOpenClaim(bill);
     const [via, setVia] = useState("cash");
     const [reversing, setReversing] = useState(false);
     const [paying, setPaying] = useState(false);
@@ -63,7 +68,13 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
                         onCopied={(ok) => toast(ok ? "Number copied" : "Couldn't copy")}
                     />
 
-                    {bill.status !== "paid" && (
+                    {claim && (
+                        <div className="mt-4">
+                            <ClaimCard bill={bill} onConfirm={onConfirmClaim} onReject={onRejectClaim} onCopied={(ok) => toast(ok ? "TID copied" : "Couldn't copy")} />
+                        </div>
+                    )}
+
+                    {bill.status !== "paid" && !claim && (
                         <div className="mt-4 rounded-[26px] bg-mist p-4">
                             <p className="text-[13px] font-semibold text-muted">Got the money?</p>
                             <div className="mt-2 grid grid-cols-4 gap-1.5" role="group" aria-label="Paid with">
@@ -99,6 +110,7 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
 
                     <div className="mt-4 flex flex-col gap-2">
                         {bill.status !== "paid" &&
+                            !claim &&
                             (wa ? (
                                 <button onClick={remind} className="press h-13 w-full rounded-full bg-[#1FAF5A] text-white text-base font-semibold flex items-center justify-center gap-2 cursor-pointer">
                                     <MessageCircle size={19} strokeWidth={2} /> Send on WhatsApp

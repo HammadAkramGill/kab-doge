@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import StatusPill from "./StatusPill";
 import Sheet from "./Sheet";
 import ReverseConfirm from "./ReverseConfirm";
+import ClaimCard from "./ClaimCard";
 import StartBillingChoice, { billFrom, type StartChoice } from "./StartBillingChoice";
 import { kindStyle } from "@/lib/status";
 import { formatPhone, normalizePhone, telLink, waLink } from "@/lib/phone";
@@ -12,6 +13,7 @@ import {
     addMonths,
     deleteCustomer,
     billBadge,
+    hasOpenClaim,
     formatRs,
     initials,
     monthLabel,
@@ -37,6 +39,10 @@ type Props = {
     onDeleted: (customerId: string) => void;
     /** takes back a payment marked by mistake; resolves true once it's unpaid again */
     onReverse: (bill: Bill) => Promise<boolean>;
+    /** the parent's "I've paid": Confirm paid / Not received (resolve true once saved) */
+    onConfirmClaim: (bill: Bill) => Promise<boolean>;
+    onRejectClaim: (bill: Bill) => Promise<boolean>;
+    onCopied?: (ok: boolean) => void;
 };
 
 const field = "h-12 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-[#A3A3A0]";
@@ -45,7 +51,7 @@ function shortDate(iso: string) {
     return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkPaid, onSaved, onStopped, onReload, onDeleted, onReverse }: Props) {
+export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkPaid, onSaved, onStopped, onReload, onDeleted, onReverse, onConfirmClaim, onRejectClaim, onCopied }: Props) {
     const [deleting, setDeleting] = useState(false);
     const [reversing, setReversing] = useState<Bill | null>(null);
     const [shown, setShown] = useState(false);
@@ -233,6 +239,10 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                                                 Paid{bill.paid_via ? ` via ${paidViaLabel(bill.paid_via)}` : ""}
                                                 {bill.paid_at ? ` · ${shortDate(bill.paid_at)}` : ""}
                                             </p>
+                                        ) : hasOpenClaim(bill) ? (
+                                            <div className="mt-4 -mx-2 -mb-2">
+                                                <ClaimCard bill={bill} onConfirm={onConfirmClaim} onReject={onRejectClaim} onCopied={onCopied} />
+                                            </div>
                                         ) : (
                                             <>
                                                 <div className="mt-5 grid grid-cols-4 gap-1.5" role="group" aria-label="Paid with">

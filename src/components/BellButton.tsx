@@ -6,17 +6,22 @@ import PersonRow from "./PersonRow";
 import { formatRs, monthLabel, paidViaLabel, timeAgo, type Bill, type Customer } from "@/lib/bills";
 
 type Props = {
+    /** parents' "I've paid", waiting to be checked */
+    claims: Bill[];
     late: Bill[];
     paidToday: Bill[];
     customerById: Map<string, Customer>;
     onPick: (customerId: string) => void;
 };
 
-/** Bell with the number of late bills. Opens a popover (lg) or a sheet (phone) with late bills and today's payments. */
-export default function BellButton({ late, paidToday, customerById, onPick }: Props) {
+/**
+ * Bell with the number of payments to verify plus late bills. Opens a popover (lg) or a sheet (phone)
+ * with those, claims first, and today's payments.
+ */
+export default function BellButton({ claims, late, paidToday, customerById, onPick }: Props) {
     const [open, setOpen] = useState<"popover" | "sheet" | null>(null);
     const box = useRef<HTMLDivElement>(null);
-    const count = late.length;
+    const count = claims.length + late.length;
 
     useEffect(() => {
         if (open !== "popover") return;
@@ -37,6 +42,24 @@ export default function BellButton({ late, paidToday, customerById, onPick }: Pr
 
     const list = (pick: (id: string) => void) => (
         <div className="flex flex-col gap-4">
+            {claims.length > 0 && (
+                <section>
+                    <h3 className="text-[13px] font-semibold text-muted">To verify · {claims.length}</h3>
+                    <div className="mt-0.5">
+                        {claims.map((b, i) => (
+                            <PersonRow
+                                key={b.id}
+                                first={i === 0}
+                                name={customerById.get(b.customer_id)?.name ?? "Customer"}
+                                kind="verify"
+                                sub={["Says paid", paidViaLabel(b.claim_via), b.claimed_at && timeAgo(b.claimed_at)].filter(Boolean).join(" · ")}
+                                amount={formatRs(b.amount)}
+                                onClick={() => pick(b.customer_id)}
+                            />
+                        ))}
+                    </div>
+                </section>
+            )}
             <section>
                 <h3 className="text-[13px] font-semibold text-muted">Late · {late.length}</h3>
                 {late.length === 0 ? (
@@ -89,7 +112,7 @@ export default function BellButton({ late, paidToday, customerById, onPick }: Pr
                 onClick={toggle}
                 aria-haspopup="dialog"
                 aria-expanded={!!open}
-                aria-label={count ? `Notifications, ${count} late` : "Notifications"}
+                aria-label={count ? `Notifications: ${[claims.length && `${claims.length} to verify`, late.length && `${late.length} late`].filter(Boolean).join(", ")}` : "Notifications"}
                 className="bell press relative size-13 rounded-full bg-mist flex items-center justify-center cursor-pointer"
             >
                 <Bell size={21} strokeWidth={1.8} />

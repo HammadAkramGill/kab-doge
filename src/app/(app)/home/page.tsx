@@ -10,10 +10,11 @@ import PersonRow from "@/components/PersonRow";
 import PickSheet from "@/components/PickSheet";
 import ReminderRun, { type ReminderItem } from "@/components/ReminderRun";
 import Toast from "@/components/Toast";
+import VerifySheet from "@/components/VerifySheet";
 import { useBills } from "@/lib/useBills";
 import { useToast } from "@/lib/useToast";
 import { type Kind } from "@/lib/status";
-import { billBadge, billStatus, formatRs, isToday, monthLabel, paidViaLabel, recentMonths, timeAgo, type Bill, type Customer } from "@/lib/bills";
+import { billBadge, billStatus, formatRs, hasOpenClaim, initials, isToday, monthLabel, paidViaLabel, recentMonths, timeAgo, type Bill, type Customer } from "@/lib/bills";
 
 function Dot({ color, text }: { color: string; text: string }) {
     return (
@@ -33,7 +34,8 @@ function shortRs(n: number) {
 type Activity = { key: string; at: string; bill: Bill; kind: Kind; label?: string; sub: string; reversed?: boolean };
 
 export default function HomePage() {
-    const { business, current, customers, customerById, bills, error, loading, reload, patchBill, patchCustomer, removeCustomer, markPaid, markPending, reversePaid } = useBills(6);
+    const { business, current, customers, customerById, bills, error, loading, reload, patchBill, patchCustomer, removeCustomer, markPaid, restore, reversePaid, confirmClaim, rejectClaim } = useBills(6);
+    const [verifying, setVerifying] = useState(false);
     const [month, setMonth] = useState(current);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [run, setRun] = useState<{ title: string; items: ReminderItem[] } | null>(null);
@@ -49,6 +51,7 @@ export default function HomePage() {
         const by = (k: Kind) => inMonth.filter((b) => billStatus(b, dueDay, now) === k);
         const late = by("late");
         const due = by("due");
+        const verify = by("verify");
         const series = recentMonths(6)
             .reverse()
             .map((m) => {
@@ -62,9 +65,10 @@ export default function HomePage() {
         return {
             total,
             collected,
-            paidCount: inMonth.length - late.length - due.length,
+            paidCount: inMonth.filter((b) => b.status === "paid").length,
             late,
             due,
+            verify,
             series,
             maxTotal: Math.max(1, ...series.map((s) => s.total)),
         };
@@ -76,9 +80,13 @@ export default function HomePage() {
         () => bills.filter((b) => b.status === "paid" && isToday(b.paid_at, now)).sort((a, b) => b.paid_at!.localeCompare(a.paid_at!)),
         [bills, now],
     );
+    // parents' "I've paid", oldest first: checked in the order they came in
+    const claims = useMemo(() => bills.filter(hasOpenClaim).sort((a, b) => a.claimed_at!.localeCompare(b.claimed_at!)), [bills]);
     const activity = useMemo(() => {
         const events: Activity[] = [];
         for (const b of bills) {
+            if (hasOpenClaim(b))
+                events.push({ key: `${b.id}-claim`, at: b.claimed_at!, bill: b, kind: "verify", sub: ["Says paid", paidViaLabel(b.claim_via), timeAgo(b.claimed_at!, now)].filter(Boolean).join(" · ") });
             if (b.status === "paid" && b.paid_at)
                 events.push({ key: `${b.id}-paid`, at: b.paid_at, bill: b, kind: "paid", sub: [paidViaLabel(b.paid_via), timeAgo(b.paid_at, now)].filter(Boolean).join(" · ") });
             if (b.reversed_at)
@@ -101,6 +109,9 @@ export default function HomePage() {
         [bills, month, customerById],
     );
     const unpaidItems = monthItems.filter((i) => i.bill.status !== "paid");
+    // no reminders to parents whose payment is waiting to be checked
+    const remindItems = unpaidItems.filter((i) => !hasOpenClaim(i.bill));
+    const claimItems = withCustomer(claims);
 
     const activeCount = (customers ?? []).filter((c) => c.active).length;
     // nothing to collect yet: no active customers and no bills this month (a stopped customer's paid bill still counts)
@@ -118,10 +129,29 @@ export default function HomePage() {
             show("Marked paid", {
                 label: "Undo",
                 onClick: async () => {
-                    if (!(await markPending({ ...bill, status: "paid" }))) show("Couldn't undo. Try again.");
+                    if (!(await restore(bill))) show("Couldn't undo. Try again.");
                 },
             });
         } else show("Couldn't mark paid. Try again.");
+    }
+
+    async function onConfirmClaim(bill: Bill) {
+        const ok = await confirmClaim(bill);
+        if (ok)
+            show("Confirmed paid", {
+                label: "Undo",
+                onClick: async () => {
+                    if (!(await restore(bill))) show("Couldn't undo. Try again.");
+                },
+            });
+        else show("Couldn't confirm. Try again.");
+        return ok;
+    }
+
+    async function onRejectClaim(bill: Bill) {
+        const ok = await rejectClaim(bill);
+        show(ok ? "Marked not received" : "Couldn't save. Try again.");
+        return ok;
     }
 
     async function onReverse(bill: Bill) {
@@ -178,7 +208,7 @@ export default function HomePage() {
 
     const actions = [
         { bg: "bg-sky", Icon: Plus, label: "Add", href: "/customers/new" },
-        { bg: "bg-mist", Icon: MessageCircle, label: "Remind", onClick: () => setRun({ title: "Send reminders", items: unpaidItems }) },
+        { bg: "bg-mist", Icon: MessageCircle, label: "Remind", onClick: () => setRun({ title: "Send reminders", items: remindItems }) },
         { bg: "bg-mint", Icon: Check, label: "Mark paid", onClick: () => setPick("pay") },
         { bg: "bg-butter", Icon: Link2, label: "Share", onClick: () => setPick("share") },
     ];
@@ -191,8 +221,30 @@ export default function HomePage() {
                     <p className="text-sm text-muted">Salam,</p>
                     <p className="text-[19px] lg:text-3xl font-bold tracking-tight truncate">{business?.name}</p>
                 </div>
-                <BellButton late={allLate} paidToday={paidToday} customerById={customerById} onPick={setSelectedId} />
+                <BellButton claims={claims} late={allLate} paidToday={paidToday} customerById={customerById} onPick={setSelectedId} />
             </header>
+
+            {/* parents say they've paid: check before anything else */}
+            {claimItems.length > 0 && (
+                <div className="in mx-5 mt-4 rounded-[24px] bg-sky p-3.5 pl-4 flex items-center gap-3" style={{ animationDelay: "40ms" }}>
+                    <span className="flex -space-x-2 shrink-0" aria-hidden>
+                        {claimItems.slice(0, 3).map(({ bill, customer }, i) => (
+                            <span key={bill.id} style={{ zIndex: 3 - i }} className="relative size-9 rounded-full bg-white ring-2 ring-sky flex items-center justify-center text-[12px] font-semibold">
+                                {initials(customer.name)}
+                            </span>
+                        ))}
+                    </span>
+                    <p className="flex-1 min-w-0 text-[15px] font-semibold leading-tight whitespace-nowrap">
+                        {claimItems.length} {claimItems.length === 1 ? "payment" : "payments"} to verify
+                        <span className="block text-[13px] font-normal text-ink/60 truncate">
+                            {claimItems.map((c) => c.customer.name.split(" ")[0]).join(", ")} {claimItems.length === 1 ? "says they've" : "say they've"} paid
+                        </span>
+                    </p>
+                    <button type="button" onClick={() => setVerifying(true)} className="press shrink-0 h-11 px-4 lg:px-5 rounded-full bg-ink text-white text-[15px] font-semibold cursor-pointer">
+                        Review
+                    </button>
+                </div>
+            )}
 
             {error && (
                 <div className="mx-5 mt-4 rounded-[22px] bg-coral p-4 flex items-center gap-3">
@@ -271,11 +323,17 @@ export default function HomePage() {
                             );
                         })}
                     </div>
-                    <div className="mt-2.5 flex gap-3 text-xs text-[#A3A3A0] whitespace-nowrap tabular-nums">
+                    <div className="mt-2.5 flex gap-x-2.5 lg:gap-x-3 text-xs text-[#A3A3A0] whitespace-nowrap tabular-nums">
                         <Dot color="#4ADE80" text={`${view.paidCount} paid`} />
+                        {view.verify.length > 0 && <Dot color="#8EC5F0" text={`${view.verify.length} verify`} />}
                         <Dot color="#E5B83B" text={`${view.due.length} due`} />
                         <Dot color="#E4572E" text={`${view.late.length} late`} />
-                        <span className="ml-auto">- - {shortRs(view.total)} target</span>
+                        {/* tight on a phone once "verify" joins the legend */}
+                        <span className="ml-auto">
+                            <span className={view.verify.length ? "hidden lg:inline" : ""}>- - </span>
+                            {shortRs(view.total)}
+                            <span className={view.verify.length ? "hidden lg:inline" : ""}> target</span>
+                        </span>
                     </div>
                 </section>
 
@@ -375,6 +433,9 @@ export default function HomePage() {
                     onStopped={onStopped}
                     onReload={reload}
                     onReverse={onReverse}
+                    onConfirmClaim={onConfirmClaim}
+                    onRejectClaim={onRejectClaim}
+                    onCopied={(ok) => show(ok ? "TID copied" : "Couldn't copy")}
                     onDeleted={(id) => {
                         setSelectedId(null);
                         removeCustomer(id);
@@ -401,6 +462,17 @@ export default function HomePage() {
                     onClose={() => setPick(null)}
                     onPay={onMarkPaid}
                     onShared={(r) => show(r === "copied" ? "Link copied" : "Couldn't copy the link")}
+                />
+            )}
+
+            {verifying && (
+                <VerifySheet
+                    items={claimItems}
+                    billById={(id) => bills.find((b) => b.id === id)}
+                    onConfirm={onConfirmClaim}
+                    onReject={onRejectClaim}
+                    onCopied={(ok) => show(ok ? "TID copied" : "Couldn't copy")}
+                    onClose={() => setVerifying(false)}
                 />
             )}
 

@@ -13,27 +13,29 @@ import { useToast } from "@/lib/useToast";
 import { kindStyle, type Kind } from "@/lib/status";
 import { billLink } from "@/lib/reminder";
 import { copyText } from "@/lib/share";
-import { billBadge, formatRs, initials, paidViaLabel, timeAgo, type Bill, type Customer } from "@/lib/bills";
+import { billBadge, formatRs, hasOpenClaim, initials, paidViaLabel, timeAgo, type Bill, type Customer } from "@/lib/bills";
 
 type Filter = "all" | Kind;
 type Row = { bill: Bill; customer: Customer; kind: Kind; label: string };
 
 const filters: { value: Filter; label: string }[] = [
     { value: "all", label: "All" },
+    { value: "verify", label: "Verify" },
     { value: "paid", label: "Paid" },
     { value: "due", label: "Due" },
     { value: "late", label: "Late" },
 ];
 
-/** "Paid via Cash · 3 Dec" or "Reminded 2 days ago" */
+/** "Paid via Cash · 3 Dec", "Says paid · Easypaisa · 15 min ago" or "Reminded 2 days ago" */
 function note(bill: Bill, now: Date) {
+    if (hasOpenClaim(bill)) return ["Says paid", paidViaLabel(bill.claim_via), timeAgo(bill.claimed_at!, now)].filter(Boolean).join(" · ");
     if (bill.status === "paid")
         return [bill.paid_via && `Paid via ${paidViaLabel(bill.paid_via)}`, bill.paid_at && timeAgo(bill.paid_at, now)].filter(Boolean).join(" · ") || "Paid";
     return bill.reminded_at ? `Reminded ${timeAgo(bill.reminded_at, now)}` : "Not reminded yet";
 }
 
 export default function BillsPage() {
-    const { business, current, customerById, bills, error, loading, reload, patchBill, markPaid, markPending, reversePaid } = useBills(6);
+    const { business, current, customerById, bills, error, loading, reload, patchBill, markPaid, restore, reversePaid, confirmClaim, rejectClaim } = useBills(6);
     const [month, setMonth] = useState(current);
     const [filter, setFilter] = useState<Filter>("all");
     const [query, setQuery] = useState("");
@@ -91,17 +93,37 @@ export default function BillsPage() {
         });
     }, [rows, filter, query]);
 
-    const unpaid = rows.filter((r) => r.bill.status !== "paid");
+    // reminders skip parents whose payment is waiting to be checked
+    const unpaid = rows.filter((r) => r.bill.status !== "paid" && r.kind !== "verify");
 
     async function onMarkPaid(bill: Bill, via: string) {
         if (await markPaid(bill, via)) {
             show("Marked paid", {
                 label: "Undo",
                 onClick: async () => {
-                    if (!(await markPending({ ...bill, status: "paid" }))) show("Couldn't undo. Try again.");
+                    if (!(await restore(bill))) show("Couldn't undo. Try again.");
                 },
             });
         } else show("Couldn't mark paid. Try again.");
+    }
+
+    async function onConfirmClaim(bill: Bill) {
+        const ok = await confirmClaim(bill);
+        if (ok)
+            show("Confirmed paid", {
+                label: "Undo",
+                onClick: async () => {
+                    if (!(await restore(bill))) show("Couldn't undo. Try again.");
+                },
+            });
+        else show("Couldn't confirm. Try again.");
+        return ok;
+    }
+
+    async function onRejectClaim(bill: Bill) {
+        const ok = await rejectClaim(bill);
+        show(ok ? "Marked not received" : "Couldn't save. Try again.");
+        return ok;
     }
 
     async function onReverse(bill: Bill) {
@@ -148,7 +170,7 @@ export default function BillsPage() {
                 {(
                     [
                         { key: "paid", label: "Collected", bg: "bg-mint", text: "text-paid" },
-                        { key: "due", label: "Pending", bg: "bg-butter", text: "text-due" },
+                        { key: "due", label: "Pending", bg: "bg-butter", text: "text-due" }, // due + to verify
                         { key: "late", label: "Late", bg: "bg-coral", text: "text-late" },
                     ] as const
                 ).map((t) => (
@@ -164,9 +186,10 @@ export default function BillsPage() {
                             <span className="pulse mt-1.5 block h-6 w-16 rounded-full bg-white/60" />
                         ) : (
                             <>
-                                <span className="mt-0.5 block text-[17px] lg:text-[26px] font-bold tracking-tight tabular-nums truncate">{formatRs(summary[t.key].sum)}</span>
+                                <span className="mt-0.5 block text-[17px] lg:text-[26px] font-bold tracking-tight tabular-nums truncate">{formatRs(summary[t.key].sum + (t.key === "due" ? summary.verify.sum : 0))}</span>
                                 <span className="block text-[12px] lg:text-[14px] text-ink/60 tabular-nums">
-                                    {summary[t.key].n} {summary[t.key].n === 1 ? "bill" : "bills"}
+                                    {summary[t.key].n + (t.key === "due" ? summary.verify.n : 0)} {summary[t.key].n + (t.key === "due" ? summary.verify.n : 0) === 1 ? "bill" : "bills"}
+                                    {t.key === "due" && summary.verify.n > 0 && <span className="hidden sm:inline"> · {summary.verify.n} to verify</span>}
                                 </span>
                             </>
                         )}
@@ -263,7 +286,8 @@ export default function BillsPage() {
                         </thead>
                         <tbody>
                             {visible.map((r) => {
-                                const unpaidRow = r.bill.status !== "paid";
+                                // a parent's claim is answered in the preview, not with a cash Mark paid
+                                const unpaidRow = r.bill.status !== "paid" && r.kind !== "verify";
                                 const cell = "border-t border-line group-first:border-transparent";
                                 return (
                                     <tr
@@ -289,6 +313,18 @@ export default function BillsPage() {
                                         <td className={`${cell} text-[14px] text-muted whitespace-nowrap`}>{note(r.bill, now)}</td>
                                         <td className={`pr-3 rounded-r-2xl ${cell}`}>
                                             <span className="flex justify-end gap-1.5">
+                                                {r.kind === "verify" && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setSelectedId(r.bill.id);
+                                                        }}
+                                                        className="press h-9 px-3.5 rounded-full bg-sky text-[13px] font-semibold whitespace-nowrap cursor-pointer"
+                                                    >
+                                                        Review
+                                                    </button>
+                                                )}
                                                 {unpaidRow && (
                                                     <button
                                                         type="button"
@@ -346,6 +382,8 @@ export default function BillsPage() {
                     onMarkPaid={onMarkPaid}
                     onReminded={(id, at) => patchBill(id, { reminded_at: at })}
                     onReverse={onReverse}
+                    onConfirmClaim={onConfirmClaim}
+                    onRejectClaim={onRejectClaim}
                     toast={(m) => show(m)}
                 />
             )}

@@ -107,11 +107,57 @@ export async function ensureMonthBills(business: Pick<Business, "id">) {
     if (upsertError) throw upsertError;
 }
 
-export async function markBillPaid(billId: string, via: string) {
-    const patch = { status: "paid" as const, paid_at: new Date().toISOString(), paid_via: via };
-    const { error } = await supabase.from("bills").update(patch).eq("id", billId);
+/** The parent's claim, emptied: the owner's own Mark paid (and Reverse) settle the bill without it. */
+export const CLAIM_CLEARED = {
+    claimed_at: null,
+    claim_via: null,
+    claim_ref: null,
+    claim_note: null,
+    claim_proof: null,
+    claim_rejected_at: null,
+} satisfies Partial<Bill>;
+
+/** Everything about a bill that Mark paid, Confirm, Not received and Reverse change: what Undo puts back. */
+export function billState(b: Bill): Partial<Bill> {
+    return {
+        status: b.status,
+        paid_at: b.paid_at,
+        paid_via: b.paid_via,
+        reversed_at: b.reversed_at,
+        claimed_at: b.claimed_at,
+        claim_via: b.claim_via,
+        claim_ref: b.claim_ref,
+        claim_note: b.claim_note,
+        claim_proof: b.claim_proof,
+        claim_rejected_at: b.claim_rejected_at,
+    };
+}
+
+/** Saves a change to one bill. Throws if it wasn't saved, including when the database's rules let nothing change. */
+export async function saveBill(billId: string, patch: Partial<Bill>) {
+    const { data, error } = await supabase.from("bills").update(patch).eq("id", billId).select("id");
     if (error) throw error;
+    if (!data?.length) throw new Error("Nothing was changed");
     return patch;
+}
+
+/** The owner's own Mark paid: paid now, and any open claim is cleared. */
+export function paidPatch(via: string): Partial<Bill> {
+    return { status: "paid", paid_at: new Date().toISOString(), paid_via: via, ...CLAIM_CLEARED };
+}
+
+/** Confirm a parent's claim: paid when they said, the way they said. The claim stays as a record. */
+export function confirmClaimPatch(bill: Bill): Partial<Bill> {
+    return { status: "paid", paid_at: bill.claimed_at ?? new Date().toISOString(), paid_via: bill.claim_via };
+}
+
+/** "Not received": the parent sees it and can try again. */
+export function rejectClaimPatch(): Partial<Bill> {
+    return { claim_rejected_at: new Date().toISOString() };
+}
+
+export async function markBillPaid(billId: string, via: string) {
+    return saveBill(billId, paidPatch(via));
 }
 
 export async function markBillPending(billId: string) {
@@ -126,11 +172,12 @@ export async function markBillPending(billId: string) {
  * Throws if it couldn't be saved, including when the database's rules let nothing change.
  */
 export async function reverseBillPayment(billId: string) {
-    const patch = { status: "pending" as const, paid_at: null, paid_via: null, reversed_at: new Date().toISOString() };
-    const { data, error } = await supabase.from("bills").update(patch).eq("id", billId).select("id");
-    if (error) throw error;
-    if (!data?.length) throw new Error("Nothing was changed");
-    return patch;
+    return saveBill(billId, reversePatch());
+}
+
+/** Unpaid again, and no claim left over to show as Verify. */
+export function reversePatch(): Partial<Bill> {
+    return { status: "pending", paid_at: null, paid_via: null, reversed_at: new Date().toISOString(), ...CLAIM_CLEARED };
 }
 
 export function initials(name: string) {

@@ -8,6 +8,7 @@ import StatusPill from "@/components/StatusPill";
 import Toast, { type ToastData } from "@/components/Toast";
 import { useBusiness } from "@/lib/business";
 import { supabase } from "@/lib/supabase";
+import { useBillActions } from "@/lib/useBills";
 import { formatPhone } from "@/lib/phone";
 import { kindStyle, pill, type Kind } from "@/lib/status";
 import {
@@ -17,9 +18,6 @@ import {
     ensureMonthBills,
     formatRs,
     initials,
-    markBillPaid,
-    markBillPending,
-    reverseBillPayment,
     monthLabel,
     monthStart,
     type Bill,
@@ -40,6 +38,7 @@ type Row = {
 
 const filters: { value: Filter; label: string }[] = [
     { value: "all", label: "All" },
+    { value: "verify", label: "Verify" },
     { value: "paid", label: "Paid" },
     { value: "due", label: "Due" },
     { value: "late", label: "Late" },
@@ -153,7 +152,7 @@ export default function CustomersPage() {
     // /customers?filter=late (from Home) preselects a chip
     useEffect(() => {
         const f = new URLSearchParams(window.location.search).get("filter");
-        if (f !== "paid" && f !== "due" && f !== "late") return;
+        if (f !== "paid" && f !== "verify" && f !== "due" && f !== "late") return;
         const raf = requestAnimationFrame(() => setFilter(f));
         return () => cancelAnimationFrame(raf);
     }, []);
@@ -214,44 +213,37 @@ export default function CustomersPage() {
         setToast({ id: toastCount.current, message, action });
     }
 
-    function patchBill(id: string, patch: Partial<Bill>) {
+    const patchBill = useCallback((id: string, patch: Partial<Bill>) => {
         setBills((bs) => bs.map((b) => (b.id === id ? { ...b, ...patch } : b)));
-    }
+    }, []);
+    const actions = useBillActions(patchBill);
 
-    async function undoPaid(bill: Bill) {
-        patchBill(bill.id, { status: "pending", paid_at: null, paid_via: null });
-        try {
-            await markBillPending(bill.id);
-        } catch {
-            patchBill(bill.id, { status: "paid" });
-            showToast("Couldn't undo. Try again.");
-        }
+    async function undo(bill: Bill) {
+        if (!(await actions.restore(bill))) showToast("Couldn't undo. Try again.");
     }
 
     async function markPaid(bill: Bill, via = "cash") {
-        const before = { status: bill.status, paid_at: bill.paid_at, paid_via: bill.paid_via };
-        patchBill(bill.id, { status: "paid", paid_at: new Date().toISOString(), paid_via: via });
-        try {
-            await markBillPaid(bill.id, via);
-            showToast("Marked paid", { label: "Undo", onClick: () => undoPaid(bill) });
-        } catch {
-            patchBill(bill.id, before);
-            showToast("Couldn't mark paid. Try again.");
-        }
+        if (await actions.markPaid(bill, via)) showToast("Marked paid", { label: "Undo", onClick: () => undo(bill) });
+        else showToast("Couldn't mark paid. Try again.");
     }
 
-    /** Reverse payment: unpaid again straight away, put back if it couldn't be saved. */
     async function reversePaid(bill: Bill) {
-        const before = { status: bill.status, paid_at: bill.paid_at, paid_via: bill.paid_via, reversed_at: bill.reversed_at };
-        patchBill(bill.id, { status: "pending", paid_at: null, paid_via: null, reversed_at: new Date().toISOString() });
-        try {
-            await reverseBillPayment(bill.id);
-            showToast("Payment reversed");
-            return true;
-        } catch {
-            patchBill(bill.id, before);
-            return false;
-        }
+        const ok = await actions.reversePaid(bill);
+        if (ok) showToast("Payment reversed");
+        return ok;
+    }
+
+    async function onConfirmClaim(bill: Bill) {
+        const ok = await actions.confirmClaim(bill);
+        if (ok) showToast("Confirmed paid", { label: "Undo", onClick: () => undo(bill) });
+        else showToast("Couldn't confirm. Try again.");
+        return ok;
+    }
+
+    async function onRejectClaim(bill: Bill) {
+        const ok = await actions.rejectClaim(bill);
+        showToast(ok ? "Marked not received" : "Couldn't save. Try again.");
+        return ok;
     }
 
     function onSaved(c: Customer, billAmount?: number) {
@@ -446,6 +438,9 @@ export default function CustomersPage() {
                     onStopped={onStopped}
                     onReload={load}
                     onReverse={reversePaid}
+                    onConfirmClaim={onConfirmClaim}
+                    onRejectClaim={onRejectClaim}
+                    onCopied={(ok) => showToast(ok ? "TID copied" : "Couldn't copy")}
                     onDeleted={onDeleted}
                 />
             )}
