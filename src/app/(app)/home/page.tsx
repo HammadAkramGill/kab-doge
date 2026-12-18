@@ -1,5 +1,6 @@
 import Logo from "@/components/Logo";
 import BusinessName from "@/components/BusinessName";
+import { kindStyle, type Kind } from "@/lib/status";
 import { Bell, ChevronDown, TriangleAlert, Clock, Check, Plus, MessageCircle, Link2 } from "lucide-react";
 
 const months = [["Jul", 78], ["Aug", 84], ["Sep", 81], ["Oct", 87], ["Nov", 90], ["Dec", 66]] as const;
@@ -17,14 +18,6 @@ const actions = [
     { bg: "bg-mint", Icon: Check, label: "Mark paid" },
     { bg: "bg-butter", Icon: Link2, label: "Share" },
 ];
-
-type Kind = "paid" | "due" | "late";
-
-const kindStyle: Record<Kind, { label: string; bg: string; text: string; sign: string }> = {
-    paid: { label: "Paid", bg: "bg-mint", text: "text-paid", sign: "+ " },
-    due: { label: "Due", bg: "bg-butter", text: "text-due", sign: "" },
-    late: { label: "Late", bg: "bg-coral", text: "text-late", sign: "" },
-};
 
 const activity: { initials: string; name: string; kind: Kind; sub: string; amount: string }[] = [
     { initials: "ZI", name: "Zainab Iqbal", kind: "paid", sub: "Easypaisa · 2 min ago", amount: "Rs 3,000" },
