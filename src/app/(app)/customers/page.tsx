@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, Search } from "lucide-react";
 import CustomerSheet from "@/components/CustomerSheet";
+import StatusPill from "@/components/StatusPill";
 import Toast, { type ToastData } from "@/components/Toast";
 import { useBusiness } from "@/lib/business";
 import { supabase } from "@/lib/supabase";
@@ -11,6 +12,7 @@ import { formatPhone } from "@/lib/phone";
 import { kindStyle, pill, type Kind } from "@/lib/status";
 import {
     addMonths,
+    billBadge,
     billStatus,
     ensureMonthBills,
     formatRs,
@@ -29,6 +31,8 @@ type Row = {
     c: Customer;
     bill?: Bill;
     kind?: Kind;
+    /** pill text, e.g. "Due 25 Dec" */
+    label?: string;
     /** the 4 months before this one, oldest first */
     past: { month: string; bill?: Bill }[];
 };
@@ -62,10 +66,12 @@ function MonthDots({ past, dueDay }: { past: Row["past"]; dueDay: number }) {
     );
 }
 
-function StatusPill({ kind }: { kind?: Kind }) {
-    if (!kind) return null;
-    const k = kindStyle[kind];
-    return <span className={`${pill} ${k.bg} ${k.text}`}>{k.label}</span>;
+/** This month's pill, or "Starts Jan" for someone whose billing begins later. */
+function RowPill({ r, month }: { r: Row; month: string }) {
+    if (r.kind) return <StatusPill kind={r.kind} label={r.label} />;
+    if (r.c.bill_from && r.c.bill_from > month)
+        return <span className={`${pill} bg-mist text-muted`}>Starts {monthLabel(r.c.bill_from, { month: "short" })}</span>;
+    return null;
 }
 
 function Avatar({ name, kind, size = "size-11" }: { name: string; kind?: Kind; size?: string }) {
@@ -173,10 +179,12 @@ export default function CustomersPage() {
         return (customers ?? []).map((c) => {
             const mine = byCustomer.get(c.id);
             const bill = mine?.get(month);
+            const badge = bill ? billBadge(bill, dueDay) : undefined;
             return {
                 c,
                 bill,
-                kind: bill ? billStatus(bill, dueDay) : undefined,
+                kind: badge?.kind,
+                label: badge?.label,
                 past: pastMonths.map((m) => ({ month: m, bill: mine?.get(m) })),
             };
         });
@@ -327,7 +335,7 @@ export default function CustomersPage() {
                                 <span className="flex-1 min-w-0">
                                     <span className="flex items-center gap-2 min-w-0">
                                         <span className="text-base font-semibold truncate">{r.c.name}</span>
-                                        <StatusPill kind={r.kind} />
+                                        <RowPill r={r} month={month} />
                                     </span>
                                     {r.c.note && <span className="block text-[13px] text-muted truncate">{r.c.note}</span>}
                                 </span>
@@ -377,7 +385,7 @@ export default function CustomersPage() {
                                                 </td>
                                                 <td className="border-t border-line group-first:border-transparent text-[14px] text-muted tabular-nums whitespace-nowrap">{formatPhone(r.c.phone) || "—"}</td>
                                                 <td className="border-t border-line group-first:border-transparent text-[15px] font-semibold tabular-nums text-right pr-6 whitespace-nowrap">{formatRs(r.c.monthly_fee)}</td>
-                                                <td className="border-t border-line group-first:border-transparent"><StatusPill kind={r.kind} /></td>
+                                                <td className="border-t border-line group-first:border-transparent"><RowPill r={r} month={month} /></td>
                                                 <td className="border-t border-line group-first:border-transparent"><MonthDots past={r.past} dueDay={dueDay} /></td>
                                                 <td className="pr-3 rounded-r-2xl border-t border-line group-first:border-transparent text-right">
                                                     {unpaid && (
@@ -413,6 +421,7 @@ export default function CustomersPage() {
                     onMarkPaid={markPaid}
                     onSaved={onSaved}
                     onStopped={onStopped}
+                    onReload={load}
                 />
             )}
 

@@ -3,8 +3,8 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, Search } from "lucide-react";
 import Sheet from "./Sheet";
 import PersonRow from "./PersonRow";
-import { billStatus, formatRs, monthLabel, payMethods, type Bill, type Customer } from "@/lib/bills";
-import { kindStyle, pill } from "@/lib/status";
+import StatusPill from "./StatusPill";
+import { billBadge, formatRs, monthLabel, payMethods, type Bill, type Customer } from "@/lib/bills";
 import { billLink } from "@/lib/reminder";
 import { shareOrCopy } from "@/lib/share";
 import type { Business } from "@/lib/business";
@@ -61,10 +61,7 @@ export default function PickSheet({ mode, items, business, onClose, onPay, onSha
                         <div className="mt-2 rounded-[26px] border border-line p-5">
                             <div className="flex items-center justify-between gap-3">
                                 <span className="text-[17px] font-bold truncate">{picked.customer.name}</span>
-                                {(() => {
-                                    const k = kindStyle[billStatus(picked.bill, business.due_day)];
-                                    return <span className={`${pill} ${k.bg} ${k.text}`}>{k.label}</span>;
-                                })()}
+                                <StatusPill {...billBadge(picked.bill, business.due_day)} />
                             </div>
                             <p className="mt-0.5 text-[14px] text-muted">{monthLabel(picked.bill.month, { month: "long", year: "numeric" })}</p>
                             <p className="mt-2 text-[36px] leading-none font-bold tracking-[-1.6px] tabular-nums">{formatRs(picked.bill.amount)}</p>
@@ -127,7 +124,7 @@ export default function PickSheet({ mode, items, business, onClose, onPay, onSha
                                         key={it.bill.id}
                                         first={i === 0}
                                         name={it.customer.name}
-                                        kind={billStatus(it.bill, business.due_day)}
+                                        {...billBadge(it.bill, business.due_day)}
                                         sub={it.customer.note ?? undefined}
                                         amount={formatRs(it.bill.amount)}
                                         onClick={() => (mode === "pay" ? setPicked(it) : share(it))}

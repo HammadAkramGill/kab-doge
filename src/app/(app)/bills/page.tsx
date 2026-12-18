@@ -4,18 +4,19 @@ import { Link2, MessageCircle, Search } from "lucide-react";
 import BillPreviewSheet from "@/components/BillPreviewSheet";
 import type { BillMethod } from "@/components/BillCard";
 import MonthSwitcher from "@/components/MonthSwitcher";
+import StatusPill from "@/components/StatusPill";
 import ReminderRun, { type ReminderItem } from "@/components/ReminderRun";
 import Toast from "@/components/Toast";
 import { supabase } from "@/lib/supabase";
 import { useBills } from "@/lib/useBills";
 import { useToast } from "@/lib/useToast";
-import { kindStyle, pill, type Kind } from "@/lib/status";
+import { kindStyle, type Kind } from "@/lib/status";
 import { billLink } from "@/lib/reminder";
 import { copyText } from "@/lib/share";
-import { billStatus, formatRs, initials, paidViaLabel, timeAgo, type Bill, type Customer } from "@/lib/bills";
+import { billBadge, formatRs, initials, paidViaLabel, timeAgo, type Bill, type Customer } from "@/lib/bills";
 
 type Filter = "all" | Kind;
-type Row = { bill: Bill; customer: Customer; kind: Kind };
+type Row = { bill: Bill; customer: Customer; kind: Kind; label: string };
 
 const filters: { value: Filter; label: string }[] = [
     { value: "all", label: "All" },
@@ -23,11 +24,6 @@ const filters: { value: Filter; label: string }[] = [
     { value: "due", label: "Due" },
     { value: "late", label: "Late" },
 ];
-
-function StatusPill({ kind }: { kind: Kind }) {
-    const k = kindStyle[kind];
-    return <span className={`${pill} ${k.bg} ${k.text}`}>{k.label}</span>;
-}
 
 /** "Paid via Cash · 3 Dec" or "Reminded 2 days ago" */
 function note(bill: Bill, now: Date) {
@@ -70,7 +66,7 @@ export default function BillsPage() {
                 .filter((b) => b.month === month)
                 .flatMap((bill) => {
                     const customer = customerById.get(bill.customer_id);
-                    return customer ? [{ bill, customer, kind: billStatus(bill, dueDay, now) }] : [];
+                    return customer ? [{ bill, customer, ...billBadge(bill, dueDay, now) }] : [];
                 })
                 .sort((a, b) => a.customer.name.localeCompare(b.customer.name)),
         [bills, month, customerById, dueDay, now],
@@ -239,7 +235,7 @@ export default function BillsPage() {
                             </span>
                             <span className="flex flex-col items-end gap-1.5">
                                 <span className="text-[15px] font-bold tabular-nums whitespace-nowrap">{formatRs(r.bill.amount)}</span>
-                                <StatusPill kind={r.kind} />
+                                <StatusPill kind={r.kind} label={r.label} />
                             </span>
                         </button>
                     </li>
@@ -283,7 +279,7 @@ export default function BillsPage() {
                                             </span>
                                         </td>
                                         <td className={`${cell} text-[15px] font-semibold tabular-nums text-right pr-8 whitespace-nowrap`}>{formatRs(r.bill.amount)}</td>
-                                        <td className={cell}><StatusPill kind={r.kind} /></td>
+                                        <td className={cell}><StatusPill kind={r.kind} label={r.label} /></td>
                                         <td className={`${cell} text-[14px] text-muted whitespace-nowrap`}>{note(r.bill, now)}</td>
                                         <td className={`pr-3 rounded-r-2xl ${cell}`}>
                                             <span className="flex justify-end gap-1.5">

@@ -38,7 +38,10 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 | note        | text        |                   |
 | monthly_fee | integer     |                   |
 | active      | boolean     | true              |
+| bill_from   | date        |                   |
 | created_at  | timestamptz | now()             |
+
+- **`bill_from`** is the first month to bill (first day of the month). Monthly bills are only made for months on or after it; `null` = every month. "Start billing: Next month" sets it to next month.
 
 ### bills
 
@@ -59,7 +62,7 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 - **Unique `(customer_id, month)`:** one bill per customer per month.
 - **`status`** is `'pending'` or `'paid'`.
 - **Due vs Late is not stored.** It is worked out from the date:
-  - due date = `bills.month` + `businesses.due_day`
+  - due date = the **later** of day `businesses.due_day` of `bills.month`, and 7 days after `bills.created_at` (so a customer added late in the month isn't Late straight away)
   - `paid` → **Paid**
   - `pending`, today past the due date → **Late**
   - `pending`, otherwise → **Due**
@@ -87,7 +90,7 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 
 - `security definer`, callable by `anon`.
 - Returns one JSON object for the bill whose `token = t`, or `null`:
-  `{ bill: { month, amount, status, paid_at, paid_via }, customer: { name }, business: { name, whatsapp, due_day, show_qr }, methods: [{ kind, title, number, is_default, qr_url }] }`, default method first.
+  `{ bill: { month, amount, status, paid_at, paid_via, created_at }, customer: { name }, business: { name, whatsapp, due_day, show_qr }, methods: [{ kind, title, number, is_default, qr_url }] }`, default method first.
 - No ids and no customer phone numbers.
 - Definition: [public_bill.sql](public_bill.sql).
 - Used by the public parent page `/b/[token]`.

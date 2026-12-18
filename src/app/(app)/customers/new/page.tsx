@@ -7,6 +7,7 @@ import { useBusiness } from "@/lib/business";
 import { supabase } from "@/lib/supabase";
 import { formatRs, monthStart } from "@/lib/bills";
 import { normalizePhone } from "@/lib/phone";
+import StartBillingChoice, { billFrom, type StartChoice } from "@/components/StartBillingChoice";
 
 const quickFees = [1500, 2000, 3000, 5000];
 const field = "h-14 w-full rounded-[18px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-[#A3A3A0]";
@@ -19,6 +20,8 @@ export default function NewCustomerPage() {
     const [note, setNote] = useState("");
     const [feeChip, setFeeChip] = useState<number | null>(null);
     const [feeText, setFeeText] = useState("");
+    const [start, setStart] = useState<StartChoice>("this");
+    const [month] = useState(() => monthStart());
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
 
@@ -30,6 +33,7 @@ export default function NewCustomerPage() {
         setNote("");
         setFeeChip(null);
         setFeeText("");
+        setStart("this");
         setError("");
     }
 
@@ -47,20 +51,28 @@ export default function NewCustomerPage() {
         try {
             const { data, error } = await supabase
                 .from("customers")
-                .insert({ business_id: business.id, name: name.trim(), phone: cleanPhone, note: note.trim() || null, monthly_fee: fee })
+                .insert({
+                    business_id: business.id,
+                    name: name.trim(),
+                    phone: cleanPhone,
+                    note: note.trim() || null,
+                    monthly_fee: fee,
+                    bill_from: billFrom(start, month),
+                })
                 .select("id")
                 .single();
             if (error || !data) {
                 setError("Couldn't save this customer. Try again.");
                 return;
             }
-            // This month's bill. If this fails, the list creates it on load anyway.
-            await supabase
-                .from("bills")
-                .upsert(
-                    { business_id: business.id, customer_id: data.id, month: monthStart(), amount: fee },
-                    { onConflict: "customer_id,month", ignoreDuplicates: true },
-                );
+            // This month's bill, unless billing starts next month. If this fails, the list creates it on load anyway.
+            if (start === "this")
+                await supabase
+                    .from("bills")
+                    .upsert(
+                        { business_id: business.id, customer_id: data.id, month, amount: fee },
+                        { onConflict: "customer_id,month", ignoreDuplicates: true },
+                    );
             reset(); // the page stays mounted in the background, so start fresh next time
             router.replace(`/customers?added=${data.id}`);
         } catch {
@@ -143,6 +155,8 @@ export default function NewCustomerPage() {
                         />
                     </label>
                 </fieldset>
+
+                <StartBillingChoice value={start} onChange={setStart} month={month} />
 
                 {error && (
                     <p role="alert" className="-mt-2 text-sm font-medium text-late">

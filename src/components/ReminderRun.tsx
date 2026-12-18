@@ -2,8 +2,9 @@
 import { useState } from "react";
 import { Check, MessageCircle, PhoneOff } from "lucide-react";
 import Sheet from "./Sheet";
-import { billStatus, formatRs, initials, monthLabel, type Bill, type Customer } from "@/lib/bills";
-import { kindStyle, pill } from "@/lib/status";
+import StatusPill from "./StatusPill";
+import { billBadge, billStatus, formatRs, initials, monthLabel, type Bill, type Customer } from "@/lib/bills";
+import { kindStyle } from "@/lib/status";
 import { markReminded, reminderMessage, waMessageLink } from "@/lib/reminder";
 import type { Business } from "@/lib/business";
 
@@ -116,10 +117,7 @@ export default function ReminderRun({ items, business, title = "Send reminders",
                                         </span>
                                         <span className="flex flex-col items-end gap-1">
                                             <span className="text-[18px] font-bold tabular-nums">{formatRs(item.bill.amount)}</span>
-                                            {(() => {
-                                                const k = kindStyle[billStatus(item.bill, business.due_day)];
-                                                return <span className={`${pill} ${k.bg} ${k.text}`}>{k.label}</span>;
-                                            })()}
+                                            <StatusPill {...billBadge(item.bill, business.due_day)} />
                                         </span>
                                     </div>
 

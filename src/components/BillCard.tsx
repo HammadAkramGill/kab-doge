@@ -1,8 +1,8 @@
 "use client";
 import { Check, Copy, QrCode } from "lucide-react";
 import Logo from "./Logo";
-import { billStatus, formatRs, monthLabel, paidViaLabel } from "@/lib/bills";
-import { kindStyle, pill } from "@/lib/status";
+import StatusPill from "./StatusPill";
+import { billBadge, billDueDate, formatRs, monthLabel, paidViaLabel, shortDate } from "@/lib/bills";
 import { copyableNumber, displayNumber, kindInfo } from "@/lib/methods";
 import { copyText } from "@/lib/share";
 
@@ -17,6 +17,8 @@ export type BillView = {
     status: "pending" | "paid";
     paidAt: string | null;
     paidVia: string | null;
+    /** when the bill was made: a new customer gets 7 days before it's late */
+    createdAt: string | null;
     methods: BillMethod[];
 };
 
@@ -36,10 +38,9 @@ function day(iso: string) {
 
 /** Business, customer, month, amount, status, and (if unpaid) how to pay. */
 export default function BillCard({ view, onCopied }: { view: BillView; onCopied?: (ok: boolean) => void }) {
-    const kind = billStatus({ status: view.status, month: view.month }, view.business.due_day);
-    const k = kindStyle[kind];
-    const [y, m] = view.month.split("-").map(Number);
-    const dueDate = new Date(y, m - 1, view.business.due_day).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    const asBill = { status: view.status, month: view.month, created_at: view.createdAt };
+    const badge = billBadge(asBill, view.business.due_day);
+    const dueDate = shortDate(billDueDate(asBill, view.business.due_day));
     const methods = sortedMethods(view.methods).filter((x) => x.kind !== "qr");
     const qr = billQr(view);
 
@@ -57,7 +58,7 @@ export default function BillCard({ view, onCopied }: { view: BillView; onCopied?
                 <h1 className="mt-0.5 text-[24px] leading-tight font-bold tracking-tight break-words">{view.customerName}</h1>
                 <div className="mt-3 flex items-end justify-between gap-3">
                     <p className="text-[44px] leading-none font-bold tracking-[-2px] tabular-nums">{formatRs(view.amount)}</p>
-                    <span className={`${pill} ${k.bg} ${k.text} mb-1.5`}>{k.label}</span>
+                    <StatusPill kind={badge.kind} label={badge.label} className="mb-1.5" />
                 </div>
 
                 {view.status === "paid" ? (
@@ -71,9 +72,7 @@ export default function BillCard({ view, onCopied }: { view: BillView; onCopied?
                         </p>
                     </div>
                 ) : (
-                    <p className={`mt-2 text-[14px] font-medium ${kind === "late" ? "text-late" : "text-muted"}`}>
-                        {kind === "late" ? `Was due on ${dueDate}` : `Please pay by ${dueDate}`}
-                    </p>
+                    badge.kind === "late" && <p className="mt-2 text-[14px] font-medium text-late">Was due on {dueDate}</p>
                 )}
             </div>
 

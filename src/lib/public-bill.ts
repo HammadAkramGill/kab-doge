@@ -34,6 +34,7 @@ export function toBillView(raw: Raw): BillView | null {
         status: bill.status === "paid" ? "paid" : "pending",
         paidAt: str(bill.paid_at),
         paidVia: str(bill.paid_via),
+        createdAt: str(bill.created_at),
         methods: methodsRaw.map(
             (m): BillMethod => ({
                 kind: str(m.kind) ?? "other",

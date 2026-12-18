@@ -4,6 +4,8 @@ import { kindStyle, pill, type Kind } from "@/lib/status";
 type Props = {
     name: string;
     kind?: Kind;
+    /** pill text instead of the plain status, e.g. "Due 25 Dec" */
+    label?: string;
     sub?: React.ReactNode;
     /** already formatted, e.g. "Rs 3,000"; paid rows get "+ " */
     amount?: string;
@@ -15,7 +17,7 @@ type Props = {
 };
 
 /** Avatar · name + status pill · sub line · amount. A button when onClick is given. */
-export default function PersonRow({ name, kind, sub, amount, tintAmount, first, onClick, right }: Props) {
+export default function PersonRow({ name, kind, label, sub, amount, tintAmount, first, onClick, right }: Props) {
     const k = kind ? kindStyle[kind] : undefined;
     const body = (
         <>
@@ -23,7 +25,7 @@ export default function PersonRow({ name, kind, sub, amount, tintAmount, first, 
             <span className="flex-1 min-w-0">
                 <span className="flex items-center gap-2 min-w-0">
                     <span className="text-base font-semibold truncate">{name}</span>
-                    {k && <span className={`${pill} ${k.bg} ${k.text}`}>{k.label}</span>}
+                    {k && <span className={`${pill} ${k.bg} ${k.text}`}>{label ?? k.label}</span>}
                 </span>
                 {sub && <span className="block text-[13px] text-muted truncate">{sub}</span>}
             </span>

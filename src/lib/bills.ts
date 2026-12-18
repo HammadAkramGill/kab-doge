@@ -1,9 +1,9 @@
 import { supabase } from "./supabase";
 import type { Business } from "./business";
-import type { Kind } from "./status";
-import { addMonths, formatRs, monthLabel, monthStart } from "./bills-format";
+import { kindStyle, type Kind } from "./status";
+import { addMonths, billDueDate, formatRs, monthLabel, monthStart, shortDate } from "./bills-format";
 
-export { addMonths, formatRs, monthLabel, monthStart };
+export { addMonths, billDueDate, formatRs, monthLabel, monthStart, shortDate };
 
 export type Customer = {
     id: string;
@@ -13,6 +13,8 @@ export type Customer = {
     note: string | null;
     monthly_fee: number;
     active: boolean;
+    /** first month to bill ("YYYY-MM-01"); null = every month */
+    bill_from: string | null;
     created_at: string;
 };
 
@@ -41,13 +43,20 @@ export function paidViaLabel(v: string | null) {
     return payMethods.find((m) => m.value === v)?.label ?? v ?? "";
 }
 
-/** Paid, or for a pending bill: late once today is past day `dueDay` of the bill's month, otherwise due. */
-export function billStatus(bill: Pick<Bill, "status" | "month">, dueDay: number, today: Date = new Date()): Kind {
+type StatusInput = Pick<Bill, "status" | "month"> & { created_at?: string | null };
+
+/** Paid, or for a pending bill: late once today is past its due date (see billDueDate), otherwise due. */
+export function billStatus(bill: StatusInput, dueDay: number, today: Date = new Date()): Kind {
     if (bill.status === "paid") return "paid";
-    const [y, m] = bill.month.split("-").map(Number);
-    const lastOnTimeDay = new Date(y, m - 1, dueDay); // midnight at the start of the due day
     const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    return todayStart > lastOnTimeDay ? "late" : "due";
+    return todayStart > billDueDate(bill, dueDay) ? "late" : "due";
+}
+
+/** Status plus the pill's text: "Paid", "Late", or "Due 25 Dec". */
+export function billBadge(bill: StatusInput, dueDay: number, today: Date = new Date()) {
+    const kind = billStatus(bill, dueDay, today);
+    const label = kind === "due" ? `Due ${shortDate(billDueDate(bill, dueDay))}` : kindStyle[kind].label;
+    return { kind, label };
 }
 
 /** Creates this month's pending bill for every active customer who doesn't have one yet. */
@@ -55,13 +64,15 @@ export async function ensureMonthBills(business: Pick<Business, "id">) {
     const month = monthStart();
     const { data: customers, error } = await supabase
         .from("customers")
-        .select("id, monthly_fee")
+        .select("id, monthly_fee, bill_from")
         .eq("business_id", business.id)
         .eq("active", true);
     if (error) throw error;
-    if (!customers?.length) return;
+    // only customers whose billing has started ("YYYY-MM-01" strings compare in date order)
+    const due = (customers ?? []).filter((c: { bill_from: string | null }) => !c.bill_from || c.bill_from <= month);
+    if (!due.length) return;
 
-    const rows = customers.map((c: { id: string; monthly_fee: number }) => ({
+    const rows = due.map((c: { id: string; monthly_fee: number }) => ({
         business_id: business.id,
         customer_id: c.id,
         month,

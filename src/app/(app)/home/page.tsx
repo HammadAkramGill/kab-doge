@@ -13,7 +13,7 @@ import Toast from "@/components/Toast";
 import { useBills } from "@/lib/useBills";
 import { useToast } from "@/lib/useToast";
 import { type Kind } from "@/lib/status";
-import { billStatus, formatRs, isToday, monthLabel, paidViaLabel, recentMonths, timeAgo, type Bill, type Customer } from "@/lib/bills";
+import { billBadge, billStatus, formatRs, isToday, monthLabel, paidViaLabel, recentMonths, timeAgo, type Bill, type Customer } from "@/lib/bills";
 
 function Dot({ color, text }: { color: string; text: string }) {
     return (
@@ -30,7 +30,7 @@ function shortRs(n: number) {
     return `Rs ${Number((n / 1000).toFixed(1)).toLocaleString("en-US")}k`;
 }
 
-type Activity = { key: string; at: string; bill: Bill; kind: Kind; sub: string };
+type Activity = { key: string; at: string; bill: Bill; kind: Kind; label?: string; sub: string };
 
 export default function HomePage() {
     const { business, current, customers, customerById, bills, error, loading, reload, patchBill, patchCustomer, markPaid, markPending } = useBills(6);
@@ -82,7 +82,7 @@ export default function HomePage() {
             if (b.status === "paid" && b.paid_at)
                 events.push({ key: `${b.id}-paid`, at: b.paid_at, bill: b, kind: "paid", sub: [paidViaLabel(b.paid_via), timeAgo(b.paid_at, now)].filter(Boolean).join(" · ") });
             if (b.reminded_at)
-                events.push({ key: `${b.id}-reminded`, at: b.reminded_at, bill: b, kind: billStatus(b, dueDay, now), sub: `Reminder sent · ${timeAgo(b.reminded_at, now)}` });
+                events.push({ key: `${b.id}-reminded`, at: b.reminded_at, bill: b, ...billBadge(b, dueDay, now), sub: `Reminder sent · ${timeAgo(b.reminded_at, now)}` });
         }
         return events.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5);
     }, [bills, dueDay, now]);
@@ -340,6 +340,7 @@ export default function HomePage() {
                                     first={i === 0}
                                     name={customerById.get(a.bill.customer_id)?.name ?? "Customer"}
                                     kind={a.kind}
+                                    label={a.label}
                                     sub={a.sub}
                                     amount={formatRs(a.bill.amount)}
                                     tintAmount
@@ -361,6 +362,7 @@ export default function HomePage() {
                     onMarkPaid={onMarkPaid}
                     onSaved={onSaved}
                     onStopped={onStopped}
+                    onReload={reload}
                 />
             )}
 

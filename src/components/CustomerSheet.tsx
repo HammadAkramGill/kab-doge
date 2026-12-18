@@ -2,11 +2,13 @@
 import { useEffect, useRef, useState } from "react";
 import { MessageCircle, Phone, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { kindStyle, pill, type Kind } from "@/lib/status";
+import StatusPill from "./StatusPill";
+import StartBillingChoice, { billFrom, type StartChoice } from "./StartBillingChoice";
+import { kindStyle } from "@/lib/status";
 import { formatPhone, normalizePhone, telLink, waLink } from "@/lib/phone";
 import {
     addMonths,
-    billStatus,
+    billBadge,
     formatRs,
     initials,
     monthLabel,
@@ -26,20 +28,17 @@ type Props = {
     onMarkPaid: (bill: Bill, via: string) => Promise<void>;
     onSaved: (customer: Customer, billAmount?: number) => void;
     onStopped: (customerId: string) => void;
+    /** bills were added or removed (start month changed): reload the page's data */
+    onReload?: () => void;
 };
 
 const field = "h-12 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-[#A3A3A0]";
-
-function StatusPill({ kind }: { kind: Kind }) {
-    const k = kindStyle[kind];
-    return <span className={`${pill} ${k.bg} ${k.text}`}>{k.label}</span>;
-}
 
 function shortDate(iso: string) {
     return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkPaid, onSaved, onStopped }: Props) {
+export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkPaid, onSaved, onStopped, onReload }: Props) {
     const [shown, setShown] = useState(false);
     const [dragY, setDragY] = useState(0);
     const [dragging, setDragging] = useState(false);
@@ -49,7 +48,8 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
     const [paying, setPaying] = useState(false);
     const [mode, setMode] = useState<"view" | "edit" | "stop">("view");
     const month = monthStart();
-    const kind = bill ? billStatus(bill, dueDay) : undefined;
+    const badge = bill ? billBadge(bill, dueDay) : undefined;
+    const kind = badge?.kind;
 
     // slide in on mount
     useEffect(() => {
@@ -168,6 +168,10 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                         <EditForm
                             customer={customer}
                             bill={bill}
+                            month={month}
+                            // the start month can change until they've paid something
+                            canChangeStart={history !== null && !history.some((h) => h.status === "paid")}
+                            onBillsChanged={() => onReload?.()}
                             onCancel={() => setMode("view")}
                             onSaved={(c, amount) => {
                                 onSaved(c, amount);
@@ -203,7 +207,7 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                             <section className="mt-5 rounded-[26px] border border-line p-5">
                                 <div className="flex items-center justify-between">
                                     <span className="text-sm font-semibold text-muted">{monthLabel(month, { month: "long", year: "numeric" })}</span>
-                                    {kind && <StatusPill kind={kind} />}
+                                    {badge && <StatusPill kind={badge.kind} label={badge.label} />}
                                 </div>
                                 {bill ? (
                                     <>
@@ -264,7 +268,7 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                                             <li key={h.id} className={`flex items-center gap-3 py-3 ${i ? "border-t border-line" : ""}`}>
                                                 <span className="w-[76px] shrink-0 text-[15px] font-semibold">{monthLabel(h.month)}</span>
                                                 <span className="flex-1 text-[13px] text-muted truncate">{h.status === "paid" ? paidViaLabel(h.paid_via) : ""}</span>
-                                                <StatusPill kind={billStatus(h, dueDay)} />
+                                                <StatusPill {...billBadge(h, dueDay)} />
                                                 <span className="w-[76px] text-right text-[15px] font-semibold tabular-nums">{formatRs(h.amount)}</span>
                                             </li>
                                         ))}
@@ -302,14 +306,22 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
 function EditForm({
     customer,
     bill,
+    month,
+    canChangeStart,
+    onBillsChanged,
     onCancel,
     onSaved,
 }: {
     customer: Customer;
     bill?: Bill;
+    month: string;
+    canChangeStart: boolean;
+    onBillsChanged: () => void;
     onCancel: () => void;
     onSaved: (c: Customer, billAmount?: number) => void;
 }) {
+    const startedAs: StartChoice = customer.bill_from && customer.bill_from > month ? "next" : "this";
+    const [start, setStart] = useState<StartChoice>(startedAs);
     const [name, setName] = useState(customer.name);
     const [phone, setPhone] = useState(customer.phone ? formatPhone(customer.phone) : "");
     const [note, setNote] = useState(customer.note ?? "");
@@ -329,9 +341,37 @@ function EditForm({
 
         setBusy(true);
         try {
-            const patch = { name: name.trim(), phone: cleanPhone, note: note.trim() || null, monthly_fee: amount };
+            const startChanged = canChangeStart && start !== startedAs;
+            const patch = {
+                name: name.trim(),
+                phone: cleanPhone,
+                note: note.trim() || null,
+                monthly_fee: amount,
+                bill_from: startChanged ? billFrom(start, month) : customer.bill_from,
+            };
             const { error } = await supabase.from("customers").update(patch).eq("id", customer.id);
             if (error) return setError("Couldn't save. Try again.");
+
+            if (startChanged) {
+                if (start === "next" && bill && bill.status !== "paid") {
+                    // billing starts next month: this month's unpaid bill goes
+                    const { data: gone, error: delError } = await supabase.from("bills").delete().eq("id", bill.id).select("id");
+                    if (delError || !gone?.length) {
+                        onBillsChanged();
+                        return setError("Saved, but this month's bill couldn't be removed. Deleting bills may not be allowed yet.");
+                    }
+                } else if (start === "this" && !bill) {
+                    await supabase
+                        .from("bills")
+                        .upsert(
+                            { business_id: customer.business_id, customer_id: customer.id, month, amount },
+                            { onConflict: "customer_id,month", ignoreDuplicates: true },
+                        );
+                }
+                onBillsChanged();
+                onSaved({ ...customer, ...patch });
+                return;
+            }
             // a new fee also changes this month's bill, if it isn't paid yet
             let billAmount: number | undefined;
             if (bill && bill.status !== "paid" && bill.amount !== amount) {
@@ -372,6 +412,7 @@ function EditForm({
                     />
                 </span>
             </label>
+            {canChangeStart && <StartBillingChoice value={start} onChange={setStart} month={month} />}
             {error && <p role="alert" className="text-sm font-medium text-late">{error}</p>}
             <div className="mt-1 flex gap-2">
                 <button type="button" onClick={onCancel} className="press flex-1 h-12 rounded-full bg-mist text-[15px] font-semibold cursor-pointer">

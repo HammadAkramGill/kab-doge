@@ -3,7 +3,7 @@
 --
 -- Returns one JSON object, or null when no bill has that token:
 -- {
---   "bill":     { "month", "amount", "status", "paid_at", "paid_via" },
+--   "bill":     { "month", "amount", "status", "paid_at", "paid_via", "created_at" },
 --   "customer": { "name" },
 --   "business": { "name", "whatsapp", "due_day", "show_qr" },
 --   "methods":  [ { "kind", "title", "number", "is_default", "qr_url" }, … ]  -- default first
@@ -25,7 +25,8 @@ as $$
       'amount', b.amount,
       'status', b.status,
       'paid_at', b.paid_at,
-      'paid_via', b.paid_via
+      'paid_via', b.paid_via,
+      'created_at', b.created_at
     ),
     'customer', jsonb_build_object('name', c.name),
     'business', jsonb_build_object(

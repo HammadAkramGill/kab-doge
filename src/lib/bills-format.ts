@@ -23,3 +23,23 @@ export function monthLabel(month: string, opts: Intl.DateTimeFormatOptions = { m
 export function formatRs(n: number) {
     return `Rs ${Math.round(n).toLocaleString("en-US")}`;
 }
+
+/**
+ * When a bill is due: the later of day `dueDay` of its month and 7 days after the bill was made,
+ * so a customer added on the 20th isn't late the next morning. Midnight at the start of that day.
+ */
+export function billDueDate(bill: { month: string; created_at?: string | null }, dueDay: number) {
+    const [y, m] = bill.month.split("-").map(Number);
+    let due = new Date(y, m - 1, dueDay);
+    if (bill.created_at) {
+        const made = new Date(bill.created_at);
+        const grace = new Date(made.getFullYear(), made.getMonth(), made.getDate() + 7);
+        if (grace > due) due = grace;
+    }
+    return due;
+}
+
+/** "25 Dec" */
+export function shortDate(d: Date | string) {
+    return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
