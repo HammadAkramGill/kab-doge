@@ -8,6 +8,7 @@ export function looksLikeToken(token: string) {
 type Raw = Record<string, unknown> | null;
 
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
+const num = (v: unknown) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
 /** Turns what public_bill() returns into a BillView, or null if it isn't a bill. */
 export function toBillView(raw: Raw): BillView | null {
@@ -38,6 +39,15 @@ export function toBillView(raw: Raw): BillView | null {
         claimedAt: str(bill.claimed_at),
         claimVia: str(bill.claim_via),
         claimRejectedAt: str(bill.claim_rejected_at),
+        type: str(business.type),
+        planName: str(customer.plan),
+        paidUntil: str(customer.paid_until)?.slice(0, 10) ?? null,
+        details: customer.details && typeof customer.details === "object" ? (customer.details as Record<string, unknown>) : null,
+        breakdown: bill.breakdown && typeof bill.breakdown === "object" ? (bill.breakdown as BillView["breakdown"]) : null,
+        periodEnd: str(bill.period_end),
+        paidAmount: num(bill.paid_amount),
+        discount: num(bill.discount),
+        extras: Array.isArray(bill.extras) ? (bill.extras as { label?: unknown; amount?: unknown }[]).filter((x) => typeof x?.label === "string" && Number.isFinite(Number(x.amount))).map((x) => ({ label: x.label as string, amount: Number(x.amount) })) : null,
         methods: methodsRaw.map(
             (m): BillMethod => ({
                 kind: str(m.kind) ?? "other",

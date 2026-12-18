@@ -1,8 +1,9 @@
 import { ImageResponse } from "next/og";
 import type { BillMethod, BillView } from "@/components/BillCard";
 import { fetchPublicBill } from "@/lib/public-bill";
-import { billBadge, billDueDate, formatRs, monthLabel, paidViaLabel, shortDate } from "@/lib/bills-format";
+import { billBadge, billDueDate, formatRs, paidViaLabel, shortDate } from "@/lib/bills-format";
 import { displayNumber, kindInfo } from "@/lib/methods";
+import { billFacts, billTitle, partLine } from "@/lib/bill-lines";
 
 const W = 1080;
 const H = 1350;
@@ -90,7 +91,17 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
     if (!view) return new Response("This bill link isn't valid", { status: 404 });
 
     const [fontList, qr] = await Promise.all([loadFonts(), qrData(view)]);
-    const asBill = { status: view.status, month: view.month, created_at: view.createdAt, claimed_at: view.claimedAt, claim_rejected_at: view.claimRejectedAt };
+    const asBill = {
+        status: view.status,
+        month: view.month,
+        created_at: view.createdAt,
+        claimed_at: view.claimedAt,
+        claim_rejected_at: view.claimRejectedAt,
+        breakdown: view.breakdown,
+        period_end: view.periodEnd,
+    };
+    const facts = billFacts(view).slice(0, 2);
+    const part = partLine(view);
     const badge = billBadge(asBill, view.business.due_day);
     const tone = pill[badge.kind];
     const dueDate = shortDate(billDueDate(asBill, view.business.due_day));
@@ -120,10 +131,15 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
                         <div style={{ fontSize: 34, fontWeight: 700, maxWidth: 760, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{view.business.name}</div>
                     </div>
 
-                    <div style={{ marginTop: 56, fontSize: 30, fontWeight: 500, color: c.muted }}>{`Fee for ${monthLabel(view.month, { month: "long", year: "numeric" })}`}</div>
+                    <div style={{ marginTop: 56, fontSize: 30, fontWeight: 500, color: c.muted }}>{billTitle(view)}</div>
                     <div style={{ marginTop: 6, fontSize: 54, fontWeight: 700, letterSpacing: -1.5, maxWidth: 820, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {view.customerName}
                     </div>
+                    {facts.map((f) => (
+                        <div key={f} style={{ marginTop: 6, fontSize: 28, color: c.muted, maxWidth: 900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {f}
+                        </div>
+                    ))}
 
                     <div style={{ marginTop: 20, display: "flex", alignItems: "flex-end", justifyContent: "space-between" }}>
                         <div style={{ fontSize: 132, fontWeight: 800, letterSpacing: -6, lineHeight: 1 }}>{formatRs(view.amount)}</div>
@@ -141,7 +157,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
                                 </svg>
                             </div>
                         )}
-                        {statusLine}
+                        {part ?? statusLine}
                     </div>
                 </div>
 

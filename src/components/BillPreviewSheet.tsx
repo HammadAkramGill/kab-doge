@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { usePlans } from "@/lib/plans";
 import { Download, ExternalLink, Link2, MessageCircle } from "lucide-react";
 import Sheet from "./Sheet";
 import BillCard, { type BillMethod } from "./BillCard";
@@ -48,6 +49,7 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
         }
     }
     const [paying, setPaying] = useState(false);
+    const { plans } = usePlans();
     const wa = waMessageLink(customer.phone, reminderMessage(business, customer, bill));
 
     const reminding = useRef(false);
@@ -85,6 +87,15 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
                             claimVia: bill.claim_via,
                             claimRejectedAt: bill.claim_rejected_at,
                             methods,
+                            type: business.type,
+                            planName: plans?.find((p) => p.id === customer.plan_id)?.name ?? bill.breakdown?.plan ?? null,
+                            paidUntil: customer.paid_until ?? null,
+                            details: customer.details ?? null,
+                            breakdown: bill.breakdown ?? null,
+                            periodEnd: bill.period_end ?? null,
+                            paidAmount: bill.paid_amount ?? null,
+                            discount: bill.discount ?? null,
+                            extras: bill.extras ?? null,
                         }}
                         onCopied={(ok) => toast(ok ? "Number copied" : "Couldn't copy")}
                     />

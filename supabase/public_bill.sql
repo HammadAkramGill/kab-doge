@@ -4,12 +4,15 @@
 -- Returns one JSON object, or null when no bill has that token:
 -- {
 --   "bill":     { "month", "amount", "status", "paid_at", "paid_via", "created_at",
---                 "claimed_at", "claim_via", "claim_rejected_at" },
---   "customer": { "name" },
---   "business": { "name", "whatsapp", "due_day", "show_qr" },
+--                 "claimed_at", "claim_via", "claim_rejected_at",
+--                 "breakdown", "period_end", "paid_amount", "discount", "extras" },
+--   "customer": { "name", "plan", "paid_until", "details" },   -- details: only the safe fields below
+--   "business": { "name", "type", "whatsapp", "due_day", "show_qr" },
 --   "methods":  [ { "kind", "title", "number", "is_default", "qr_url" }, … ]  -- default first
 -- }
 -- No ids, not the customer's phone number, and not the claim's transaction id, note or screenshot.
+-- Of customers.details only class, subjects, batch, school, route, shift, trip and connection id are
+-- returned: never addresses, pickup points, parents' names or router serial numbers.
 
 drop function if exists public.public_bill(text);
 
@@ -30,11 +33,26 @@ as $$
       'created_at', b.created_at,
       'claimed_at', b.claimed_at,
       'claim_via', b.claim_via,
-      'claim_rejected_at', b.claim_rejected_at
+      'claim_rejected_at', b.claim_rejected_at,
+      'breakdown', b.breakdown,
+      'period_end', b.period_end,
+      'paid_amount', b.paid_amount,
+      'discount', b.discount,
+      'extras', b.extras
     ),
-    'customer', jsonb_build_object('name', c.name),
+    'customer', jsonb_build_object(
+      'name', c.name,
+      'plan', (select p.name from plans p where p.id = c.plan_id),
+      'paid_until', c.paid_until,
+      'details', coalesce((
+        select jsonb_object_agg(d.key, d.value)
+        from jsonb_each(coalesce(c.details, '{}'::jsonb)) d
+        where d.key in ('grade', 'subjects', 'batch', 'school', 'route', 'shift', 'trip', 'connection_id')
+      ), '{}'::jsonb)
+    ),
     'business', jsonb_build_object(
       'name', biz.name,
+      'type', biz.type,
       'whatsapp', biz.whatsapp,
       'due_day', biz.due_day,
       'show_qr', coalesce(biz.show_qr, false)

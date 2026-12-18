@@ -222,8 +222,8 @@ All three are created in [business_types_and_extras.sql](business_types_and_extr
 
 - `security definer`, callable by `anon`.
 - Returns one JSON object for the bill whose `token = t`, or `null`:
-  `{ bill: { month, amount, status, paid_at, paid_via, created_at, claimed_at, claim_via, claim_rejected_at }, customer: { name }, business: { name, whatsapp, due_day, show_qr }, methods: [{ kind, title, number, is_default, qr_url }] }`, default method first.
-- No ids, no customer phone numbers, and not the claim's note or screenshot.
+  `{ bill: { month, amount, status, paid_at, paid_via, created_at, claimed_at, claim_via, claim_rejected_at, breakdown, period_end, paid_amount, discount, extras }, customer: { name, plan, paid_until, details }, business: { name, type, whatsapp, due_day, show_qr }, methods: [{ kind, title, number, is_default, qr_url }] }`, default method first.
+- No ids, no customer phone numbers, and not the claim's note or screenshot. Of `customers.details` only `grade`, `subjects`, `batch`, `school`, `route`, `shift`, `trip` and `connection_id`: never addresses, pickup points, parents' names or router serials.
 - Definition: [public_bill.sql](public_bill.sql).
 - Used by the public parent page `/b/[token]`.
 

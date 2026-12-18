@@ -2,9 +2,11 @@
 import { Check, Copy, Hourglass, QrCode } from "lucide-react";
 import Logo from "./Logo";
 import StatusPill from "./StatusPill";
-import { billBadge, billDueDate, formatRs, hasOpenClaim, monthLabel, paidViaLabel, shortDate, timeAgo } from "@/lib/bills";
+import { billBadge, billDueDate, formatRs, hasOpenClaim, paidViaLabel, shortDate, timeAgo } from "@/lib/bills";
 import { copyableNumber, displayNumber, kindInfo } from "@/lib/methods";
 import { copyText } from "@/lib/share";
+import type { Breakdown, Extra } from "@/lib/bills";
+import { billFacts, billTitle, moneyLines, partLine } from "@/lib/bill-lines";
 
 export type BillMethod = { kind: string; title: string | null; number: string | null; is_default: boolean; qr_url: string | null };
 
@@ -24,6 +26,18 @@ export type BillView = {
     claimVia: string | null;
     claimRejectedAt: string | null;
     methods: BillMethod[];
+    /** businesses.type, for the wording and details below */
+    type?: string | null;
+    /** gym plan or ISP package, and when it runs to */
+    planName?: string | null;
+    paidUntil?: string | null;
+    /** the customer's details that are safe to show (class, route, connection id…) */
+    details?: Record<string, unknown> | null;
+    breakdown?: Breakdown | null;
+    periodEnd?: string | null;
+    paidAmount?: number | null;
+    discount?: number | null;
+    extras?: Extra[] | null;
 };
 
 export function sortedMethods(methods: BillMethod[]) {
@@ -45,7 +59,18 @@ function day(iso: string) {
  * is being checked, a calm "sent for checking" card takes how to pay's place; `claimExtra` goes in it.
  */
 export default function BillCard({ view, onCopied, claimExtra, justConfirmed }: { view: BillView; onCopied?: (ok: boolean) => void; claimExtra?: React.ReactNode; /** the owner confirmed it while the page was open */ justConfirmed?: boolean }) {
-    const asBill = { status: view.status, month: view.month, created_at: view.createdAt, claimed_at: view.claimedAt, claim_rejected_at: view.claimRejectedAt };
+    const asBill = {
+        status: view.status,
+        month: view.month,
+        created_at: view.createdAt,
+        claimed_at: view.claimedAt,
+        claim_rejected_at: view.claimRejectedAt,
+        breakdown: view.breakdown,
+        period_end: view.periodEnd,
+    };
+    const facts = billFacts(view);
+    const money = moneyLines(view);
+    const part = partLine(view);
     const checking = hasOpenClaim(asBill);
     const rejected = view.status !== "paid" && !checking && !!view.claimRejectedAt;
     const badge = billBadge(asBill, view.business.due_day);
@@ -63,12 +88,29 @@ export default function BillCard({ view, onCopied, claimExtra, justConfirmed }: 
                     <span className="text-[15px] font-bold truncate">{view.business.name}</span>
                 </div>
 
-                <p className="mt-6 text-[14px] font-semibold text-muted">Fee for {monthLabel(view.month, { month: "long", year: "numeric" })}</p>
+                <p className="mt-6 text-[14px] font-semibold text-muted">{billTitle(view)}</p>
                 <h1 className="mt-0.5 text-[24px] leading-tight font-bold tracking-tight break-words">{view.customerName}</h1>
+                {facts.map((f) => (
+                    <p key={f} className="text-[14px] text-muted">
+                        {f}
+                    </p>
+                ))}
                 <div className="mt-3 flex items-end justify-between gap-3">
                     <p className="text-[44px] leading-none font-bold tracking-[-2px] tabular-nums">{formatRs(view.amount)}</p>
                     <StatusPill kind={badge.kind} label={badge.label} className="mb-1.5" />
                 </div>
+
+                {money.length > 0 && (
+                    <dl className="mt-4 rounded-[18px] bg-mist/60 px-4 py-2 text-[14px]">
+                        {money.map((m) => (
+                            <div key={m.label} className="flex justify-between gap-3 py-1">
+                                <dt className="text-muted">{m.label}</dt>
+                                <dd className="font-semibold tabular-nums">{m.amount}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+                {part && <p className="mt-3 text-[15px] font-semibold text-due tabular-nums">{part}</p>}
 
                 {view.status === "paid" ? (
                     <div className="mt-5 rounded-[22px] bg-mint p-4 flex items-center gap-3">
