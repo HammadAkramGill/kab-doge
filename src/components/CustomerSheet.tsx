@@ -497,9 +497,9 @@ function EditForm({
                 onSaved({ ...customer, ...patch });
                 return;
             }
-            // a new fee also changes this month's bill, if it isn't paid yet
+            // a new fee also changes this month's bill, if it isn't paid yet (plans and khatas are worked out when billed)
             let billAmount: number | undefined;
-            if (bill && bill.status !== "paid" && bill.amount !== amount) {
+            if (t.billing === "monthly" && bill && bill.status !== "paid" && !bill.breakdown?.vacation && bill.amount !== amount) {
                 const { error: billError } = await supabase.from("bills").update({ amount }).eq("id", bill.id);
                 if (!billError) billAmount = amount;
             }

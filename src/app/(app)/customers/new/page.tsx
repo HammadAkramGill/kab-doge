@@ -6,7 +6,7 @@ import { ChevronLeft } from "lucide-react";
 import { useBusiness } from "@/lib/business";
 import { logActivity } from "@/lib/activity";
 import { supabase } from "@/lib/supabase";
-import { formatRs, monthStart } from "@/lib/bills";
+import { ensureMonthBills, formatRs, monthStart } from "@/lib/bills";
 import { useType } from "@/lib/useType";
 import { usePlans } from "@/lib/plans";
 import CustomerFields, { draftAmount, draftFrom, draftToPatch, type Draft } from "@/components/CustomerFields";
@@ -46,14 +46,9 @@ export default function NewCustomerPage() {
                 setError(`Couldn't save this ${t.person.toLowerCase()}. Try again.`);
                 return;
             }
-            // This month's bill, unless billing starts next month. If this fails, the list creates it on load anyway.
-            if (start === "this")
-                await supabase
-                    .from("bills")
-                    .upsert(
-                        { business_id: business.id, customer_id: data.id, month, amount: row.monthly_fee },
-                        { onConflict: "customer_id,month", ignoreDuplicates: true },
-                    );
+            // their first bill, by the business's rules (none if billing starts next month);
+            // if this fails, the list makes it on load anyway
+            await ensureMonthBills(business).catch(() => {});
             logActivity("customer_added", { customer: { id: data.id, name: row.name, business_id: business.id, monthly_fee: row.monthly_fee } });
             setDraft(draftFrom()); // the page stays mounted in the background, so start fresh next time
             setStart("this");

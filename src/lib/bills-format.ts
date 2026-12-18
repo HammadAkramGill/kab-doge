@@ -29,9 +29,10 @@ export function formatRs(n: number) {
  * When a bill is due: the later of day `dueDay` of its month and 7 days after the bill was made,
  * so a customer added on the 20th isn't late the next morning. Midnight at the start of that day.
  */
-export function billDueDate(bill: { month: string; created_at?: string | null }, dueDay: number) {
+export function billDueDate(bill: { month: string; created_at?: string | null; breakdown?: { due_on?: string } | null }, dueDay: number) {
     const [y, m] = bill.month.split("-").map(Number);
-    let due = new Date(y, m - 1, dueDay);
+    const on = bill.breakdown?.due_on?.split("-").map(Number);
+    let due = on ? new Date(on[0], on[1] - 1, on[2]) : new Date(y, m - 1, dueDay);
     if (bill.created_at) {
         const made = new Date(bill.created_at);
         const grace = new Date(made.getFullYear(), made.getMonth(), made.getDate() + 7);
@@ -58,6 +59,9 @@ export function paidViaLabel(v: string | null) {
 
 type StatusInput = { status: "pending" | "paid"; month: string } & {
     created_at?: string | null;
+    breakdown?: { due_on?: string } | null;
+    /** gym and ISP bills cover a period; late ones read "Expired" */
+    period_end?: string | null;
     claimed_at?: string | null;
     claim_rejected_at?: string | null;
 };
@@ -81,6 +85,7 @@ export function billStatus(bill: StatusInput, dueDay: number, today: Date = new 
 /** Status plus the pill's text: "Paid", "Late", or "Due 25 Dec". */
 export function billBadge(bill: StatusInput, dueDay: number, today: Date = new Date()) {
     const kind = billStatus(bill, dueDay, today);
-    const label = kind === "due" ? `Due ${shortDate(billDueDate(bill, dueDay))}` : kindStyle[kind].label;
+    const label =
+        kind === "due" ? `Due ${shortDate(billDueDate(bill, dueDay))}` : kind === "late" && bill.period_end ? "Expired" : kindStyle[kind].label;
     return { kind, label };
 }

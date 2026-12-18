@@ -4,6 +4,7 @@ import { supabase } from "./supabase";
 import { useBusiness } from "./business";
 import { logActivity } from "./activity";
 import { BILLS_EVENT, useLive } from "./live";
+import { syncPaidUntil } from "./billing";
 import {
     addMonths,
     billState,
@@ -43,7 +44,8 @@ export function useBills(months = 6) {
                     .select("*")
                     .eq("business_id", business.id)
                     .gte("month", addMonths(current, -(months - 1)))
-                    .lte("month", current),
+                    // ISP bills for next month are made from the 25th
+                    .lte("month", addMonths(current, 1)),
             ]);
             if (c.error) throw c.error;
             if (b.error) throw b.error;
@@ -77,7 +79,7 @@ export function useBills(months = 6) {
         setBills((bs) => bs.filter((b) => b.customer_id !== id));
     }, []);
 
-    const actions = useBillActions(patchBill, (b) => customerById.get(b.customer_id));
+    const actions = useBillActions(patchBill, (b) => customerById.get(b.customer_id), patchCustomer);
 
     return {
         business,
@@ -99,7 +101,12 @@ export function useBills(months = 6) {
  * What the owner can do to a bill, for any page that keeps its own list of bills: each change shows
  * straight away and is put back if it couldn't be saved. Each resolves true once saved.
  */
-export function useBillActions(patchBill: (id: string, patch: Partial<Bill>) => void, customerOf: (bill: Bill) => Customer | undefined) {
+export function useBillActions(
+    patchBill: (id: string, patch: Partial<Bill>) => void,
+    customerOf: (bill: Bill) => Customer | undefined,
+    /** a customer's paid_until moved (gym, ISP) */
+    patchCustomer?: (c: Customer) => void,
+) {
     // the last change saved to each bill, so a failed Undo can show that state again
     const lastSaved = useRef(new Map<string, Partial<Bill>>());
 
@@ -109,6 +116,12 @@ export function useBillActions(patchBill: (id: string, patch: Partial<Bill>) => 
             try {
                 await saveBill(bill.id, patch);
                 lastSaved.current.set(bill.id, patch);
+                // gym and ISP: paying moves the membership on, taking it back moves it back
+                const customer = customerOf(bill);
+                if (customer && patch.status && patch.status !== bill.status) {
+                    const next = await syncPaidUntil(bill, customer, patch.status === "paid");
+                    if (next !== undefined) patchCustomer?.({ ...customer, paid_until: next });
+                }
                 window.dispatchEvent(new Event(BILLS_EVENT));
                 return true;
             } catch {
@@ -116,7 +129,7 @@ export function useBillActions(patchBill: (id: string, patch: Partial<Bill>) => 
                 return false;
             }
         },
-        [patchBill],
+        [patchBill, customerOf, patchCustomer],
     );
 
     // a second tap on the same action while the first is saving gets the first one's result

@@ -52,6 +52,11 @@ export type Breakdown = {
     skipped_days?: number;
     /** milk: false while the month is still running */
     final?: boolean;
+    /** gym, ISP: first day this bill pays for; paid_until before it (put back on Reverse) */
+    start?: string;
+    prev_paid_until?: string | null;
+    /** when it's due, if not day due_day of its month ("YYYY-MM-DD") */
+    due_on?: string;
 };
 
 export type Extra = { label: string; amount: number };
@@ -89,29 +94,10 @@ export type Bill = {
     created_at: string;
 };
 
-/** Creates this month's pending bill for every active customer who doesn't have one yet. */
-export async function ensureMonthBills(business: Pick<Business, "id">) {
-    const month = monthStart();
-    const { data: customers, error } = await supabase
-        .from("customers")
-        .select("id, monthly_fee, bill_from")
-        .eq("business_id", business.id)
-        .eq("active", true);
-    if (error) throw error;
-    // only customers whose billing has started ("YYYY-MM-01" strings compare in date order)
-    const due = (customers ?? []).filter((c: { bill_from: string | null }) => !c.bill_from || c.bill_from <= month);
-    if (!due.length) return;
-
-    const rows = due.map((c: { id: string; monthly_fee: number }) => ({
-        business_id: business.id,
-        customer_id: c.id,
-        month,
-        amount: c.monthly_fee,
-    }));
-    const { error: upsertError } = await supabase
-        .from("bills")
-        .upsert(rows, { onConflict: "customer_id,month", ignoreDuplicates: true });
-    if (upsertError) throw upsertError;
+/** Makes the bills that are due now for every active customer, by the business's type (billing.ts). */
+export async function ensureMonthBills(business: Pick<Business, "id" | "type" | "settings" | "due_day">) {
+    const { ensureBills } = await import("./billing");
+    return ensureBills(business);
 }
 
 /** The parent's claim, emptied: the owner's own Mark paid (and Reverse) settle the bill without it. */

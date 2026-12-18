@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { TriangleAlert, Clock, Check, Plus, MessageCircle, Link2 } from "lucide-react";
+import { TriangleAlert, Clock, Check, Plus, MessageCircle, Link2, type LucideIcon } from "lucide-react";
 import Logo from "@/components/Logo";
 import BellButton from "@/components/BellButton";
 import CustomerSheet from "@/components/CustomerSheet";
@@ -15,6 +15,7 @@ import { useLive } from "@/lib/live";
 import { useType } from "@/lib/useType";
 import type { Activity } from "@/lib/activity";
 import { eventLook } from "@/lib/activity-view";
+import { expiryText } from "@/lib/billing";
 import { useToast } from "@/lib/useToast";
 import { type Kind } from "@/lib/status";
 import { billStatus, formatRs, hasOpenClaim, initials, isToday, monthLabel, paidViaLabel, recentMonths, timeAgo, type Bill, type Customer } from "@/lib/bills";
@@ -95,6 +96,12 @@ export default function HomePage() {
 
     const { latest } = useLive();
     const t = useType();
+    // gym and ISP: memberships and connections that run out in the next 7 days
+    const plansType = t.billing === "period" || t.billing === "advance";
+    const expiring = useMemo(
+        () => (plansType ? (customers ?? []).filter((c) => c.active && expiryText(c.paid_until, now)?.soon) : []),
+        [plansType, customers, now],
+    );
     // "Paid today" across every loaded month
     const paidToday = useMemo(
         () => bills.filter((b) => b.status === "paid" && isToday(b.paid_at, now)).sort((a, b) => b.paid_at!.localeCompare(a.paid_at!)),
@@ -180,13 +187,14 @@ export default function HomePage() {
         show(c ? `Stopped billing ${c.name.split(" ")[0]}` : "Stopped billing");
     }
 
-    const needs = [
+    type Need = { key: string; bg: string; Icon: LucideIcon; color: string; title: string; sub: string; cta: string; onClick?: () => void; href?: string };
+    const needs: Need[] = [
         {
             key: "late",
             bg: "bg-coral",
             Icon: TriangleAlert,
             color: "text-late",
-            title: `${view.late.length} late`,
+            title: `${view.late.length} ${plansType ? "expired" : "late"}`,
             sub: view.late.length ? `${formatRs(sum(view.late))} overdue` : "Nothing overdue",
             cta: "Remind all",
             onClick: () => setRun({ title: "Remind late", items: withCustomer(view.late) }),
@@ -196,8 +204,15 @@ export default function HomePage() {
             bg: "bg-butter",
             Icon: Clock,
             color: "text-due",
-            title: `${view.due.length} due this week`,
-            sub: view.due.length ? `${formatRs(sum(view.due))} coming` : "Nothing waiting",
+            ...(plansType
+                ? {
+                      title: `${expiring.length} expiring this week`,
+                      sub: expiring.length ? `${formatRs(expiring.reduce((n, c) => n + c.monthly_fee, 0))} in renewals` : "No one runs out this week",
+                  }
+                : {
+                      title: `${view.due.length} due this week`,
+                      sub: view.due.length ? `${formatRs(sum(view.due))} coming` : "Nothing waiting",
+                  }),
             cta: "View list",
             href: "/customers?filter=due",
         },

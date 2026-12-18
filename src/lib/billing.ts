@@ -1,0 +1,280 @@
+import { supabase } from "./supabase";
+import { addMonths, monthStart, type Bill, type Breakdown, type Customer } from "./bills";
+import { typeConfig, unitLabel, type BusinessSettings } from "./business-types";
+import type { Plan } from "./plans";
+
+/** Billing per business type. Pure parts first (easy to reason about), then the Supabase parts. */
+
+const pad = (n: number) => String(n).padStart(2, "0");
+/** Local date as "YYYY-MM-DD". */
+export function isoDay(d: Date) {
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+function parseDay(iso: string) {
+    const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+    return new Date(y, m - 1, d);
+}
+export function addDays(iso: string, n: number) {
+    const d = parseDay(iso);
+    d.setDate(d.getDate() + n);
+    return isoDay(d);
+}
+/** Last day of the month "YYYY-MM-01". */
+export function monthEnd(month: string) {
+    return addDays(addMonths(month, 1), -1);
+}
+/** The same day n months later, kept inside short months: 31 Jan + 1 → 28 Feb. */
+function addMonthsToDay(iso: string, n: number) {
+    const d = parseDay(iso);
+    const target = new Date(d.getFullYear(), d.getMonth() + n, 1);
+    const last = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+    target.setDate(Math.min(d.getDate(), last));
+    return isoDay(target);
+}
+
+/** What a new bill should hold; null = no bill for this month. */
+export type BillPlan = { month: string; amount: number; breakdown: Breakdown; period_end: string | null };
+
+type Ctx = { type: string | null | undefined; settings: BusinessSettings | null | undefined; dueDay: number; plans: Plan[]; today: Date };
+
+function planOf(c: Customer, plans: Plan[]) {
+    return c.plan_id ? plans.find((p) => p.id === c.plan_id) : undefined;
+}
+function addonsTotal(c: Customer) {
+    return (c.details?.addons ?? []).reduce((s, a) => s + (a.price || 0), 0);
+}
+
+/** Monthly fee (tuition, other) and school van with its vacation months. */
+function monthlyBill(c: Customer, month: string, ctx: Ctx): BillPlan | null {
+    const base = c.monthly_fee;
+    const vac = ctx.type === "school_van" ? ctx.settings?.vacations : undefined;
+    const m = Number(month.slice(5, 7));
+    if (vac?.months.includes(m)) {
+        if (vac.mode === "none") return null;
+        return { month, amount: Math.round(base / 2), breakdown: { base, vacation: "half" }, period_end: null };
+    }
+    return { month, amount: base, breakdown: { base }, period_end: null };
+}
+
+/**
+ * Gym: one bill when the membership runs out (paid_until in or before this month, or never paid),
+ * for the plan's months starting the day after paid_until (or today for someone who's been away).
+ */
+function periodBill(c: Customer, month: string, ctx: Ctx): BillPlan | null {
+    const plan = planOf(c, ctx.plans);
+    if (!plan) return null;
+    const today = isoDay(ctx.today);
+    if (c.paid_until && c.paid_until > monthEnd(month)) return null;
+    let start = c.paid_until ? addDays(c.paid_until, 1) : today;
+    if (start < month) start = today; // gone for a while: the new period starts now
+    const end = addDays(addMonthsToDay(start, plan.period_months), -1);
+    const base = plan.price + addonsTotal(c);
+    return {
+        month,
+        amount: base,
+        breakdown: { base, plan: plan.name, period_months: plan.period_months, start, due_on: start, prev_paid_until: c.paid_until ?? null },
+        period_end: end,
+    };
+}
+
+/**
+ * ISP, paid in advance: the bill for a month covers that whole month and is due on its first day.
+ * New subscribers (or anyone not paid up) get this month's bill now; from the 25th, next month's too.
+ */
+export function advanceMonths(c: Customer, today: Date) {
+    const now = monthStart(today);
+    const out: string[] = [];
+    if (!c.paid_until || c.paid_until < monthEnd(now)) out.push(now);
+    if (today.getDate() >= 25 && (!c.paid_until || c.paid_until < monthEnd(addMonths(now, 1)))) out.push(addMonths(now, 1));
+    return out;
+}
+
+function advanceBill(c: Customer, month: string, ctx: Ctx): BillPlan | null {
+    const plan = planOf(c, ctx.plans);
+    if (!plan) return null;
+    if (c.paid_until && c.paid_until >= monthEnd(month)) return null;
+    const base = plan.price + addonsTotal(c);
+    return {
+        month,
+        amount: base,
+        breakdown: { base, plan: plan.name, period_months: 1, start: month, due_on: month, prev_paid_until: c.paid_until ?? null },
+        period_end: monthEnd(month),
+    };
+}
+
+/** Milk: Σ over the month's days of (that day's logged quantity, else the usual daily quantity) × rate. */
+export function khata(c: Customer, month: string, ctx: Ctx, logged: Map<string, number>): BillPlan | null {
+    const rate = c.rate ?? ctx.settings?.milk_rate ?? 0;
+    const today = isoDay(ctx.today);
+    const last = monthEnd(month);
+    // from the day they were added (or billing starts), up to today while the month runs
+    const joined = c.created_at ? isoDay(new Date(c.created_at)) : month;
+    let day = joined > month ? joined : month;
+    if (c.bill_from && c.bill_from > day) day = c.bill_from;
+    const until = today < last ? today : last;
+    let qty = 0;
+    let days = 0;
+    let skipped = 0;
+    for (; day <= until; day = addDays(day, 1)) {
+        const q = logged.has(day) ? logged.get(day)! : (c.daily_qty ?? 0);
+        if (q > 0) days++;
+        else skipped++;
+        qty += q;
+    }
+    const final = today > last;
+    return {
+        month,
+        amount: Math.round(qty * rate),
+        breakdown: {
+            qty_total: Math.round(qty * 100) / 100,
+            unit: unitLabel(ctx.settings),
+            rate,
+            days,
+            skipped_days: skipped,
+            final,
+            // paid after the month ends
+            due_on: `${addMonths(month, 1).slice(0, 8)}${pad(Math.min(ctx.dueDay, 28))}`,
+        },
+        period_end: null,
+    };
+}
+
+/** The bill a customer should get for `month`, by the business's type. */
+export function planBill(c: Customer, month: string, ctx: Ctx, logged = new Map<string, number>()): BillPlan | null {
+    if (c.bill_from && c.bill_from > month) return null;
+    switch (typeConfig(ctx.type).billing) {
+        case "period":
+            return periodBill(c, month, ctx);
+        case "advance":
+            return advanceBill(c, month, ctx);
+        case "khata":
+            return khata(c, month, ctx, logged);
+        default:
+            return monthlyBill(c, month, ctx);
+    }
+}
+
+/** "Expires in 3 days", "Expires today", "Expired 5 days ago" from paid_until. */
+export function expiryText(paidUntil: string | null | undefined, today: Date = new Date()) {
+    if (!paidUntil) return null;
+    const days = Math.round((parseDay(paidUntil).getTime() - parseDay(isoDay(today)).getTime()) / 86400000);
+    if (days > 1) return { soon: days <= 7, expired: false, text: `Expires in ${days} days` };
+    if (days === 1) return { soon: true, expired: false, text: "Expires tomorrow" };
+    if (days === 0) return { soon: true, expired: false, text: "Expires today" };
+    return { soon: false, expired: true, text: days === -1 ? "Expired yesterday" : `Expired ${-days} days ago` };
+}
+
+/* ---------- Supabase ---------- */
+
+type Biz = { id: string; type?: string | null; settings?: BusinessSettings | null; due_day?: number | null };
+
+/**
+ * Makes the bills that are due now for every active customer: this month's fee, a gym renewal,
+ * ISP months in advance, or the milk khata (whose amount keeps up with the month's deliveries).
+ */
+export async function ensureBills(business: Biz, today: Date = new Date()) {
+    const t = typeConfig(business.type);
+    const month = monthStart(today);
+    const [{ data: customers, error }, plansRes] = await Promise.all([
+        supabase.from("customers").select("*").eq("business_id", business.id).eq("active", true),
+        t.plans ? supabase.from("plans").select("*").eq("business_id", business.id) : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (error) throw error;
+    const list = (customers ?? []) as Customer[];
+    if (!list.length) return;
+    const ctx: Ctx = { type: business.type, settings: business.settings, dueDay: business.due_day ?? 5, plans: (plansRes.data ?? []) as Plan[], today };
+
+    if (t.billing === "khata") return syncKhata(business, list, ctx);
+
+    // gym: no new bill while an earlier one is still unpaid
+    let open = new Set<string>();
+    if (t.billing === "period") {
+        const { data } = await supabase.from("bills").select("customer_id").eq("business_id", business.id).eq("status", "pending");
+        open = new Set((data ?? []).map((b: { customer_id: string }) => b.customer_id));
+    }
+
+    const rows: Record<string, unknown>[] = [];
+    for (const c of list) {
+        const months = t.billing === "advance" ? advanceMonths(c, today) : [month];
+        if (t.billing === "period" && open.has(c.id)) continue;
+        for (const m of months) {
+            const p = planBill(c, m, ctx);
+            if (p) rows.push({ business_id: business.id, customer_id: c.id, month: p.month, amount: p.amount, breakdown: p.breakdown, period_end: p.period_end });
+        }
+    }
+    if (!rows.length) return;
+    const { error: upsertError } = await supabase.from("bills").upsert(rows, { onConflict: "customer_id,month", ignoreDuplicates: true });
+    if (upsertError) throw upsertError;
+}
+
+/** Milk: make this month's khata, and bring unpaid khatas of this and last month up to date. */
+async function syncKhata(business: Biz, list: Customer[], ctx: Ctx) {
+    const month = monthStart(ctx.today);
+    const prev = addMonths(month, -1);
+    const [{ data: dels }, { data: bills }] = await Promise.all([
+        supabase.from("deliveries").select("customer_id, day, qty").eq("business_id", business.id).gte("day", prev).lte("day", monthEnd(month)),
+        supabase.from("bills").select("id, customer_id, month, amount, status, breakdown").eq("business_id", business.id).gte("month", prev).lte("month", month),
+    ]);
+    const logged = new Map<string, Map<string, number>>();
+    for (const d of (dels ?? []) as { customer_id: string; day: string; qty: number }[]) {
+        if (!logged.has(d.customer_id)) logged.set(d.customer_id, new Map());
+        logged.get(d.customer_id)!.set(d.day, Number(d.qty));
+    }
+    const existing = new Map(((bills ?? []) as Pick<Bill, "id" | "customer_id" | "month" | "amount" | "status" | "breakdown">[]).map((b) => [`${b.customer_id}:${b.month}`, b]));
+
+    const inserts: Record<string, unknown>[] = [];
+    const updates: PromiseLike<unknown>[] = [];
+    for (const c of list) {
+        for (const m of [prev, month]) {
+            const have = existing.get(`${c.id}:${m}`);
+            if (m === prev && !have) continue; // last month only gets finished, not started late
+            const p = planBill(c, m, ctx, logged.get(c.id));
+            if (!p) continue;
+            if (!have) {
+                inserts.push({ business_id: business.id, customer_id: c.id, month: m, amount: p.amount, breakdown: p.breakdown });
+                continue;
+            }
+            // a paid or finished khata stays as it is
+            if (have.status === "paid" || have.breakdown?.final) continue;
+            if (have.amount !== p.amount || JSON.stringify(have.breakdown) !== JSON.stringify(p.breakdown))
+                updates.push(supabase.from("bills").update({ amount: p.amount, breakdown: p.breakdown }).eq("id", have.id));
+        }
+    }
+    if (inserts.length) {
+        const { error } = await supabase.from("bills").upsert(inserts, { onConflict: "customer_id,month", ignoreDuplicates: true });
+        if (error) throw error;
+    }
+    await Promise.all(updates);
+}
+
+/** Re-works one milk customer's khata for a month after a delivery changed (unless it's paid or final). */
+export async function refreshKhata(business: Biz, c: Customer, month: string) {
+    const ctx: Ctx = { type: business.type, settings: business.settings, dueDay: business.due_day ?? 5, plans: [], today: new Date() };
+    const [{ data: dels }, { data: bill }] = await Promise.all([
+        supabase.from("deliveries").select("day, qty").eq("customer_id", c.id).gte("day", month).lte("day", monthEnd(month)),
+        supabase.from("bills").select("id, status, breakdown").eq("customer_id", c.id).eq("month", month).maybeSingle(),
+    ]);
+    const logged = new Map(((dels ?? []) as { day: string; qty: number }[]).map((d) => [d.day, Number(d.qty)]));
+    const p = planBill(c, month, ctx, logged);
+    if (!p || !bill || bill.status === "paid" || (bill.breakdown as Breakdown | null)?.final) return p;
+    await supabase.from("bills").update({ amount: p.amount, breakdown: p.breakdown }).eq("id", bill.id);
+    return p;
+}
+
+/**
+ * Gym and ISP: paying a bill moves paid_until to the end of its period; taking the payment back
+ * moves it back to where it was. Returns the customer's new paid_until (undefined = no change).
+ */
+export async function syncPaidUntil(bill: Pick<Bill, "period_end" | "breakdown">, customer: Pick<Customer, "id" | "paid_until">, nowPaid: boolean) {
+    if (!bill.period_end) return undefined;
+    let next: string | null | undefined;
+    if (nowPaid) {
+        if (!customer.paid_until || customer.paid_until < bill.period_end) next = bill.period_end;
+    } else if (customer.paid_until === bill.period_end) {
+        next = bill.breakdown?.prev_paid_until ?? null;
+    }
+    if (next === undefined) return undefined;
+    const { error } = await supabase.from("customers").update({ paid_until: next }).eq("id", customer.id);
+    if (error) return undefined;
+    return next;
+}

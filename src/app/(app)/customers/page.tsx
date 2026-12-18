@@ -139,7 +139,7 @@ export default function CustomersPage() {
             await ensureMonthBills(business);
             const [c, b] = await Promise.all([
                 supabase.from("customers").select("*").eq("business_id", business.id).eq("active", true).order("name"),
-                supabase.from("bills").select("*").eq("business_id", business.id).gte("month", addMonths(month, -4)).lte("month", month),
+                supabase.from("bills").select("*").eq("business_id", business.id).gte("month", addMonths(month, -4)).lte("month", addMonths(month, 1)),
             ]);
             if (c.error) throw c.error;
             if (b.error) throw b.error;
@@ -196,7 +196,9 @@ export default function CustomersPage() {
         const pastMonths = [4, 3, 2, 1].map((n) => addMonths(month, -n));
         return (customers ?? []).map((c) => {
             const mine = byCustomer.get(c.id);
-            const bill = mine?.get(month);
+            // gym: the open renewal may be from an earlier month; ISP: the oldest unpaid month first
+            const open = t.billing === "period" || t.billing === "advance" ? [...(mine?.values() ?? [])].filter((b) => b.status !== "paid").sort((a, b) => a.month.localeCompare(b.month))[0] : undefined;
+            const bill = open ?? mine?.get(month);
             const badge = bill ? billBadge(bill, dueDay) : undefined;
             return {
                 c,
@@ -206,7 +208,7 @@ export default function CustomersPage() {
                 past: pastMonths.map((m) => ({ month: m, bill: mine?.get(m) })),
             };
         });
-    }, [customers, bills, month, dueDay]);
+    }, [customers, bills, month, dueDay, t.billing]);
 
     const counts = useMemo(() => {
         const n: Record<Filter, number> = { all: rows.length, paid: 0, verify: 0, due: 0, late: 0 };
@@ -234,7 +236,11 @@ export default function CustomersPage() {
     const patchBill = useCallback((id: string, patch: Partial<Bill>) => {
         setBills((bs) => bs.map((b) => (b.id === id ? { ...b, ...patch } : b)));
     }, []);
-    const actions = useBillActions(patchBill, (b) => customers?.find((c) => c.id === b.customer_id));
+    const actions = useBillActions(
+        patchBill,
+        (b) => customers?.find((c) => c.id === b.customer_id),
+        (c) => setCustomers((cs) => (cs ?? []).map((x) => (x.id === c.id ? c : x))),
+    );
 
     async function undo(bill: Bill) {
         if (!(await actions.restore(bill))) showToast("Couldn't undo. Try again.");

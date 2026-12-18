@@ -1,6 +1,7 @@
 import type { Customer } from "./bills";
 import { typeConfig, unitLabel, type BusinessSettings, type FieldDef, type TypeConfig } from "./business-types";
 import type { Plan } from "./plans";
+import { expiryText } from "./billing";
 
 /** "2", "1.5", "0.5" — quantities without trailing zeros */
 export function qty(n: number) {
@@ -40,6 +41,10 @@ export function milkRate(c: Pick<Customer, "rate">, settings: BusinessSettings |
 export function detailLine(t: TypeConfig, c: Customer, plans: Plan[] | null, settings?: BusinessSettings | null) {
     const parts: string[] = [];
     const plan = c.plan_id ? plans?.find((p) => p.id === c.plan_id) : null;
+    if (t.billing === "period" || t.billing === "advance") {
+        const ex = expiryText(c.paid_until);
+        if (ex) parts.push(ex.text);
+    }
     if (plan) parts.push(plan.name);
     if (t.billing === "khata" && c.daily_qty) parts.push(`${qty(c.daily_qty)} ${unitLabel(settings)} a day`);
     for (const f of t.fields) {
@@ -69,7 +74,8 @@ export function detailRows(t: TypeConfig, c: Customer, plans: Plan[] | null, set
         const v = fieldValue(f, c.details?.[f.key]);
         if (v) rows.push({ label: f.label, value: v });
     }
-    if (c.paid_until && (t.billing === "period" || t.billing === "advance")) rows.push({ label: "Paid until", value: dayLabel(c.paid_until) });
+    if (c.paid_until && (t.billing === "period" || t.billing === "advance"))
+        rows.push({ label: "Paid until", value: `${dayLabel(c.paid_until)} · ${expiryText(c.paid_until)!.text.toLowerCase()}` });
     return rows;
 }
 
