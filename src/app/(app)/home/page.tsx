@@ -18,8 +18,9 @@ const actions = [
 ];
 
 const activity = [
-    { initials: "ZI", name: "Zainab Iqbal paid", sub: "Easypaisa · 2 min ago", amount: "+ Rs 3,000" },
-    { initials: "SM", name: "Saad Malik paid", sub: "Cash · 1 h ago", amount: "+ Rs 3,000" },
+    { initials: "ZI", name: "Zainab Iqbal", status: "paid", sub: "Easypaisa · 2 min ago", amount: "+ Rs 3,000" },
+    { initials: "SM", name: "Saad Malik", status: "paid", sub: "Cash · 1 h ago", amount: "+ Rs 3,000" },
+    { initials: "BK", name: "Bilal Khan", status: "due", sub: "Reminded · 3 h ago", amount: "Rs 3,000" },
 ];
 
 function Dot({ color, text }: { color: string; text: string }) {
@@ -144,10 +145,15 @@ export default function HomePage() {
                         >
                             <span className="size-10 shrink-0 rounded-full bg-mint flex items-center justify-center text-[13px] font-semibold">{a.initials}</span>
                             <span className="flex-1 min-w-0">
-                                <span className="block text-base font-semibold truncate">{a.name}</span>
+                                <span className="flex items-center gap-2 min-w-0">
+                                    <span className="text-base font-semibold truncate">{a.name}</span>
+                                    <span className={`h-6 px-2.5 rounded-full text-[12px] font-bold inline-flex items-center shrink-0 ${a.status === "paid" ? "bg-mint text-paid" : "bg-coral text-late"}`}>
+                                        {a.status === "paid" ? "Paid" : "Due"}
+                                    </span>
+                                </span>
                                 <span className="block text-[13px] text-muted truncate">{a.sub}</span>
                             </span>
-                            <span className="text-[15px] font-bold text-paid tabular-nums whitespace-nowrap">{a.amount}</span>
+                            <span className={`text-[15px] font-bold tabular-nums whitespace-nowrap ${a.status === "paid" ? "text-paid" : "text-late"}`}>{a.amount}</span>
                         </div>
                     ))}
                 </section>
