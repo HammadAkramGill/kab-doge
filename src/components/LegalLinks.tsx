@@ -14,7 +14,7 @@ export function LegalLinks({ className = "" }: { className?: string }) {
     );
 }
 
-/** "Built by Hammad Akram Gill · HAG LABS · kabdoge@gmail.com" */
+/** "Built by Hammad Akram Gill · HAG LABS · haglabsofficial@gmail.com" */
 export function MadeBy({ className = "" }: { className?: string }) {
     return (
         <p className={`text-[13px] text-muted ${className}`}>
