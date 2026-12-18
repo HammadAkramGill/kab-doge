@@ -41,7 +41,7 @@ export default function BillPage({ params }: Props) {
 async function Bill({ params }: Props) {
     const { token } = await params;
     const view = await getBill(token);
-    return view ? <PublicBill view={view} /> : <Invalid />;
+    return view ? <PublicBill view={view} token={token} /> : <Invalid />;
 }
 
 function Loading() {

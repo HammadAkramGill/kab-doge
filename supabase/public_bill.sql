@@ -3,12 +3,13 @@
 --
 -- Returns one JSON object, or null when no bill has that token:
 -- {
---   "bill":     { "month", "amount", "status", "paid_at", "paid_via", "created_at" },
+--   "bill":     { "month", "amount", "status", "paid_at", "paid_via", "created_at",
+--                 "claimed_at", "claim_via", "claim_rejected_at" },
 --   "customer": { "name" },
 --   "business": { "name", "whatsapp", "due_day", "show_qr" },
 --   "methods":  [ { "kind", "title", "number", "is_default", "qr_url" }, … ]  -- default first
 -- }
--- No ids, and not the customer's phone number.
+-- No ids, not the customer's phone number, and not the claim's transaction id, note or screenshot.
 
 drop function if exists public.public_bill(text);
 
@@ -26,7 +27,10 @@ as $$
       'status', b.status,
       'paid_at', b.paid_at,
       'paid_via', b.paid_via,
-      'created_at', b.created_at
+      'created_at', b.created_at,
+      'claimed_at', b.claimed_at,
+      'claim_via', b.claim_via,
+      'claim_rejected_at', b.claim_rejected_at
     ),
     'customer', jsonb_build_object('name', c.name),
     'business', jsonb_build_object(

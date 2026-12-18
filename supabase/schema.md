@@ -57,16 +57,24 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 | paid_via    | text        |                                                               |
 | reminded_at | timestamptz |                                                               |
 | reversed_at | timestamptz |                                                               |
+| claimed_at  | timestamptz |                                                               |
+| claim_via   | text        |                                                               |
+| claim_ref   | text        |                                                               |
+| claim_note  | text        |                                                               |
+| claim_proof | text        |                                                               |
+| claim_rejected_at | timestamptz |                                                         |
 | token       | text        | substr(md5(random()::text \|\| clock_timestamp()::text), 1, 10) |
 | created_at  | timestamptz | now()                                                         |
 
 - **Unique `(customer_id, month)`:** one bill per customer per month.
 - **`status`** is `'pending'` or `'paid'`.
-- **Due vs Late is not stored.** It is worked out from the date:
+- **Verify, Due and Late are not stored.** They are worked out:
+  - `pending` with `claimed_at` set and `claim_rejected_at` null → **Verify**: the parent said "I've paid" and the owner hasn't checked yet. This comes before Due and Late.
   - due date = the **later** of day `businesses.due_day` of `bills.month`, and 7 days after `bills.created_at` (so a customer added late in the month isn't Late straight away)
   - `paid` → **Paid**
   - `pending`, today past the due date → **Late**
   - `pending`, otherwise → **Due**
+- **Payment claims** (`claim_*`): the parent's "I've paid" on `/b/[token]`, written by `claim_payment()`. `claim_via` is `cash`, `easypaisa`, `jazzcash` or `bank`; `claim_ref` the transaction id (TID); `claim_note` a note; `claim_proof` the screenshot's path in the `proofs` bucket (`<token>/<timestamp>.<ext>`). The owner then either confirms (`status` → `paid`, `paid_at` = `claimed_at`, `paid_via` = `claim_via`) or answers "Not received" (`claim_rejected_at` = now). A new claim clears `claim_rejected_at`.
 - **`reversed_at`** is set by "Reverse payment", for a payment marked by mistake after the 5-second Undo has gone. The bill goes back to `pending` with `paid_at` and `paid_via` cleared, and `reversed_at` records when. Just now shows it as "Reversed". It stays set if the bill is paid again later.
 - **`token`** is a random 10-character id used for the public parent page `/b/[token]`.
 
@@ -92,12 +100,22 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 
 - `security definer`, callable by `anon`.
 - Returns one JSON object for the bill whose `token = t`, or `null`:
-  `{ bill: { month, amount, status, paid_at, paid_via, created_at }, customer: { name }, business: { name, whatsapp, due_day, show_qr }, methods: [{ kind, title, number, is_default, qr_url }] }`, default method first.
-- No ids and no customer phone numbers.
+  `{ bill: { month, amount, status, paid_at, paid_via, created_at, claimed_at, claim_via, claim_rejected_at }, customer: { name }, business: { name, whatsapp, due_day, show_qr }, methods: [{ kind, title, number, is_default, qr_url }] }`, default method first.
+- No ids, no customer phone numbers, and not the claim's TID, note or screenshot.
 - Definition: [public_bill.sql](public_bill.sql).
 - Used by the public parent page `/b/[token]`.
 
+### `claim_payment(t text, via text, ref text, note text, proof text)`
+
+- Callable by `anon`. Records the parent's "I've paid" on the unpaid bill whose `token = t`: sets `claimed_at` = now, `claim_via`, `claim_ref`, `claim_note`, `claim_proof`, and clears `claim_rejected_at`.
+- Definition: [payment_claims.sql](payment_claims.sql), with the `proofs` bucket and its rules.
+
 ## Storage
+
+### Bucket `proofs`
+
+- Private: payment screenshots from parents.
+- Anyone can upload into `<token>/…` while that bill is unpaid; only the business owner can read the files (the owner app uses signed URLs).
 
 ### Bucket `qr`
 

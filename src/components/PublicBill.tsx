@@ -1,41 +1,73 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
-import { MessageCircle, Phone, Printer } from "lucide-react";
+import { BadgeCheck, MessageCircle, Phone, Printer } from "lucide-react";
 import BillCard, { type BillView } from "./BillCard";
+import ClaimSheet, { type SentClaim } from "./ClaimSheet";
 import Toast from "./Toast";
-import { formatRs, monthLabel } from "@/lib/bills";
+import { formatRs, hasOpenClaim, monthLabel, paidViaLabel } from "@/lib/bills";
 import { telLink } from "@/lib/phone";
 import { waMessageLink } from "@/lib/reminder";
 import { useToast } from "@/lib/useToast";
 
-/** The parent's page: the bill, how to pay, and "I've paid". */
-export default function PublicBill({ view }: { view: BillView }) {
+/** The parent's page: the bill, how to pay, and "I've paid" (sent to the owner to check). */
+export default function PublicBill({ view: initial, token }: { view: BillView; token: string }) {
     const { toast, show, clear } = useToast();
+    const [view, setView] = useState(initial);
+    const [claiming, setClaiming] = useState(false);
+    // only known right after sending: public_bill doesn't return the transaction id
+    const [sentRef, setSentRef] = useState<string | null>(null);
     const unpaid = view.status !== "paid";
+    const checking = hasOpenClaim({ status: view.status, claimed_at: view.claimedAt, claim_rejected_at: view.claimRejectedAt });
     const who = view.customerName || "my child";
     const told = waMessageLink(
         view.business.whatsapp,
-        `Assalam o Alaikum, I've paid ${who}'s ${monthLabel(view.month, { month: "long", year: "numeric" })} fee of ${formatRs(view.amount)}.`,
+        [
+            `Assalam o Alaikum, I've paid ${who}'s ${monthLabel(view.month, { month: "long", year: "numeric" })} fee of ${formatRs(view.amount)}`,
+            view.claimVia ? ` via ${paidViaLabel(view.claimVia)}` : "",
+            ".",
+            sentRef ? ` TID: ${sentRef}` : "",
+        ].join(""),
     );
+
+    function onSent(claim: SentClaim) {
+        setView((v) => ({ ...v, claimedAt: new Date().toISOString(), claimVia: claim.via, claimRejectedAt: null }));
+        setSentRef(claim.ref);
+        show(`Sent to ${view.business.name}`);
+    }
     const tel = telLink(view.business.whatsapp);
 
     return (
         <main className="min-h-dvh w-full max-w-md mx-auto px-5 pt-[calc(env(safe-area-inset-top)+20px)] pb-[max(env(safe-area-inset-bottom),28px)] lg:py-14 flex flex-col print:p-0">
             <div className="in">
-                <BillCard view={view} onCopied={(ok) => show(ok ? "Number copied" : "Couldn't copy. Hold the number to copy it.")} />
+                <BillCard
+                    view={view}
+                    onCopied={(ok) => show(ok ? "Number copied" : "Couldn't copy. Hold the number to copy it.")}
+                    claimExtra={
+                        told && (
+                            <a
+                                href={told}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="press print:hidden mt-3 h-11 rounded-full bg-white text-[14px] font-semibold flex items-center justify-center gap-2"
+                            >
+                                <MessageCircle size={17} strokeWidth={2} /> Also message on WhatsApp
+                            </a>
+                        )
+                    }
+                />
             </div>
 
             <div className="in mt-4 flex flex-col gap-2 print:hidden" style={{ animationDelay: "90ms" }}>
-                {unpaid && told && (
-                    <a
-                        href={told}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="press h-14 rounded-full bg-[#1FAF5A] text-white text-base font-semibold flex items-center justify-center gap-2 px-5 text-center"
+                {unpaid && !checking && (
+                    <button
+                        type="button"
+                        onClick={() => setClaiming(true)}
+                        className="press h-14 rounded-full bg-[#1FAF5A] text-white text-base font-semibold flex items-center justify-center gap-2 px-5 text-center cursor-pointer"
                     >
-                        <MessageCircle size={19} strokeWidth={2} className="shrink-0" />
+                        <BadgeCheck size={20} strokeWidth={2} className="shrink-0" />
                         <span className="truncate">I&apos;ve paid – tell {view.business.name}</span>
-                    </a>
+                    </button>
                 )}
                 <div className="grid grid-cols-2 gap-2">
                     {tel ? (
@@ -61,6 +93,10 @@ export default function PublicBill({ view }: { view: BillView }) {
                     Sent with <span className="text-ink">Kab Doge?</span>
                 </Link>
             </footer>
+
+            {claiming && (
+                <ClaimSheet token={token} businessName={view.business.name} methods={view.methods} onClose={() => setClaiming(false)} onSent={onSent} />
+            )}
 
             <Toast toast={toast} onDone={clear} duration={2500} plain />
         </main>

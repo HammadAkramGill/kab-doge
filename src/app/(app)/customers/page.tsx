@@ -48,6 +48,7 @@ const filters: { value: Filter; label: string }[] = [
 // stronger than the pastel pills, so the small dots read on white
 const dotColor: Record<Kind | "none", string> = {
     paid: "bg-[#34C76F]",
+    verify: "bg-[#5AA9E6]",
     due: "bg-[#E5B83B]",
     late: "bg-[#E4572E]",
     none: "bg-[#E8E8E4]",
@@ -192,7 +193,7 @@ export default function CustomersPage() {
     }, [customers, bills, month, dueDay]);
 
     const counts = useMemo(() => {
-        const n: Record<Filter, number> = { all: rows.length, paid: 0, due: 0, late: 0 };
+        const n: Record<Filter, number> = { all: rows.length, paid: 0, verify: 0, due: 0, late: 0 };
         for (const r of rows) if (r.kind) n[r.kind]++;
         return n;
     }, [rows]);

@@ -1,5 +1,6 @@
 import { initials } from "@/lib/bills";
 import { kindStyle, pill, type Kind } from "@/lib/status";
+import { PulseDot } from "./StatusPill";
 
 type Props = {
     name: string;
@@ -27,7 +28,12 @@ export default function PersonRow({ name, kind, label, sub, amount, tintAmount, 
             <span className="flex-1 min-w-0">
                 <span className="flex items-center gap-2 min-w-0">
                     <span className="text-base font-semibold truncate">{name}</span>
-                    {k && <span className={`${pill} ${k.bg} ${k.text}`}>{label ?? k.label}</span>}
+                    {k && (
+                        <span className={`${pill} ${k.bg} ${k.text} ${k.dot ? "gap-1.5" : ""}`}>
+                            {k.dot && <PulseDot />}
+                            {label ?? k.label}
+                        </span>
+                    )}
                     {reversed && <span className={`${pill} bg-mist text-ink`}>Reversed</span>}
                 </span>
                 {sub && <span className="block text-[13px] text-muted truncate">{sub}</span>}

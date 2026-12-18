@@ -1,8 +1,8 @@
 "use client";
-import { Check, Copy, QrCode } from "lucide-react";
+import { Check, Copy, Hourglass, QrCode } from "lucide-react";
 import Logo from "./Logo";
 import StatusPill from "./StatusPill";
-import { billBadge, billDueDate, formatRs, monthLabel, paidViaLabel, shortDate } from "@/lib/bills";
+import { billBadge, billDueDate, formatRs, hasOpenClaim, monthLabel, paidViaLabel, shortDate, timeAgo } from "@/lib/bills";
 import { copyableNumber, displayNumber, kindInfo } from "@/lib/methods";
 import { copyText } from "@/lib/share";
 
@@ -19,6 +19,10 @@ export type BillView = {
     paidVia: string | null;
     /** when the bill was made: a new customer gets 7 days before it's late */
     createdAt: string | null;
+    /** the parent's "I've paid" (claim_payment), and the owner's "Not received" */
+    claimedAt: string | null;
+    claimVia: string | null;
+    claimRejectedAt: string | null;
     methods: BillMethod[];
 };
 
@@ -36,9 +40,14 @@ function day(iso: string) {
     return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-/** Business, customer, month, amount, status, and (if unpaid) how to pay. */
-export default function BillCard({ view, onCopied }: { view: BillView; onCopied?: (ok: boolean) => void }) {
-    const asBill = { status: view.status, month: view.month, created_at: view.createdAt };
+/**
+ * Business, customer, month, amount, status, and (if unpaid) how to pay. While the parent's payment
+ * is being checked, a calm "sent for checking" card takes how to pay's place; `claimExtra` goes in it.
+ */
+export default function BillCard({ view, onCopied, claimExtra }: { view: BillView; onCopied?: (ok: boolean) => void; claimExtra?: React.ReactNode }) {
+    const asBill = { status: view.status, month: view.month, created_at: view.createdAt, claimed_at: view.claimedAt, claim_rejected_at: view.claimRejectedAt };
+    const checking = hasOpenClaim(asBill);
+    const rejected = view.status !== "paid" && !checking && !!view.claimRejectedAt;
     const badge = billBadge(asBill, view.business.due_day);
     const dueDate = shortDate(billDueDate(asBill, view.business.due_day));
     const methods = sortedMethods(view.methods).filter((x) => x.kind !== "qr");
@@ -74,9 +83,35 @@ export default function BillCard({ view, onCopied }: { view: BillView; onCopied?
                 ) : (
                     badge.kind === "late" && <p className="mt-2 text-[14px] font-medium text-late">Was due on {dueDate}</p>
                 )}
+
+                {checking && (
+                    <div className="mt-5 rounded-[22px] bg-sky p-4">
+                        <div className="flex items-start gap-3">
+                            <span className="size-11 shrink-0 rounded-full bg-white flex items-center justify-center">
+                                <Hourglass size={19} strokeWidth={2} />
+                            </span>
+                            <span className="min-w-0">
+                                <span className="block text-[15px] font-semibold">
+                                    Payment sent for checking. {view.business.name} will confirm it soon.
+                                </span>
+                                <span className="block mt-1 text-[13px] text-ink/60">
+                                    Sent {timeAgo(view.claimedAt!)}
+                                    {view.claimVia ? ` via ${paidViaLabel(view.claimVia)}` : ""}
+                                </span>
+                            </span>
+                        </div>
+                        {claimExtra}
+                    </div>
+                )}
+
+                {rejected && (
+                    <p role="alert" className="mt-5 rounded-[22px] bg-coral p-4 text-[15px] font-medium text-late">
+                        {view.business.name} couldn&apos;t find your payment. Please check and try again, or call them.
+                    </p>
+                )}
             </div>
 
-            {view.status !== "paid" && (methods.length > 0 || qr) && (
+            {view.status !== "paid" && !checking && (methods.length > 0 || qr) && (
                 <div className="border-t border-line p-5 lg:p-6">
                     <h2 className="text-[17px] font-bold">How to pay</h2>
 

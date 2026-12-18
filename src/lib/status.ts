@@ -1,8 +1,12 @@
-/** What a bill looks like to the owner. Only "pending" | "paid" is stored; due vs late is worked out from the date. */
-export type Kind = "paid" | "due" | "late";
+/**
+ * What a bill looks like to the owner. Only "pending" | "paid" is stored: "verify" is a pending bill the
+ * parent says they've paid (an open claim), due vs late is worked out from the date.
+ */
+export type Kind = "paid" | "verify" | "due" | "late";
 
-export const kindStyle: Record<Kind, { label: string; bg: string; text: string; sign: string }> = {
+export const kindStyle: Record<Kind, { label: string; bg: string; text: string; sign: string; dot?: boolean }> = {
     paid: { label: "Paid", bg: "bg-mint", text: "text-paid", sign: "+ " },
+    verify: { label: "Verify", bg: "bg-sky", text: "text-ink", sign: "", dot: true },
     due: { label: "Due", bg: "bg-butter", text: "text-due", sign: "" },
     late: { label: "Late", bg: "bg-coral", text: "text-late", sign: "" },
 };

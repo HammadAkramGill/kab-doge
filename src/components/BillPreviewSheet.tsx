@@ -55,6 +55,9 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
                             paidAt: bill.paid_at,
                             paidVia: bill.paid_via,
                             createdAt: bill.created_at,
+                            claimedAt: bill.claimed_at,
+                            claimVia: bill.claim_via,
+                            claimRejectedAt: bill.claim_rejected_at,
                             methods,
                         }}
                         onCopied={(ok) => toast(ok ? "Number copied" : "Couldn't copy")}

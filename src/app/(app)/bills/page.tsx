@@ -73,7 +73,7 @@ export default function BillsPage() {
     );
 
     const summary = useMemo(() => {
-        const s = { paid: { n: 0, sum: 0 }, due: { n: 0, sum: 0 }, late: { n: 0, sum: 0 } };
+        const s = { paid: { n: 0, sum: 0 }, verify: { n: 0, sum: 0 }, due: { n: 0, sum: 0 }, late: { n: 0, sum: 0 } };
         for (const r of rows) {
             s[r.kind].n++;
             s[r.kind].sum += r.bill.amount;

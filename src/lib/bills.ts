@@ -30,6 +30,14 @@ export type Bill = {
     reminded_at: string | null;
     /** when a payment was last taken back (Reverse payment) */
     reversed_at: string | null;
+    /** the parent said "I've paid" (claim_payment): when, how, transaction id, note, screenshot path in "proofs" */
+    claimed_at: string | null;
+    claim_via: string | null;
+    claim_ref: string | null;
+    claim_note: string | null;
+    claim_proof: string | null;
+    /** the owner answered "Not received" to the latest claim */
+    claim_rejected_at: string | null;
     token: string;
     created_at: string;
 };
@@ -45,11 +53,24 @@ export function paidViaLabel(v: string | null) {
     return payMethods.find((m) => m.value === v)?.label ?? v ?? "";
 }
 
-type StatusInput = Pick<Bill, "status" | "month"> & { created_at?: string | null };
+type StatusInput = Pick<Bill, "status" | "month"> & {
+    created_at?: string | null;
+    claimed_at?: string | null;
+    claim_rejected_at?: string | null;
+};
 
-/** Paid, or for a pending bill: late once today is past its due date (see billDueDate), otherwise due. */
+/** A pending bill the parent says they've paid, waiting for the owner. */
+export function hasOpenClaim(bill: Pick<StatusInput, "status" | "claimed_at" | "claim_rejected_at">) {
+    return bill.status === "pending" && !!bill.claimed_at && !bill.claim_rejected_at;
+}
+
+/**
+ * Paid; Verify while the parent's claim is open; otherwise for a pending bill:
+ * late once today is past its due date (see billDueDate), else due.
+ */
 export function billStatus(bill: StatusInput, dueDay: number, today: Date = new Date()): Kind {
     if (bill.status === "paid") return "paid";
+    if (hasOpenClaim(bill)) return "verify";
     const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     return todayStart > billDueDate(bill, dueDay) ? "late" : "due";
 }
