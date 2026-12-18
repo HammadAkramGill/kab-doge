@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ExternalLink, Link2, MessageCircle } from "lucide-react";
 import Sheet from "./Sheet";
 import BillCard, { type BillMethod } from "./BillCard";
+import ReverseConfirm from "./ReverseConfirm";
 import { payMethods, type Bill, type Customer } from "@/lib/bills";
 import { billLink, markReminded, reminderMessage, waMessageLink } from "@/lib/reminder";
 import { copyText } from "@/lib/share";
@@ -16,12 +17,15 @@ type Props = {
     onClose: () => void;
     onMarkPaid: (bill: Bill, via: string) => Promise<void>;
     onReminded: (billId: string, at: string) => void;
+    /** takes back a payment marked by mistake; resolves true once it's unpaid again */
+    onReverse: (bill: Bill) => Promise<boolean>;
     toast: (message: string) => void;
 };
 
 /** The bill exactly as the customer sees it, with the owner's actions under it. */
-export default function BillPreviewSheet({ bill, customer, business, methods, onClose, onMarkPaid, onReminded, toast }: Props) {
+export default function BillPreviewSheet({ bill, customer, business, methods, onClose, onMarkPaid, onReminded, onReverse, toast }: Props) {
     const [via, setVia] = useState("cash");
+    const [reversing, setReversing] = useState(false);
     const [paying, setPaying] = useState(false);
     const wa = waMessageLink(customer.phone, reminderMessage(business, customer, bill));
 
@@ -37,6 +41,7 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
     }
 
     return (
+        <>
         <Sheet title="Bill" subtitle="What your customer sees" onClose={onClose}>
             {() => (
                 <div className="flex flex-col">
@@ -115,8 +120,20 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
                             </a>
                         </div>
                     </div>
+
+                    {bill.status === "paid" && (
+                        <button
+                            type="button"
+                            onClick={() => setReversing(true)}
+                            className="press mt-3 mx-auto h-10 px-4 rounded-full text-[14px] font-semibold text-late flex items-center cursor-pointer"
+                        >
+                            Reverse payment
+                        </button>
+                    )}
                 </div>
             )}
         </Sheet>
+        {reversing && <ReverseConfirm bill={bill} customerName={customer.name} onCancel={() => setReversing(false)} onReverse={onReverse} />}
+        </>
     );
 }

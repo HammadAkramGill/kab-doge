@@ -19,6 +19,7 @@ import {
     initials,
     markBillPaid,
     markBillPending,
+    reverseBillPayment,
     monthLabel,
     monthStart,
     type Bill,
@@ -238,6 +239,20 @@ export default function CustomersPage() {
         }
     }
 
+    /** Reverse payment: unpaid again straight away, put back if it couldn't be saved. */
+    async function reversePaid(bill: Bill) {
+        const before = { status: bill.status, paid_at: bill.paid_at, paid_via: bill.paid_via, reversed_at: bill.reversed_at };
+        patchBill(bill.id, { status: "pending", paid_at: null, paid_via: null, reversed_at: new Date().toISOString() });
+        try {
+            await reverseBillPayment(bill.id);
+            showToast("Payment reversed");
+            return true;
+        } catch {
+            patchBill(bill.id, before);
+            return false;
+        }
+    }
+
     function onSaved(c: Customer, billAmount?: number) {
         setCustomers((cs) => (cs ?? []).map((x) => (x.id === c.id ? c : x)));
         const bill = rows.find((r) => r.c.id === c.id)?.bill;
@@ -429,6 +444,7 @@ export default function CustomersPage() {
                     onSaved={onSaved}
                     onStopped={onStopped}
                     onReload={load}
+                    onReverse={reversePaid}
                     onDeleted={onDeleted}
                 />
             )}

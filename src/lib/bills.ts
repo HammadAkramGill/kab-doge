@@ -28,6 +28,8 @@ export type Bill = {
     paid_at: string | null;
     paid_via: string | null;
     reminded_at: string | null;
+    /** when a payment was last taken back (Reverse payment) */
+    reversed_at: string | null;
     token: string;
     created_at: string;
 };
@@ -95,6 +97,18 @@ export async function markBillPending(billId: string) {
     const patch = { status: "pending" as const, paid_at: null, paid_via: null };
     const { error } = await supabase.from("bills").update(patch).eq("id", billId);
     if (error) throw error;
+    return patch;
+}
+
+/**
+ * Takes back a payment marked by mistake: the bill is unpaid again and reversed_at records when.
+ * Throws if it couldn't be saved, including when the database's rules let nothing change.
+ */
+export async function reverseBillPayment(billId: string) {
+    const patch = { status: "pending" as const, paid_at: null, paid_via: null, reversed_at: new Date().toISOString() };
+    const { data, error } = await supabase.from("bills").update(patch).eq("id", billId).select("id");
+    if (error) throw error;
+    if (!data?.length) throw new Error("Nothing was changed");
     return patch;
 }
 

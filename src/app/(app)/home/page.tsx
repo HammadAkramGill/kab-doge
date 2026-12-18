@@ -30,10 +30,10 @@ function shortRs(n: number) {
     return `Rs ${Number((n / 1000).toFixed(1)).toLocaleString("en-US")}k`;
 }
 
-type Activity = { key: string; at: string; bill: Bill; kind: Kind; label?: string; sub: string };
+type Activity = { key: string; at: string; bill: Bill; kind: Kind; label?: string; sub: string; reversed?: boolean };
 
 export default function HomePage() {
-    const { business, current, customers, customerById, bills, error, loading, reload, patchBill, patchCustomer, removeCustomer, markPaid, markPending } = useBills(6);
+    const { business, current, customers, customerById, bills, error, loading, reload, patchBill, patchCustomer, removeCustomer, markPaid, markPending, reversePaid } = useBills(6);
     const [month, setMonth] = useState(current);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [run, setRun] = useState<{ title: string; items: ReminderItem[] } | null>(null);
@@ -81,6 +81,8 @@ export default function HomePage() {
         for (const b of bills) {
             if (b.status === "paid" && b.paid_at)
                 events.push({ key: `${b.id}-paid`, at: b.paid_at, bill: b, kind: "paid", sub: [paidViaLabel(b.paid_via), timeAgo(b.paid_at, now)].filter(Boolean).join(" · ") });
+            if (b.reversed_at)
+                events.push({ key: `${b.id}-reversed`, at: b.reversed_at, bill: b, kind: "paid", reversed: true, sub: `Payment reversed · ${timeAgo(b.reversed_at, now)}` });
             if (b.reminded_at)
                 events.push({ key: `${b.id}-reminded`, at: b.reminded_at, bill: b, ...billBadge(b, dueDay, now), sub: `Reminder sent · ${timeAgo(b.reminded_at, now)}` });
         }
@@ -120,6 +122,12 @@ export default function HomePage() {
                 },
             });
         } else show("Couldn't mark paid. Try again.");
+    }
+
+    async function onReverse(bill: Bill) {
+        const ok = await reversePaid(bill);
+        if (ok) show("Payment reversed");
+        return ok;
     }
 
     function onSaved(c: Customer, billAmount?: number) {
@@ -343,6 +351,7 @@ export default function HomePage() {
                                     name={customerById.get(a.bill.customer_id)?.name ?? "Customer"}
                                     kind={a.kind}
                                     label={a.label}
+                                    reversed={a.reversed}
                                     sub={a.sub}
                                     amount={formatRs(a.bill.amount)}
                                     tintAmount
@@ -365,6 +374,7 @@ export default function HomePage() {
                     onSaved={onSaved}
                     onStopped={onStopped}
                     onReload={reload}
+                    onReverse={onReverse}
                     onDeleted={(id) => {
                         setSelectedId(null);
                         removeCustomer(id);

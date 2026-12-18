@@ -33,7 +33,7 @@ function note(bill: Bill, now: Date) {
 }
 
 export default function BillsPage() {
-    const { business, current, customerById, bills, error, loading, reload, patchBill, markPaid, markPending } = useBills(6);
+    const { business, current, customerById, bills, error, loading, reload, patchBill, markPaid, markPending, reversePaid } = useBills(6);
     const [month, setMonth] = useState(current);
     const [filter, setFilter] = useState<Filter>("all");
     const [query, setQuery] = useState("");
@@ -102,6 +102,12 @@ export default function BillsPage() {
                 },
             });
         } else show("Couldn't mark paid. Try again.");
+    }
+
+    async function onReverse(bill: Bill) {
+        const ok = await reversePaid(bill);
+        if (ok) show("Payment reversed");
+        return ok;
     }
 
     async function copyLink(bill: Bill) {
@@ -339,6 +345,7 @@ export default function BillsPage() {
                     onClose={() => setSelectedId(null)}
                     onMarkPaid={onMarkPaid}
                     onReminded={(id, at) => patchBill(id, { reminded_at: at })}
+                    onReverse={onReverse}
                     toast={(m) => show(m)}
                 />
             )}

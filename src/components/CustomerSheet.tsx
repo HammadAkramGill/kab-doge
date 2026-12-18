@@ -4,6 +4,7 @@ import { MessageCircle, Phone, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import StatusPill from "./StatusPill";
 import Sheet from "./Sheet";
+import ReverseConfirm from "./ReverseConfirm";
 import StartBillingChoice, { billFrom, type StartChoice } from "./StartBillingChoice";
 import { kindStyle } from "@/lib/status";
 import { formatPhone, normalizePhone, telLink, waLink } from "@/lib/phone";
@@ -34,6 +35,8 @@ type Props = {
     onReload?: () => void;
     /** the customer and their bills are gone */
     onDeleted: (customerId: string) => void;
+    /** takes back a payment marked by mistake; resolves true once it's unpaid again */
+    onReverse: (bill: Bill) => Promise<boolean>;
 };
 
 const field = "h-12 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-[#A3A3A0]";
@@ -42,8 +45,9 @@ function shortDate(iso: string) {
     return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkPaid, onSaved, onStopped, onReload, onDeleted }: Props) {
+export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkPaid, onSaved, onStopped, onReload, onDeleted, onReverse }: Props) {
     const [deleting, setDeleting] = useState(false);
+    const [reversing, setReversing] = useState<Bill | null>(null);
     const [shown, setShown] = useState(false);
     const [dragY, setDragY] = useState(0);
     const [dragging, setDragging] = useState(false);
@@ -98,6 +102,13 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
 
     // this month's row follows the live bill (mark paid / undo)
     const rows = (history ?? []).map((h) => (bill && h.id === bill.id ? bill : h));
+
+    async function reverse(b: Bill) {
+        const ok = await onReverse(b);
+        // older months live only in this sheet's history; this month's row follows the page's bill
+        if (ok) setHistory((hs) => hs && hs.map((h) => (h.id === b.id ? { ...h, status: "pending", paid_at: null, paid_via: null, reversed_at: new Date().toISOString() } : h)));
+        return ok;
+    }
 
     async function pay() {
         if (!bill || paying) return;
@@ -270,11 +281,22 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                                 ) : (
                                     <ul className="mt-1">
                                         {rows.map((h, i) => (
-                                            <li key={h.id} className={`flex items-center gap-3 py-3 ${i ? "border-t border-line" : ""}`}>
-                                                <span className="w-[76px] shrink-0 text-[15px] font-semibold">{monthLabel(h.month)}</span>
-                                                <span className="flex-1 text-[13px] text-muted truncate">{h.status === "paid" ? paidViaLabel(h.paid_via) : ""}</span>
-                                                <StatusPill {...billBadge(h, dueDay)} />
-                                                <span className="w-[76px] text-right text-[15px] font-semibold tabular-nums">{formatRs(h.amount)}</span>
+                                            <li key={h.id} className={`py-3 ${i ? "border-t border-line" : ""}`}>
+                                                <div className="flex items-center gap-3">
+                                                    <span className="w-[76px] shrink-0 text-[15px] font-semibold">{monthLabel(h.month)}</span>
+                                                    <span className="flex-1 text-[13px] text-muted truncate">{h.status === "paid" ? paidViaLabel(h.paid_via) : ""}</span>
+                                                    <StatusPill {...billBadge(h, dueDay)} />
+                                                    <span className="w-[76px] text-right text-[15px] font-semibold tabular-nums">{formatRs(h.amount)}</span>
+                                                </div>
+                                                {h.status === "paid" && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setReversing(h)}
+                                                        className="press ml-[88px] mt-0.5 -mb-1 h-8 text-[13px] font-semibold text-late cursor-pointer"
+                                                    >
+                                                        Reverse payment
+                                                    </button>
+                                                )}
                                             </li>
                                         ))}
                                     </ul>
@@ -310,6 +332,7 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                     )}
                 </div>
             </div>
+            {reversing && <ReverseConfirm bill={reversing} customerName={customer.name} onCancel={() => setReversing(null)} onReverse={reverse} />}
             {deleting && <DeleteConfirm customer={customer} onCancel={() => setDeleting(false)} onDeleted={() => onDeleted(customer.id)} />}
         </>
     );

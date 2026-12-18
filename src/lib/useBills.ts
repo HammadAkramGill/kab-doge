@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
 import { useBusiness } from "./business";
-import { addMonths, ensureMonthBills, markBillPaid, markBillPending, monthStart, type Bill, type Customer } from "./bills";
+import { addMonths, ensureMonthBills, markBillPaid, markBillPending, monthStart, reverseBillPayment, type Bill, type Customer } from "./bills";
 
 /**
  * Bills of the last `months` months (this month included) and every customer of the business,
@@ -93,6 +93,22 @@ export function useBills(months = 6) {
         [patchBill],
     );
 
+    /** Reverse payment: unpaid again, straight away. Resolves false (and puts it back) if it couldn't be saved. */
+    const reversePaid = useCallback(
+        async (bill: Bill) => {
+            const before = { status: bill.status, paid_at: bill.paid_at, paid_via: bill.paid_via, reversed_at: bill.reversed_at };
+            patchBill(bill.id, { status: "pending", paid_at: null, paid_via: null, reversed_at: new Date().toISOString() });
+            try {
+                await reverseBillPayment(bill.id);
+                return true;
+            } catch {
+                patchBill(bill.id, before);
+                return false;
+            }
+        },
+        [patchBill],
+    );
+
     return {
         business,
         current,
@@ -107,5 +123,6 @@ export function useBills(months = 6) {
         removeCustomer,
         markPaid,
         markPending,
+        reversePaid,
     };
 }

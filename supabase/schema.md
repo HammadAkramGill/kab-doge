@@ -56,6 +56,7 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 | paid_at     | timestamptz |                                                               |
 | paid_via    | text        |                                                               |
 | reminded_at | timestamptz |                                                               |
+| reversed_at | timestamptz |                                                               |
 | token       | text        | substr(md5(random()::text \|\| clock_timestamp()::text), 1, 10) |
 | created_at  | timestamptz | now()                                                         |
 
@@ -66,6 +67,7 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
   - `paid` → **Paid**
   - `pending`, today past the due date → **Late**
   - `pending`, otherwise → **Due**
+- **`reversed_at`** is set by "Reverse payment", for a payment marked by mistake after the 5-second Undo has gone. The bill goes back to `pending` with `paid_at` and `paid_via` cleared, and `reversed_at` records when. Just now shows it as "Reversed". It stays set if the bill is paid again later.
 - **`token`** is a random 10-character id used for the public parent page `/b/[token]`.
 
 ### payment_methods

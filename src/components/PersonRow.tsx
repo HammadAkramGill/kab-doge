@@ -11,14 +11,16 @@ type Props = {
     amount?: string;
     /** colour the amount by status (Just now) instead of plain ink */
     tintAmount?: boolean;
+    /** a payment taken back (Just now): grey "Reversed" pill, amount struck through */
+    reversed?: boolean;
     first?: boolean;
     onClick?: () => void;
     right?: React.ReactNode;
 };
 
 /** Avatar · name + status pill · sub line · amount. A button when onClick is given. */
-export default function PersonRow({ name, kind, label, sub, amount, tintAmount, first, onClick, right }: Props) {
-    const k = kind ? kindStyle[kind] : undefined;
+export default function PersonRow({ name, kind, label, sub, amount, tintAmount, reversed, first, onClick, right }: Props) {
+    const k = kind && !reversed ? kindStyle[kind] : undefined;
     const body = (
         <>
             <span className={`size-10 shrink-0 rounded-full ${k?.bg ?? "bg-mist"} flex items-center justify-center text-[13px] font-semibold`}>{initials(name)}</span>
@@ -26,10 +28,17 @@ export default function PersonRow({ name, kind, label, sub, amount, tintAmount, 
                 <span className="flex items-center gap-2 min-w-0">
                     <span className="text-base font-semibold truncate">{name}</span>
                     {k && <span className={`${pill} ${k.bg} ${k.text}`}>{label ?? k.label}</span>}
+                    {reversed && <span className={`${pill} bg-mist text-ink`}>Reversed</span>}
                 </span>
                 {sub && <span className="block text-[13px] text-muted truncate">{sub}</span>}
             </span>
-            {amount && (
+            {amount && reversed && (
+                <span className="text-[15px] font-bold tabular-nums whitespace-nowrap text-muted line-through">
+                    <span className="sr-only">Reversed </span>
+                    {amount}
+                </span>
+            )}
+            {amount && !reversed && (
                 <span className={`text-[15px] font-bold tabular-nums whitespace-nowrap ${tintAmount && k ? k.text : ""}`}>
                     {tintAmount && k ? k.sign : ""}
                     {amount}
