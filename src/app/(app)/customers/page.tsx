@@ -10,6 +10,7 @@ import { useBusiness } from "@/lib/business";
 import { useType } from "@/lib/useType";
 import { usePlans } from "@/lib/plans";
 import { detailLine } from "@/lib/customer-info";
+import { leftToPay, type Payment } from "@/lib/payments";
 import { supabase } from "@/lib/supabase";
 import { useBillActions } from "@/lib/useBills";
 import { formatPhone } from "@/lib/phone";
@@ -43,6 +44,7 @@ const filters: { value: Filter; label: string }[] = [
     { value: "all", label: "All" },
     { value: "verify", label: "Verify" },
     { value: "paid", label: "Paid" },
+    { value: "partial", label: "Partial" },
     { value: "due", label: "Due" },
     { value: "late", label: "Late" },
 ];
@@ -51,6 +53,7 @@ const filters: { value: Filter; label: string }[] = [
 const dotColor: Record<Kind | "none", string> = {
     paid: "bg-[#34C76F]",
     verify: "bg-[#5AA9E6]",
+    partial: "bg-[#E5B83B]",
     due: "bg-[#E5B83B]",
     late: "bg-[#E4572E]",
     none: "bg-[#E8E8E4]",
@@ -211,7 +214,7 @@ export default function CustomersPage() {
     }, [customers, bills, month, dueDay, t.billing]);
 
     const counts = useMemo(() => {
-        const n: Record<Filter, number> = { all: rows.length, paid: 0, verify: 0, due: 0, late: 0 };
+        const n: Record<Filter, number> = { all: rows.length, paid: 0, verify: 0, partial: 0, due: 0, late: 0 };
         for (const r of rows) if (r.kind) n[r.kind]++;
         return n;
     }, [rows]);
@@ -246,13 +249,13 @@ export default function CustomersPage() {
         if (!(await actions.restore(bill))) showToast("Couldn't undo. Try again.");
     }
 
-    async function markPaid(bill: Bill, via = "cash") {
-        if (await actions.markPaid(bill, via)) showToast("Marked paid", { label: "Undo", onClick: () => undo(bill) });
-        else showToast("Couldn't mark paid. Try again.");
+    async function markPaid(bill: Bill, via = "cash", opts?: { amount?: number; collectedBy?: string | null }) {
+        if (await actions.markPaid(bill, via, opts)) showToast(opts?.amount != null && opts.amount < leftToPay(bill) ? `Collected ${formatRs(opts.amount)} · ${formatRs(leftToPay(bill) - opts.amount)} left` : opts?.amount != null && opts.amount > leftToPay(bill) ? `Paid · ${formatRs(opts.amount - leftToPay(bill))} to advance` : "Marked paid", { label: "Undo", onClick: () => undo(bill) });
+        else showToast("Couldn't save the payment. Try again.");
     }
 
-    async function reversePaid(bill: Bill) {
-        const ok = await actions.reversePaid(bill);
+    async function reversePaid(bill: Bill, payment?: Payment) {
+        const ok = await actions.reversePaid(bill, payment);
         if (ok) showToast("Payment reversed");
         return ok;
     }
@@ -340,6 +343,8 @@ export default function CustomersPage() {
                         <div className="no-scrollbar -mx-5 px-5 lg:mx-0 lg:px-0 flex gap-2 overflow-x-auto" role="group" aria-label="Filter by this month's status">
                             {filters.map((f) => {
                                 const on = filter === f.value;
+                                // Partial only shows up once someone has paid part
+                                if (f.value === "partial" && filter !== "partial" && !counts.partial) return null;
                                 const tone = on ? (f.value === "all" ? "bg-ink text-white border-ink" : `${kindStyle[f.value].bg} ${kindStyle[f.value].text} border-transparent`) : "bg-white text-ink border-line";
                                 return (
                                     <button

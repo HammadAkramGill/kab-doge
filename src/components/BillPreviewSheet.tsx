@@ -1,12 +1,13 @@
 "use client";
 import { useRef, useState } from "react";
 import { usePlans } from "@/lib/plans";
+import CollectForm from "./CollectForm";
 import { Download, ExternalLink, Link2, MessageCircle } from "lucide-react";
 import Sheet from "./Sheet";
 import BillCard, { type BillMethod } from "./BillCard";
 import ReverseConfirm from "./ReverseConfirm";
 import ClaimCard from "./ClaimCard";
-import { hasOpenClaim, payMethods, type Bill, type Customer } from "@/lib/bills";
+import { hasOpenClaim, type Bill, type Customer } from "@/lib/bills";
 import { billLink, markReminded, reminderMessage, waMessageLink } from "@/lib/reminder";
 import { copyText } from "@/lib/share";
 import { logActivity } from "@/lib/activity";
@@ -19,7 +20,7 @@ type Props = {
     business: Business;
     methods: BillMethod[];
     onClose: () => void;
-    onMarkPaid: (bill: Bill, via: string) => Promise<void>;
+    onMarkPaid: (bill: Bill, via: string, opts?: { amount?: number; collectedBy?: string | null }) => Promise<void>;
     onReminded: (billId: string, at: string) => void;
     /** takes back a payment marked by mistake; resolves true once it's unpaid again */
     onReverse: (bill: Bill) => Promise<boolean>;
@@ -32,7 +33,6 @@ type Props = {
 /** The bill exactly as the customer sees it, with the owner's actions under it. */
 export default function BillPreviewSheet({ bill, customer, business, methods, onClose, onMarkPaid, onReminded, onReverse, onConfirmClaim, onRejectClaim, toast }: Props) {
     const claim = hasOpenClaim(bill);
-    const [via, setVia] = useState("cash");
     const [reversing, setReversing] = useState(false);
     const [saving, setSaving] = useState(false);
 
@@ -48,7 +48,6 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
             setSaving(false);
         }
     }
-    const [paying, setPaying] = useState(false);
     const { plans } = usePlans();
     const wa = waMessageLink(customer.phone, reminderMessage(business, customer, bill));
 
@@ -109,34 +108,14 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
                     {bill.status !== "paid" && !claim && (
                         <div className="mt-4 rounded-[26px] bg-mist p-4">
                             <p className="text-[13px] font-semibold text-muted">Got the money?</p>
-                            <div className="mt-2 grid grid-cols-4 gap-1.5" role="group" aria-label="Paid with">
-                                {payMethods.map((m) => (
-                                    <button
-                                        key={m.value}
-                                        type="button"
-                                        aria-pressed={via === m.value}
-                                        onClick={() => setVia(m.value)}
-                                        className={`press h-10 rounded-full text-[13px] font-semibold cursor-pointer transition-colors duration-300 ease-ios ${via === m.value ? "bg-ink text-white" : "bg-white text-ink"}`}
-                                    >
-                                        {m.label}
-                                    </button>
-                                ))}
+                            <div className="mt-2">
+                                <CollectForm
+                                    key={`${bill.id}:${bill.paid_amount ?? 0}`}
+                                    bill={bill}
+                                    collectors={business.settings?.collectors ?? []}
+                                    onCollect={({ amount, via, collectedBy }) => onMarkPaid(bill, via, { amount, collectedBy })}
+                                />
                             </div>
-                            <button
-                                type="button"
-                                disabled={paying}
-                                onClick={async () => {
-                                    setPaying(true);
-                                    try {
-                                        await onMarkPaid(bill, via);
-                                    } finally {
-                                        setPaying(false);
-                                    }
-                                }}
-                                className="press mt-2.5 h-13 w-full rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:cursor-default"
-                            >
-                                {paying ? "…" : "Mark as paid"}
-                            </button>
                         </div>
                     )}
 

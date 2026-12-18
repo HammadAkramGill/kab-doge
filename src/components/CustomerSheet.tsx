@@ -17,6 +17,8 @@ import { usePlans, type Plan } from "@/lib/plans";
 import { detailLine, detailRows } from "@/lib/customer-info";
 import type { BusinessSettings, TypeConfig } from "@/lib/business-types";
 import KhataCalendar from "./KhataCalendar";
+import CollectForm from "./CollectForm";
+import { billPayments, paidSoFar, type Payment } from "@/lib/payments";
 import CustomerFields, { draftFrom, draftToPatch, type Draft } from "./CustomerFields";
 import {
     addMonths,
@@ -28,7 +30,6 @@ import {
     monthLabel,
     monthStart,
     paidViaLabel,
-    payMethods,
     type Bill,
     type Customer,
 } from "@/lib/bills";
@@ -39,7 +40,7 @@ type Props = {
     bill?: Bill;
     dueDay: number;
     onClose: () => void;
-    onMarkPaid: (bill: Bill, via: string) => Promise<void>;
+    onMarkPaid: (bill: Bill, via: string, opts?: { amount?: number; collectedBy?: string | null }) => Promise<void>;
     onSaved: (customer: Customer, billAmount?: number) => void;
     onStopped: (customerId: string) => void;
     /** bills were added or removed (start month changed): reload the page's data */
@@ -47,7 +48,7 @@ type Props = {
     /** the customer and their bills are gone */
     onDeleted: (customerId: string) => void;
     /** takes back a payment marked by mistake; resolves true once it's unpaid again */
-    onReverse: (bill: Bill) => Promise<boolean>;
+    onReverse: (bill: Bill, payment?: Payment) => Promise<boolean>;
     /** the parent's "I've paid": Confirm paid / Not received (resolve true once saved) */
     onConfirmClaim: (bill: Bill) => Promise<boolean>;
     onRejectClaim: (bill: Bill) => Promise<boolean>;
@@ -66,7 +67,7 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
     const line = detailLine(t, customer, plans, settings);
     const facts = detailRows(t, customer, plans, settings);
     const [deleting, setDeleting] = useState(false);
-    const [reversing, setReversing] = useState<Bill | null>(null);
+    const [reversing, setReversing] = useState<{ bill: Bill; payment?: Payment } | null>(null);
     const [shown, setShown] = useState(false);
     const [dragY, setDragY] = useState(0);
     const [dragging, setDragging] = useState(false);
@@ -74,8 +75,6 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
     const box = useRef<HTMLDivElement>(null);
     useFocusTrap(box);
     const [history, setHistory] = useState<Bill[] | null>(null);
-    const [via, setVia] = useState<string>("cash");
-    const [paying, setPaying] = useState(false);
     const [mode, setMode] = useState<"view" | "edit" | "stop">("view");
     const month = monthStart();
     const badge = bill ? billBadge(bill, dueDay) : undefined;
@@ -105,6 +104,21 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    // every payment on those bills (part payments, and ones taken back)
+    const [payments, setPayments] = useState<Payment[]>([]);
+    const [tick, setTick] = useState(0);
+    const paidKey = `${bill?.status}:${bill?.paid_amount}`;
+    useEffect(() => {
+        if (!history?.length) return;
+        let live = true;
+        billPayments(history.map((h) => h.id))
+            .then((ps) => live && setPayments(ps))
+            .catch(() => {});
+        return () => {
+            live = false;
+        };
+    }, [history, paidKey, tick]);
+
     // last 6 months, newest first
     useEffect(() => {
         let live = true; // the sheet is keyed by customer, so history starts as null for each one
@@ -119,26 +133,16 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
         return () => {
             live = false;
         };
-    }, [customer.id, month]);
+    }, [customer.id, month, tick]);
 
     // this month's row follows the live bill (mark paid / undo)
     const rows = (history ?? []).map((h) => (bill && h.id === bill.id ? bill : h));
 
-    async function reverse(b: Bill) {
-        const ok = await onReverse(b);
-        // older months live only in this sheet's history; this month's row follows the page's bill
-        if (ok) setHistory((hs) => hs && hs.map((h) => (h.id === b.id ? { ...h, status: "pending", paid_at: null, paid_via: null, reversed_at: new Date().toISOString() } : h)));
+    async function reverse(b: Bill, payment?: Payment) {
+        const ok = await onReverse(b, payment);
+        // older months live only in this sheet's history: load them again
+        if (ok) setTick((n) => n + 1);
         return ok;
-    }
-
-    async function pay() {
-        if (!bill || paying) return;
-        setPaying(true);
-        try {
-            await onMarkPaid(bill, via);
-        } finally {
-            setPaying(false);
-        }
     }
 
     // drag the handle down to close (phone)
@@ -278,30 +282,16 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                                             </div>
                                         ) : (
                                             <>
-                                                <div className="mt-5 grid grid-cols-4 gap-1.5" role="group" aria-label="Paid with">
-                                                    {payMethods.map((m) => {
-                                                        const on = via === m.value;
-                                                        return (
-                                                            <button
-                                                                key={m.value}
-                                                                type="button"
-                                                                aria-pressed={on}
-                                                                onClick={() => setVia(m.value)}
-                                                                className={`press h-10 rounded-full text-[13px] font-semibold cursor-pointer transition-colors duration-300 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`}
-                                                            >
-                                                                {m.label}
-                                                            </button>
-                                                        );
-                                                    })}
+                                                {paidSoFar(bill) > 0 && <p className="mt-2 text-[15px] text-muted tabular-nums">Paid {formatRs(paidSoFar(bill))} so far</p>}
+                                                <div className="mt-4">
+                                                    <CollectForm
+                                                        key={`${bill.id}:${bill.paid_amount ?? 0}`}
+                                                        bill={bill}
+                                                        tone="mist"
+                                                        collectors={business?.settings?.collectors ?? []}
+                                                        onCollect={({ amount, via, collectedBy }) => onMarkPaid(bill, via, { amount, collectedBy })}
+                                                    />
                                                 </div>
-                                                <button
-                                                    type="button"
-                                                    onClick={pay}
-                                                    disabled={paying}
-                                                    className="press mt-3 h-14 w-full rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:cursor-default"
-                                                >
-                                                    {paying ? "…" : "Mark as paid"}
-                                                </button>
                                             </>
                                         )}
                                     </>
@@ -327,14 +317,31 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                                             <li key={h.id} className={`py-3 ${i ? "border-t border-line" : ""}`}>
                                                 <div className="flex items-center gap-3">
                                                     <span className="w-[76px] shrink-0 text-[15px] font-semibold">{monthLabel(h.month)}</span>
-                                                    <span className="flex-1 text-[13px] text-muted truncate">{h.status === "paid" ? paidViaLabel(h.paid_via) : ""}</span>
+                                                    <span className="flex-1 text-[13px] text-muted truncate">{h.status === "paid" && !payments.some((p) => p.bill_id === h.id) ? paidViaLabel(h.paid_via) : ""}</span>
                                                     <StatusPill {...billBadge(h, dueDay)} />
                                                     <span className="w-[76px] text-right text-[15px] font-semibold tabular-nums">{formatRs(h.amount)}</span>
                                                 </div>
-                                                {h.status === "paid" && (
+                                                {payments
+                                                    .filter((p) => p.bill_id === h.id)
+                                                    .map((p) => (
+                                                        <div key={p.id} className="ml-[88px] mt-1 flex items-start gap-2 text-[13px] leading-[18px]">
+                                                            <span className={`flex-1 min-w-0 pt-[7px] ${p.reversed_at ? "text-muted line-through" : "text-ink/80"}`}>
+                                                                <span className="font-semibold tabular-nums">{formatRs(p.amount)}</span>
+                                                                {` · ${[paidViaLabel(p.via), shortDate(p.created_at), p.collected_by ? `by ${p.collected_by}` : ""].filter(Boolean).join(" · ")}`}
+                                                            </span>
+                                                            {p.reversed_at ? (
+                                                                <span className="pt-[7px] text-muted">Taken back</span>
+                                                            ) : (
+                                                                <button type="button" onClick={() => setReversing({ bill: h, payment: p })} className="press h-8 font-semibold text-late cursor-pointer">
+                                                                    Reverse
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    ))}
+                                                {h.status === "paid" && !payments.some((p) => p.bill_id === h.id) && (
                                                     <button
                                                         type="button"
-                                                        onClick={() => setReversing(h)}
+                                                        onClick={() => setReversing({ bill: h })}
                                                         className="press ml-[88px] mt-0.5 -mb-1 h-8 text-[13px] font-semibold text-late cursor-pointer"
                                                     >
                                                         Reverse payment
@@ -375,7 +382,15 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                     )}
                 </div>
             </div>
-            {reversing && <ReverseConfirm bill={reversing} customerName={customer.name} onCancel={() => setReversing(null)} onReverse={reverse} />}
+            {reversing && (
+                <ReverseConfirm
+                    bill={reversing.bill}
+                    amount={reversing.payment?.amount}
+                    customerName={customer.name}
+                    onCancel={() => setReversing(null)}
+                    onReverse={(b) => reverse(b, reversing.payment)}
+                />
+            )}
             {deleting && <DeleteConfirm customer={customer} onCancel={() => setDeleting(false)} onDeleted={() => onDeleted(customer.id)} />}
         </>
     );

@@ -9,6 +9,7 @@ import ReminderRun, { type ReminderItem } from "@/components/ReminderRun";
 import Toast from "@/components/Toast";
 import { supabase } from "@/lib/supabase";
 import { useBills } from "@/lib/useBills";
+import { leftToPay, paidSoFar, type Payment } from "@/lib/payments";
 import { useType } from "@/lib/useType";
 import { useToast } from "@/lib/useToast";
 import { kindStyle, type Kind } from "@/lib/status";
@@ -23,6 +24,7 @@ const filters: { value: Filter; label: string }[] = [
     { value: "all", label: "All" },
     { value: "verify", label: "Verify" },
     { value: "paid", label: "Paid" },
+    { value: "partial", label: "Partial" },
     { value: "due", label: "Due" },
     { value: "late", label: "Late" },
 ];
@@ -78,12 +80,15 @@ export default function BillsPage() {
     );
 
     const summary = useMemo(() => {
-        const s = { paid: { n: 0, sum: 0 }, verify: { n: 0, sum: 0 }, due: { n: 0, sum: 0 }, late: { n: 0, sum: 0 } };
+        // sums are money still to come, except Paid: everything collected, part payments included
+        const s: Record<Kind, { n: number; sum: number }> = { paid: { n: 0, sum: 0 }, verify: { n: 0, sum: 0 }, partial: { n: 0, sum: 0 }, due: { n: 0, sum: 0 }, late: { n: 0, sum: 0 } };
+        let partPaid = 0;
         for (const r of rows) {
             s[r.kind].n++;
-            s[r.kind].sum += r.bill.amount;
+            s[r.kind].sum += r.kind === "paid" ? r.bill.amount : leftToPay(r.bill);
+            if (r.kind !== "paid") partPaid += paidSoFar(r.bill);
         }
-        return s;
+        return { ...s, collected: s.paid.sum + partPaid, pending: { n: s.due.n + s.verify.n + s.partial.n, sum: s.due.sum + s.verify.sum + s.partial.sum } };
     }, [rows]);
 
     const visible = useMemo(() => {
@@ -99,15 +104,15 @@ export default function BillsPage() {
     // reminders skip parents whose payment is waiting to be checked
     const unpaid = rows.filter((r) => r.bill.status !== "paid" && r.kind !== "verify");
 
-    async function onMarkPaid(bill: Bill, via: string) {
-        if (await markPaid(bill, via)) {
-            show("Marked paid", {
+    async function onMarkPaid(bill: Bill, via: string, opts?: { amount?: number; collectedBy?: string | null }) {
+        if (await markPaid(bill, via, opts)) {
+            show(opts?.amount != null && opts.amount < leftToPay(bill) ? `Collected ${formatRs(opts.amount)} · ${formatRs(leftToPay(bill) - opts.amount)} left` : opts?.amount != null && opts.amount > leftToPay(bill) ? `Paid · ${formatRs(opts.amount - leftToPay(bill))} to advance` : "Marked paid", {
                 label: "Undo",
                 onClick: async () => {
                     if (!(await restore(bill))) show("Couldn't undo. Try again.");
                 },
             });
-        } else show("Couldn't mark paid. Try again.");
+        } else show("Couldn't save the payment. Try again.");
     }
 
     async function onConfirmClaim(bill: Bill) {
@@ -129,8 +134,8 @@ export default function BillsPage() {
         return ok;
     }
 
-    async function onReverse(bill: Bill) {
-        const ok = await reversePaid(bill);
+    async function onReverse(bill: Bill, payment?: Payment) {
+        const ok = await reversePaid(bill, payment);
         if (ok) show("Payment reversed");
         return ok;
     }
@@ -189,9 +194,9 @@ export default function BillsPage() {
                             <span className="pulse mt-1.5 block h-6 w-16 rounded-full bg-white/60" />
                         ) : (
                             <>
-                                <span className="mt-0.5 block text-[17px] lg:text-[26px] font-bold tracking-tight tabular-nums truncate">{formatRs(summary[t.key].sum + (t.key === "due" ? summary.verify.sum : 0))}</span>
+                                <span className="mt-0.5 block text-[17px] lg:text-[26px] font-bold tracking-tight tabular-nums truncate">{formatRs(t.key === "paid" ? summary.collected : t.key === "due" ? summary.pending.sum : summary.late.sum)}</span>
                                 <span className="block text-[12px] lg:text-[14px] text-ink/60 tabular-nums">
-                                    {summary[t.key].n + (t.key === "due" ? summary.verify.n : 0)} {summary[t.key].n + (t.key === "due" ? summary.verify.n : 0) === 1 ? "bill" : "bills"}
+                                    {(n => `${n} ${n === 1 ? "bill" : "bills"}`)(t.key === "due" ? summary.pending.n : summary[t.key].n)}
                                     {t.key === "due" && summary.verify.n > 0 && <span className="hidden sm:inline"> · {summary.verify.n} to verify</span>}
                                 </span>
                             </>
@@ -216,6 +221,8 @@ export default function BillsPage() {
                 <div className="no-scrollbar -mx-5 px-5 lg:mx-0 lg:px-0 flex gap-2 overflow-x-auto" role="group" aria-label="Filter by status">
                     {filters.map((f) => {
                         const on = filter === f.value;
+                        // Partial only shows up once someone has paid part
+                        if (f.value === "partial" && filter !== "partial" && !summary.partial.n) return null;
                         const n = f.value === "all" ? rows.length : summary[f.value].n;
                         const tone = on ? (f.value === "all" ? "bg-ink text-white border-ink" : `${kindStyle[f.value].bg} ${kindStyle[f.value].text} border-transparent`) : "bg-white text-ink border-line";
                         return (

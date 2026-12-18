@@ -77,7 +77,9 @@ export function moneyLines(v: BillView): { label: string; amount: string }[] {
     const opening = b.opening_balance ?? 0;
     if (!extras.length && !discount && !credit && !opening) return [];
     const lines: { label: string; amount: string }[] = [];
-    if (b.base != null) lines.push({ label: typeConfig(v.type).charge === "bill" ? "Bill" : "Fee", amount: formatRs(b.base) });
+    // the plain fee is whatever is left once the other lines are taken out, so the lines always add up
+    const fee = v.amount + discount + credit - opening - extras.reduce((n, x) => n + x.amount, 0);
+    if (fee > 0) lines.push({ label: typeConfig(v.type).charge === "bill" ? "Bill" : "Fee", amount: formatRs(fee) });
     if (opening) lines.push({ label: "Opening balance", amount: formatRs(opening) });
     for (const x of extras) lines.push({ label: x.label, amount: formatRs(x.amount) });
     if (discount) lines.push({ label: "Discount", amount: `−${formatRs(discount)}` });

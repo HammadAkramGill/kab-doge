@@ -5,6 +5,8 @@ import { formatRs, monthLabel, type Bill } from "@/lib/bills";
 
 type Props = {
     bill: Bill;
+    /** one payment of a part-paid bill, instead of the whole bill */
+    amount?: number;
     customerName: string;
     onCancel: () => void;
     /** resolves true once the bill is unpaid again */
@@ -12,10 +14,10 @@ type Props = {
 };
 
 /** "Reverse Rs 3,000 from Ayesha Khan for December?" for a payment marked by mistake. */
-export default function ReverseConfirm({ bill, customerName, onCancel, onReverse }: Props) {
+export default function ReverseConfirm({ bill, amount, customerName, onCancel, onReverse }: Props) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
-    const question = `Reverse ${formatRs(bill.amount)} from ${customerName} for ${monthLabel(bill.month, { month: "long" })}?`;
+    const question = `Reverse ${formatRs(amount ?? bill.amount)} from ${customerName} for ${monthLabel(bill.month, { month: "long" })}?`;
 
     async function reverse(close: () => void) {
         if (busy) return;

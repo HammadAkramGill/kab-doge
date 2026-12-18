@@ -1,10 +1,11 @@
 "use client";
 import { useMemo, useState } from "react";
 import { ChevronLeft, Search } from "lucide-react";
+import CollectForm from "./CollectForm";
 import Sheet from "./Sheet";
 import PersonRow from "./PersonRow";
 import StatusPill from "./StatusPill";
-import { billBadge, formatRs, monthLabel, payMethods, type Bill, type Customer } from "@/lib/bills";
+import { billBadge, formatRs, monthLabel, type Bill, type Customer } from "@/lib/bills";
 import { billLink } from "@/lib/reminder";
 import { shareOrCopy } from "@/lib/share";
 import type { Business } from "@/lib/business";
@@ -17,7 +18,7 @@ type Props = {
     business: Business;
     onClose: () => void;
     /** pay: mark the bill paid (the page shows the toast with Undo) */
-    onPay?: (bill: Bill, via: string) => Promise<void>;
+    onPay?: (bill: Bill, via: string, opts?: { amount?: number; collectedBy?: string | null }) => Promise<void>;
     /** share: tell the page what happened, for a toast */
     onShared?: (result: "copied" | "failed") => void;
 };
@@ -26,8 +27,6 @@ type Props = {
 export default function PickSheet({ mode, items, business, onClose, onPay, onShared }: Props) {
     const [query, setQuery] = useState("");
     const [picked, setPicked] = useState<PickItem | null>(null);
-    const [via, setVia] = useState("cash");
-    const [busy, setBusy] = useState(false);
 
     const visible = useMemo(() => {
         const q = query.trim().toLowerCase();
@@ -47,7 +46,7 @@ export default function PickSheet({ mode, items, business, onClose, onPay, onSha
         if (result === "copied" || result === "failed") onShared?.(result);
     }
 
-    const title = mode === "pay" ? "Mark paid" : "Share a bill";
+    const title = mode === "pay" ? "Collect" : "Share a bill";
     const subtitle = mode === "pay" ? "Who paid you?" : "Send a customer their bill link";
 
     return (
@@ -65,35 +64,17 @@ export default function PickSheet({ mode, items, business, onClose, onPay, onSha
                             </div>
                             <p className="mt-0.5 text-[14px] text-muted">{monthLabel(picked.bill.month, { month: "long", year: "numeric" })}</p>
                             <p className="mt-2 text-[36px] leading-none font-bold tracking-[-1.6px] tabular-nums">{formatRs(picked.bill.amount)}</p>
-                            <div className="mt-5 grid grid-cols-4 gap-1.5" role="group" aria-label="Paid with">
-                                {payMethods.map((m) => (
-                                    <button
-                                        key={m.value}
-                                        type="button"
-                                        aria-pressed={via === m.value}
-                                        onClick={() => setVia(m.value)}
-                                        className={`press h-10 rounded-full text-[13px] font-semibold cursor-pointer transition-colors duration-300 ease-ios ${via === m.value ? "bg-ink text-white" : "bg-mist text-ink"}`}
-                                    >
-                                        {m.label}
-                                    </button>
-                                ))}
+                            <div className="mt-5">
+                                <CollectForm
+                                    bill={picked.bill}
+                                    tone="mist"
+                                    collectors={business.settings?.collectors ?? []}
+                                    onCollect={async ({ amount, via, collectedBy }) => {
+                                        await onPay?.(picked.bill, via, { amount, collectedBy });
+                                        close();
+                                    }}
+                                />
                             </div>
-                            <button
-                                type="button"
-                                disabled={busy}
-                                onClick={async () => {
-                                    setBusy(true);
-                                    try {
-                                        await onPay?.(picked.bill, via);
-                                    } finally {
-                                        setBusy(false);
-                                    }
-                                    close();
-                                }}
-                                className="press mt-3 h-14 w-full rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:cursor-default"
-                            >
-                                {busy ? "…" : "Mark as paid"}
-                            </button>
                         </div>
                     </div>
                 ) : (

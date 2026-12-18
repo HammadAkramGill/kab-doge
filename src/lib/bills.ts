@@ -117,6 +117,7 @@ export const CLAIM_CLEARED = {
 export function billState(b: Bill): Partial<Bill> {
     return {
         status: b.status,
+        paid_amount: b.paid_amount ?? null,
         paid_at: b.paid_at,
         paid_via: b.paid_via,
         reversed_at: b.reversed_at,

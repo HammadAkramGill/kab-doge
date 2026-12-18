@@ -197,14 +197,47 @@ export async function ensureBills(business: Biz, today: Date = new Date()) {
     for (const c of list) {
         const months = t.billing === "advance" ? advanceMonths(c, today) : [month];
         if (t.billing === "period" && open.has(c.id)) continue;
+        let credit = c.credit ?? 0;
         for (const m of months) {
             const p = planBill(c, m, ctx);
-            if (p) rows.push({ business_id: business.id, customer_id: c.id, month: p.month, amount: p.amount, breakdown: p.breakdown, period_end: p.period_end });
+            if (!p) continue;
+            const row = withCredit(p, credit);
+            credit -= row.breakdown.credit_used ?? 0;
+            rows.push({ business_id: business.id, customer_id: c.id, period_end: p.period_end, ...row });
         }
     }
     if (!rows.length) return;
-    const { error: upsertError } = await supabase.from("bills").upsert(rows, { onConflict: "customer_id,month", ignoreDuplicates: true });
+    // ignoreDuplicates: only rows actually made come back, so advance is used once even with two tabs open
+    const { data: made, error: upsertError } = await supabase
+        .from("bills")
+        .upsert(rows, { onConflict: "customer_id,month", ignoreDuplicates: true })
+        .select("customer_id, breakdown");
     if (upsertError) throw upsertError;
+    await spendCredit(list, (made ?? []) as { customer_id: string; breakdown: Breakdown | null }[]);
+}
+
+/**
+ * A new bill uses the customer's advance first: the amount goes down by what's used and the
+ * breakdown says so ("Advance used −Rs 500"). Fully covered bills are paid straight away.
+ */
+function withCredit(p: Pick<BillPlan, "month" | "amount" | "breakdown">, credit: number) {
+    const used = Math.max(0, Math.min(credit, p.amount));
+    const amount = p.amount - used;
+    const breakdown: Breakdown = used ? { ...p.breakdown, credit_used: used } : p.breakdown;
+    const paid = used > 0 && amount === 0 ? { status: "paid" as const, paid_at: new Date().toISOString(), paid_via: "advance" } : {};
+    return { month: p.month, amount, breakdown, ...paid };
+}
+
+/** Takes the advance used by newly made bills off each customer's credit. */
+async function spendCredit(list: Customer[], made: { customer_id: string; breakdown: Breakdown | null }[]) {
+    const used = new Map<string, number>();
+    for (const b of made) if (b.breakdown?.credit_used) used.set(b.customer_id, (used.get(b.customer_id) ?? 0) + b.breakdown.credit_used);
+    await Promise.all(
+        [...used].map(([id, n]) => {
+            const c = list.find((x) => x.id === id);
+            return supabase.from("customers").update({ credit: Math.max(0, (c?.credit ?? 0) - n) }).eq("id", id);
+        }),
+    );
 }
 
 /** Milk: make this month's khata, and bring unpaid khatas of this and last month up to date. */
@@ -224,6 +257,7 @@ async function syncKhata(business: Biz, list: Customer[], ctx: Ctx) {
 
     const inserts: Record<string, unknown>[] = [];
     const updates: PromiseLike<unknown>[] = [];
+    const settled: { customer_id: string; breakdown: Breakdown | null }[] = [];
     for (const c of list) {
         for (const m of [prev, month]) {
             const have = existing.get(`${c.id}:${m}`);
@@ -236,6 +270,13 @@ async function syncKhata(business: Biz, list: Customer[], ctx: Ctx) {
             }
             // a paid or finished khata stays as it is
             if (have.status === "paid" || have.breakdown?.final) continue;
+            if (p.breakdown.final && (c.credit ?? 0) > 0) {
+                // settled: the advance comes off now that the month's total is known
+                const row = withCredit(p, c.credit ?? 0);
+                updates.push(supabase.from("bills").update({ amount: row.amount, breakdown: row.breakdown, ...("status" in row ? { status: row.status, paid_at: row.paid_at, paid_via: row.paid_via } : {}) }).eq("id", have.id));
+                settled.push({ customer_id: c.id, breakdown: row.breakdown });
+                continue;
+            }
             if (have.amount !== p.amount || JSON.stringify(have.breakdown) !== JSON.stringify(p.breakdown))
                 updates.push(supabase.from("bills").update({ amount: p.amount, breakdown: p.breakdown }).eq("id", have.id));
         }
@@ -245,6 +286,7 @@ async function syncKhata(business: Biz, list: Customer[], ctx: Ctx) {
         if (error) throw error;
     }
     await Promise.all(updates);
+    await spendCredit(list, settled);
 }
 
 /** Re-works one milk customer's khata for a month after a delivery changed (unless it's paid or final). */

@@ -54,6 +54,7 @@ export const payMethods = [
 ] as const;
 
 export function paidViaLabel(v: string | null) {
+    if (v === "advance") return "Advance";
     return payMethods.find((m) => m.value === v)?.label ?? v ?? "";
 }
 
@@ -62,6 +63,9 @@ type StatusInput = { status: "pending" | "paid"; month: string } & {
     breakdown?: { due_on?: string } | null;
     /** gym and ISP bills cover a period; late ones read "Expired" */
     period_end?: string | null;
+    /** part paid: "Rs 1,000 left" */
+    amount?: number;
+    paid_amount?: number | null;
     claimed_at?: string | null;
     claim_rejected_at?: string | null;
 };
@@ -78,6 +82,7 @@ export function hasOpenClaim(bill: Pick<StatusInput, "status" | "claimed_at" | "
 export function billStatus(bill: StatusInput, dueDay: number, today: Date = new Date()): Kind {
     if (bill.status === "paid") return "paid";
     if (hasOpenClaim(bill)) return "verify";
+    if ((bill.paid_amount ?? 0) > 0) return "partial";
     const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     return todayStart > billDueDate(bill, dueDay) ? "late" : "due";
 }
@@ -86,6 +91,12 @@ export function billStatus(bill: StatusInput, dueDay: number, today: Date = new 
 export function billBadge(bill: StatusInput, dueDay: number, today: Date = new Date()) {
     const kind = billStatus(bill, dueDay, today);
     const label =
-        kind === "due" ? `Due ${shortDate(billDueDate(bill, dueDay))}` : kind === "late" && bill.period_end ? "Expired" : kindStyle[kind].label;
+        kind === "due"
+            ? `Due ${shortDate(billDueDate(bill, dueDay))}`
+            : kind === "partial" && bill.amount != null
+              ? `${formatRs(bill.amount - (bill.paid_amount ?? 0))} left`
+              : kind === "late" && bill.period_end
+                ? "Expired"
+                : kindStyle[kind].label;
     return { kind, label };
 }

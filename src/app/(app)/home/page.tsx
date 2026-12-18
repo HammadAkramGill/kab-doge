@@ -11,6 +11,7 @@ import PickSheet from "@/components/PickSheet";
 import ReminderRun, { type ReminderItem } from "@/components/ReminderRun";
 import Toast from "@/components/Toast";
 import { useBills } from "@/lib/useBills";
+import { leftToPay, type Payment } from "@/lib/payments";
 import { useLive } from "@/lib/live";
 import { useType } from "@/lib/useType";
 import type { Activity } from "@/lib/activity";
@@ -138,15 +139,15 @@ export default function HomePage() {
     const selected = selectedId ? customerById.get(selectedId) : undefined;
     const selectedBill = selectedId ? bills.find((b) => b.customer_id === selectedId && b.month === current) : undefined;
 
-    async function onMarkPaid(bill: Bill, via: string) {
-        if (await markPaid(bill, via)) {
-            show("Marked paid", {
+    async function onMarkPaid(bill: Bill, via: string, opts?: { amount?: number; collectedBy?: string | null }) {
+        if (await markPaid(bill, via, opts)) {
+            show(opts?.amount != null && opts.amount < leftToPay(bill) ? `Collected ${formatRs(opts.amount)} · ${formatRs(leftToPay(bill) - opts.amount)} left` : opts?.amount != null && opts.amount > leftToPay(bill) ? `Paid · ${formatRs(opts.amount - leftToPay(bill))} to advance` : "Marked paid", {
                 label: "Undo",
                 onClick: async () => {
                     if (!(await restore(bill))) show("Couldn't undo. Try again.");
                 },
             });
-        } else show("Couldn't mark paid. Try again.");
+        } else show("Couldn't save the payment. Try again.");
     }
 
     async function onConfirmClaim(bill: Bill) {
@@ -168,8 +169,8 @@ export default function HomePage() {
         return ok;
     }
 
-    async function onReverse(bill: Bill) {
-        const ok = await reversePaid(bill);
+    async function onReverse(bill: Bill, payment?: Payment) {
+        const ok = await reversePaid(bill, payment);
         if (ok) show("Payment reversed");
         return ok;
     }

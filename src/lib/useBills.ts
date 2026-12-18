@@ -5,13 +5,13 @@ import { useBusiness } from "./business";
 import { logActivity } from "./activity";
 import { BILLS_EVENT, useLive } from "./live";
 import { syncPaidUntil } from "./billing";
+import { billPayments, leftToPay, recordPayment, reversePaymentRow, type Payment } from "./payments";
 import {
     addMonths,
     billState,
-    confirmClaimPatch,
+    CLAIM_CLEARED,
     ensureMonthBills,
     monthStart,
-    paidPatch,
     rejectClaimPatch,
     reversePatch,
     saveBill,
@@ -134,34 +134,139 @@ export function useBillActions(
 
     // a second tap on the same action while the first is saving gets the first one's result
     const running = useRef(new Map<string, Promise<boolean>>());
+    const once = useCallback((key: string, work: () => Promise<boolean>) => {
+        const busy = running.current.get(key);
+        if (busy) return busy;
+        const job = work().finally(() => running.current.delete(key));
+        running.current.set(key, job);
+        return job;
+    }, []);
 
     /** a change that goes in the activity log once saved */
     const logged = useCallback(
-        (bill: Bill, patch: Partial<Bill>, kind: Parameters<typeof logActivity>[0], meta?: Record<string, unknown>) => {
-            const key = `${kind}:${bill.id}`;
-            const busy = running.current.get(key);
-            if (busy) return busy;
-            const job = (async () => {
+        (bill: Bill, patch: Partial<Bill>, kind: Parameters<typeof logActivity>[0], meta?: Record<string, unknown>) =>
+            once(`${kind}:${bill.id}`, async () => {
                 const ok = await change(bill, patch);
                 const customer = customerOf(bill);
                 if (ok && customer) await logActivity(kind, { bill, customer, meta });
                 return ok;
-            })().finally(() => running.current.delete(key));
-            running.current.set(key, job);
-            return job;
+            }),
+        [change, customerOf, once],
+    );
+
+    // the payment each bill's last Collect or Confirm made, so Undo takes back exactly that one
+    const lastPayment = useRef(new Map<string, Payment>());
+
+    const setCredit = useCallback(
+        (bill: Bill, credit: number | undefined) => {
+            const c = customerOf(bill);
+            if (c && credit !== undefined) patchCustomer?.({ ...c, credit });
         },
-        [change, customerOf],
+        [customerOf, patchCustomer],
+    );
+
+    /** Money in: records a payment, then saves the bill (paid, or part paid) and logs it. */
+    const collect = useCallback(
+        (bill: Bill, kind: "paid" | "verified", via: string | null, opts: { amount?: number; collectedBy?: string | null; paidAt?: string | null; keepClaim?: boolean } = {}) =>
+            once(`${kind}:${bill.id}`, async () => {
+                const customer = customerOf(bill);
+                if (!customer) return false;
+                const amount = opts.amount ?? leftToPay(bill);
+                if (!(amount > 0)) return false;
+                let rec: Awaited<ReturnType<typeof recordPayment>>;
+                try {
+                    rec = await recordPayment(bill, customer, amount, via, opts.collectedBy ?? null);
+                } catch {
+                    return false;
+                }
+                const patch: Partial<Bill> = rec.full
+                    ? { status: "paid", paid_at: opts.paidAt ?? new Date().toISOString(), paid_via: via, paid_amount: rec.paidAmount }
+                    : { paid_amount: rec.paidAmount };
+                if (!opts.keepClaim) Object.assign(patch, CLAIM_CLEARED);
+                const ok = await change(bill, patch);
+                if (!ok) {
+                    await rec.undoInsert();
+                    return false;
+                }
+                lastPayment.current.set(bill.id, rec.payment);
+                setCredit(bill, rec.credit);
+                await logActivity(kind, {
+                    bill: { id: bill.id, amount },
+                    customer,
+                    meta: { via, ...(rec.full ? {} : { left: bill.amount - rec.paidAmount }), ...(opts.collectedBy ? { collected_by: opts.collectedBy } : {}) },
+                });
+                return true;
+            }),
+        [change, customerOf, once, setCredit],
+    );
+
+    /** Takes back one payment (the latest, if none is named); bills paid before payments existed go back whole. */
+    const takeBack = useCallback(
+        async (bill: Bill, payment?: Pick<Payment, "id" | "bill_id" | "amount" | "via"> | null, log = true) => {
+            const customer = customerOf(bill);
+            if (!customer) return false;
+            let row = payment ?? null;
+            if (!row) {
+                try {
+                    row = (await billPayments([bill.id])).filter((p) => !p.reversed_at).pop() ?? null;
+                } catch {
+                    return false;
+                }
+            }
+            if (!row) {
+                // paid before payments existed: the whole bill goes back
+                const ok = await change(bill, reversePatch());
+                if (ok && log) await logActivity("reversed", { bill, customer, meta: { via: bill.paid_via } });
+                return ok;
+            }
+            let r: Awaited<ReturnType<typeof reversePaymentRow>>;
+            try {
+                r = await reversePaymentRow(row, bill, customer);
+            } catch {
+                return false;
+            }
+            const patch: Partial<Bill> = r.full ? { paid_amount: r.paidAmount } : { ...reversePatch(), paid_amount: r.paidAmount };
+            const ok = await change(bill, patch);
+            setCredit(bill, r.credit);
+            if (ok && log) await logActivity("reversed", { bill: { id: bill.id, amount: row.amount }, customer, meta: { via: row.via } });
+            return ok;
+        },
+        [change, customerOf, setCredit],
     );
 
     return {
-        /** the owner's own Mark paid (clears any claim) */
-        markPaid: useCallback((bill: Bill, via: string) => logged(bill, paidPatch(via), "paid", { via }), [logged]),
-        /** Undo: the bill exactly as it was before (pass the bill from before the change); not logged */
-        restore: useCallback((before: Bill) => change(before, billState(before), lastSaved.current.get(before.id) ?? {}), [change]),
-        /** Reverse payment: unpaid again */
-        reversePaid: useCallback((bill: Bill) => logged(bill, reversePatch(), "reversed", { via: bill.paid_via }), [logged]),
+        /** the owner's Collect: the whole amount left unless `amount` says otherwise (clears any claim) */
+        markPaid: useCallback(
+            (bill: Bill, via: string, opts?: { amount?: number; collectedBy?: string | null }) => collect(bill, "paid", via, opts),
+            [collect],
+        ),
+        /** Undo of Collect or Confirm: takes back that payment and puts the bill exactly as it was; not logged */
+        restore: useCallback(
+            (before: Bill) =>
+                once(`undo:${before.id}`, async () => {
+                    const pay = lastPayment.current.get(before.id);
+                    if (pay) {
+                        const customer = customerOf(before);
+                        if (!customer) return false;
+                        try {
+                            const r = await reversePaymentRow(pay, before, customer);
+                            setCredit(before, r.credit);
+                        } catch {
+                            return false;
+                        }
+                        lastPayment.current.delete(before.id);
+                    }
+                    return change(before, billState(before), lastSaved.current.get(before.id) ?? {});
+                }),
+            [change, customerOf, once, setCredit],
+        ),
+        /** Reverse payment: one payment row (the latest by default) */
+        reversePaid: useCallback((bill: Bill, payment?: Payment) => once(`reversed:${payment?.id ?? bill.id}`, () => takeBack(bill, payment)), [once, takeBack]),
         /** Confirm the parent's claim: paid when and how they said */
-        confirmClaim: useCallback((bill: Bill) => logged(bill, confirmClaimPatch(bill), "verified", { via: bill.claim_via }), [logged]),
+        confirmClaim: useCallback(
+            (bill: Bill) => collect(bill, "verified", bill.claim_via, { paidAt: bill.claimed_at, keepClaim: true }),
+            [collect],
+        ),
         /** "Not received" */
         rejectClaim: useCallback((bill: Bill) => logged(bill, rejectClaimPatch(), "rejected", { via: bill.claim_via }), [logged]),
     };
