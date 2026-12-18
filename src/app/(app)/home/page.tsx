@@ -119,14 +119,14 @@ export default function HomePage() {
                 </section>
 
                 {/* Quick actions: right column on laptop */}
-                <div className="mx-5 mt-5 lg:m-0 lg:col-start-2 lg:row-start-1 grid grid-cols-4 lg:gap-3 lg:rounded-[28px] lg:bg-mist lg:p-5 lg:content-center">
+                <div className="mx-5 mt-5 lg:m-0 lg:col-start-2 lg:row-start-1 grid grid-cols-4 lg:gap-3 lg:rounded-[28px] lg:bg-white lg:border lg:border-line lg:p-5 lg:content-center">
                     {actions.map(({ bg, Icon, label }, i) => (
                         <button
                             key={label}
                             className="in press flex flex-col items-center gap-2 text-[13px] font-semibold cursor-pointer"
                             style={{ animationDelay: `${520 + i * 40}ms` }}
                         >
-                            <span className={`well size-[62px] rounded-[22px] lg:rounded-full ${bg} lg:bg-white flex items-center justify-center`}>
+                            <span className={`well size-[62px] rounded-[22px] ${bg} flex items-center justify-center`}>
                                 <Icon size={22} strokeWidth={1.8} />
                             </span>
                             {label}
