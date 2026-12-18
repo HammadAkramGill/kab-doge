@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { LegalLinks } from "./LegalLinks";
 import { BadgeCheck, Download, MessageCircle, Phone } from "lucide-react";
 import BillCard, { type BillView } from "./BillCard";
 import ClaimSheet, { type SentClaim } from "./ClaimSheet";
@@ -116,6 +117,7 @@ export default function PublicBill({ view: initial, token }: { view: BillView; t
                 <Link href="/" className="press inline-flex items-center gap-1 text-[13px] font-semibold text-muted">
                     Sent with <span className="text-ink">Kab Doge?</span>
                 </Link>
+                <LegalLinks className="mt-1" />
             </footer>
 
             {claiming && (

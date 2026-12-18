@@ -1,6 +1,7 @@
 import GetStartedLink from "@/components/GetStartedLink";
 import Logo from "@/components/Logo";
-import PreviewPanel from "@/components/PreviewPanel";
+import { LegalLinks, MadeBy } from "@/components/LegalLinks";
+import PreviewPanel, { ExampleTag } from "@/components/PreviewPanel";
 import RedirectIfSignedIn from "@/components/RedirectIfSignedIn";
 import { kindStyle, pill, type Kind } from "@/lib/status";
 
@@ -12,6 +13,7 @@ function FloatingRow({ initials, name, kind, amount, className, delay }: { initi
             className={`in absolute z-10 rounded-[22px] bg-white text-ink py-3 pl-3 pr-4 flex items-center gap-3 whitespace-nowrap shadow-[0_24px_50px_-18px_rgba(0,0,0,.65)] ${className}`}
             style={{ animationDelay: delay }}
         >
+            <ExampleTag className="absolute -top-2.5 left-5 bg-ink text-white ring-2 ring-white" />
             <span className={`size-10 shrink-0 rounded-full ${k.bg} flex items-center justify-center text-[13px] font-semibold`}>{initials}</span>
             <span className="text-[15px] font-semibold">{name}</span>
             <span className={`${pill} ${k.bg} ${k.text}`}>{k.label}</span>
@@ -46,6 +48,10 @@ export default function Page() {
                     <span className="block mt-1">For tuitions, gyms, school vans and milk walas.</span>
                 </p>
                 <GetStartedLink />
+                <footer className="in mt-6 lg:mt-12 flex flex-col gap-1 text-center lg:text-left" style={{ animationDelay: "260ms" }}>
+                    <MadeBy />
+                    <LegalLinks />
+                </footer>
             </div>
 
             <PreviewPanel

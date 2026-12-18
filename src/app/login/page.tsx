@@ -2,7 +2,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Logo from "@/components/Logo";
+import Link from "next/link";
 import PreviewPanel from "@/components/PreviewPanel";
+import { LegalLinks } from "@/components/LegalLinks";
 import { supabase } from "@/lib/supabase";
 import { useBusiness } from "@/lib/business";
 import { safeNext } from "@/lib/next-path";
@@ -130,6 +132,13 @@ export default function LoginPage() {
                     >
                         {busy ? "…" : signin ? "Sign in" : "Create account"}
                     </button>
+                    {!signin && (
+                        <p className="text-center text-[13px] text-muted">
+                            By creating an account you agree to the{" "}
+                            <Link href="/terms" className="font-semibold text-ink underline underline-offset-[3px]">Terms</Link> and{" "}
+                            <Link href="/privacy" className="font-semibold text-ink underline underline-offset-[3px]">Privacy Policy</Link>.
+                        </p>
+                    )}
                 </form>
 
                 <p className="in mt-5 text-center text-[15px] text-muted" style={{ animationDelay: "200ms" }}>
@@ -145,6 +154,7 @@ export default function LoginPage() {
                         {signin ? "Create account" : "Sign in"}
                     </button>
                 </p>
+                <LegalLinks className="mt-auto lg:mt-10 pt-8 text-center" />
             </div>
 
             {/* laptop: black panel with a peek at the Home hero */}

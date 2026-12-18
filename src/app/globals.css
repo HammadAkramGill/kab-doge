@@ -229,3 +229,34 @@ textarea,
   user-select: text;
   -webkit-touch-callout: default;
 }
+/* /privacy and /terms */
+.legal h2 {
+  margin-top: 2.25rem;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+.legal p,
+.legal li {
+  margin-top: .75rem;
+  font-size: 16px;
+  line-height: 1.65;
+  color: #2B2B2B;
+}
+.legal ul {
+  margin-top: .25rem;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+.legal li {
+  margin-top: .4rem;
+}
+.legal a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.legal strong {
+  font-weight: 600;
+  color: var(--color-ink);
+}

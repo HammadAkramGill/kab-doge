@@ -164,6 +164,10 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
 
                     {error && <p role="alert" className="text-sm font-medium text-late">{error}</p>}
 
+                    <p className="text-[13px] text-muted text-center">
+                        Your screenshot is shared only with {businessName} and deleted after they check it.
+                    </p>
+
                     <button type="submit" disabled={busy} className="press h-14 w-full rounded-full bg-[#1FAF5A] text-white text-base font-semibold px-5 cursor-pointer disabled:cursor-default">
                         <span className="block truncate">{busy ? "Sending…" : `Send to ${businessName}`}</span>
                     </button>

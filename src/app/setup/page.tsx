@@ -1,4 +1,5 @@
 "use client";
+import { LegalLinks } from "@/components/LegalLinks";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
@@ -154,6 +155,7 @@ export default function SetupPage() {
                     {busy ? "…" : "Start collecting"}
                 </button>
             </form>
+            <LegalLinks className="mt-8 text-center" />
         </main>
     );
 }

@@ -4,6 +4,7 @@ import BusinessSection from "@/components/settings/BusinessSection";
 import ReminderSection from "@/components/settings/ReminderSection";
 import PaymentsSection from "@/components/settings/PaymentsSection";
 import AccountSection from "@/components/settings/AccountSection";
+import { LegalLinks, MadeBy } from "@/components/LegalLinks";
 import Toast from "@/components/Toast";
 import { useBusiness } from "@/lib/business";
 import { useToast } from "@/lib/useToast";
@@ -96,7 +97,11 @@ export default function SettingsPage() {
                     <PaymentsSection business={business} toast={show} />
                     <ReminderSection business={business} toast={show} />
                     <AccountSection email={user?.email} />
-                    <p className="py-2 text-center text-[13px] text-muted">Kab Doge? v1 · built for Banao Express</p>
+                    <footer className="py-2 flex flex-col items-center gap-1 text-center">
+                        <MadeBy />
+                        <LegalLinks />
+                        <p className="text-[13px] text-muted">Kab Doge? v1 · built for Banao Express</p>
+                    </footer>
                 </div>
             </div>
 
