@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { useBusiness } from "./business";
 import { logActivity } from "./activity";
-import { BILLS_EVENT } from "./live";
+import { BILLS_EVENT, useLive } from "./live";
 import {
     addMonths,
     billState,
@@ -29,6 +29,7 @@ export function useBills(months = 6) {
     const [customers, setCustomers] = useState<Customer[] | null>(null);
     const [bills, setBills] = useState<Bill[]>([]);
     const [error, setError] = useState("");
+    const { version } = useLive();
 
     const load = useCallback(async () => {
         if (!business) return;
@@ -58,7 +59,7 @@ export function useBills(months = 6) {
         // fetch on mount; load only sets state after the network calls return
         // eslint-disable-next-line react-hooks/set-state-in-effect
         load();
-    }, [load]);
+    }, [load, version]);
 
     const customerById = useMemo(() => new Map((customers ?? []).map((c) => [c.id, c])), [customers]);
 

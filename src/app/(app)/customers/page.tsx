@@ -157,6 +157,15 @@ export default function CustomersPage() {
         return () => cancelAnimationFrame(raf);
     }, []);
 
+    // /customers?open=<id> (from a notification): open that customer's sheet once the list is in
+    useEffect(() => {
+        const id = new URLSearchParams(window.location.search).get("open");
+        if (!id) return;
+        router.replace("/customers", { scroll: false });
+        const raf = requestAnimationFrame(() => setSelectedId(id));
+        return () => cancelAnimationFrame(raf);
+    }, [router]);
+
     // /customers?added=<id> after saving a new customer: highlight that row for a moment
     useEffect(() => {
         const id = new URLSearchParams(window.location.search).get("added");

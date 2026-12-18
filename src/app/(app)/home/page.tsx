@@ -11,6 +11,8 @@ import PickSheet from "@/components/PickSheet";
 import ReminderRun, { type ReminderItem } from "@/components/ReminderRun";
 import Toast from "@/components/Toast";
 import { useBills } from "@/lib/useBills";
+import { useLive } from "@/lib/live";
+import type { Activity } from "@/lib/activity";
 import { useToast } from "@/lib/useToast";
 import { type Kind } from "@/lib/status";
 import { billBadge, billStatus, formatRs, hasOpenClaim, initials, isToday, monthLabel, paidViaLabel, recentMonths, timeAgo, type Bill, type Customer } from "@/lib/bills";
@@ -30,7 +32,35 @@ function shortRs(n: number) {
     return `Rs ${Number((n / 1000).toFixed(1)).toLocaleString("en-US")}k`;
 }
 
-type Activity = { key: string; at: string; bill: Bill; kind: Kind; label?: string; sub: string; reversed?: boolean };
+/** How one activity row looks in Just now: the pill and the line under the name. */
+function justNow(a: Activity, bill: Bill | undefined, dueDay: number, now: Date): { kind?: Kind; label?: string; sub: string; reversed?: boolean } {
+    const via = paidViaLabel(typeof a.meta?.via === "string" ? a.meta.via : null);
+    const when = timeAgo(a.created_at, now);
+    const line = (...parts: string[]) => parts.filter(Boolean).join(" · ");
+    switch (a.kind) {
+        case "claimed":
+            return { kind: "verify", sub: line("Says paid", via, when) };
+        case "paid":
+            return { kind: "paid", sub: line(via, when) };
+        case "verified":
+            return { kind: "paid", sub: line("Confirmed", via, when) };
+        case "rejected":
+            return { kind: "late", label: "Not received", sub: line("Payment not found", when) };
+        case "reversed":
+            return { reversed: true, sub: line("Payment reversed", when) };
+        case "reminded":
+            // the bill as it stands now: still due, late, or paid since
+            return { ...(bill ? billBadge(bill, dueDay, now) : { kind: "due" as Kind }), sub: line("Reminder sent", when) };
+        case "customer_added":
+            return { sub: line("Customer added", when) };
+        case "customer_edited":
+            return { sub: line("Details changed", when) };
+        case "customer_stopped":
+            return { sub: line("Billing stopped", when) };
+        case "customer_deleted":
+            return { sub: line("Customer deleted", when) };
+    }
+}
 
 export default function HomePage() {
     const { business, current, customers, customerById, bills, error, loading, reload, patchBill, patchCustomer, removeCustomer, markPaid, restore, reversePaid, confirmClaim, rejectClaim } = useBills(6);
@@ -72,28 +102,15 @@ export default function HomePage() {
         };
     }, [bills, month, dueDay, now]);
 
-    // across every loaded month: the bell, "Paid today" and Just now
-    const allLate = useMemo(() => bills.filter((b) => billStatus(b, dueDay, now) === "late").sort((a, b) => a.month.localeCompare(b.month)), [bills, dueDay, now]);
+    const { latest } = useLive();
+    // "Paid today" across every loaded month
     const paidToday = useMemo(
         () => bills.filter((b) => b.status === "paid" && isToday(b.paid_at, now)).sort((a, b) => b.paid_at!.localeCompare(a.paid_at!)),
         [bills, now],
     );
     // parents' "I've paid", oldest first: checked in the order they came in
     const claims = useMemo(() => bills.filter(hasOpenClaim).sort((a, b) => a.claimed_at!.localeCompare(b.claimed_at!)), [bills]);
-    const activity = useMemo(() => {
-        const events: Activity[] = [];
-        for (const b of bills) {
-            if (hasOpenClaim(b))
-                events.push({ key: `${b.id}-claim`, at: b.claimed_at!, bill: b, kind: "verify", sub: ["Says paid", paidViaLabel(b.claim_via), timeAgo(b.claimed_at!, now)].filter(Boolean).join(" · ") });
-            if (b.status === "paid" && b.paid_at)
-                events.push({ key: `${b.id}-paid`, at: b.paid_at, bill: b, kind: "paid", sub: [paidViaLabel(b.paid_via), timeAgo(b.paid_at, now)].filter(Boolean).join(" · ") });
-            if (b.reversed_at)
-                events.push({ key: `${b.id}-reversed`, at: b.reversed_at, bill: b, kind: "paid", reversed: true, sub: `Payment reversed · ${timeAgo(b.reversed_at, now)}` });
-            if (b.reminded_at)
-                events.push({ key: `${b.id}-reminded`, at: b.reminded_at, bill: b, ...billBadge(b, dueDay, now), sub: `Reminder sent · ${timeAgo(b.reminded_at, now)}` });
-        }
-        return events.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5);
-    }, [bills, dueDay, now]);
+    const activity = useMemo(() => (latest ?? []).slice(0, 5), [latest]);
 
     /** this month's bills with their customer, unpaid first by status (late, then due) */
     const withCustomer = (bs: Bill[]) =>
@@ -219,7 +236,7 @@ export default function HomePage() {
                     <p className="text-sm text-muted">Salam,</p>
                     <p className="text-[19px] lg:text-3xl font-bold tracking-tight truncate">{business?.name}</p>
                 </div>
-                <BellButton claims={claims} late={allLate} paidToday={paidToday} customerById={customerById} onPick={setSelectedId} />
+                <BellButton />
             </header>
 
             {/* parents say they've paid: check before anything else */}
@@ -390,7 +407,7 @@ export default function HomePage() {
                 {/* Just now: right column on laptop */}
                 <section className="in mx-5 mt-5 lg:m-0 lg:col-start-2 lg:row-start-2 lg:rounded-[28px] lg:border lg:border-line lg:p-5" style={{ animationDelay: "620ms" }}>
                     <h2 className="text-[15px] font-bold">Just now</h2>
-                    {loading ? (
+                    {loading || latest === null ? (
                         <div className="mt-2 flex flex-col gap-2">
                             {[0, 1, 2].map((i) => (
                                 <div key={i} className="pulse h-12 rounded-2xl bg-mist" style={{ animationDelay: `${i * 120}ms` }} />
@@ -400,20 +417,23 @@ export default function HomePage() {
                         <p className="mt-2 py-3 text-[15px] text-muted">Payments and reminders will show up here.</p>
                     ) : (
                         <div className="mt-0.5">
-                            {activity.map((a, i) => (
-                                <PersonRow
-                                    key={a.key}
-                                    first={i === 0}
-                                    name={customerById.get(a.bill.customer_id)?.name ?? "Customer"}
-                                    kind={a.kind}
-                                    label={a.label}
-                                    reversed={a.reversed}
-                                    sub={a.sub}
-                                    amount={formatRs(a.bill.amount)}
-                                    tintAmount
-                                    onClick={() => setSelectedId(a.bill.customer_id)}
-                                />
-                            ))}
+                            {activity.map((a, i) => {
+                                const look = justNow(a, bills.find((b) => b.id === a.bill_id), dueDay, now);
+                                const customer = a.customer_id ? customerById.get(a.customer_id) : undefined;
+                                const billEvent = !a.kind.startsWith("customer_");
+                                return (
+                                    <PersonRow
+                                        key={a.id}
+                                        first={i === 0}
+                                        name={a.title}
+                                        {...look}
+                                        amount={billEvent && a.amount != null ? formatRs(a.amount) : undefined}
+                                        tintAmount
+                                        // a stopped or deleted customer has no sheet to open
+                                        onClick={customer?.active ? () => setSelectedId(customer.id) : undefined}
+                                    />
+                                );
+                            })}
                         </div>
                     )}
                 </section>
