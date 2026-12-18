@@ -8,6 +8,8 @@ import StatusPill from "@/components/StatusPill";
 import Toast, { type ToastData } from "@/components/Toast";
 import { useBusiness } from "@/lib/business";
 import { useType } from "@/lib/useType";
+import { usePlans } from "@/lib/plans";
+import { detailLine } from "@/lib/customer-info";
 import { supabase } from "@/lib/supabase";
 import { useBillActions } from "@/lib/useBills";
 import { formatPhone } from "@/lib/phone";
@@ -116,6 +118,9 @@ export default function CustomersPage() {
     const router = useRouter();
     const { business } = useBusiness();
     const t = useType();
+    const { plans } = usePlans();
+    const settings = business?.settings;
+    const lineOf = useCallback((c: Customer) => detailLine(t, c, plans, settings), [t, plans, settings]);
     const [customers, setCustomers] = useState<Customer[] | null>(null);
     const [bills, setBills] = useState<Bill[]>([]);
     const [error, setError] = useState("");
@@ -216,9 +221,10 @@ export default function CustomersPage() {
             if (filter !== "all" && r.kind !== filter) return false;
             if (!q) return true;
             if (r.c.name.toLowerCase().includes(q)) return true;
+            if (lineOf(r.c).toLowerCase().includes(q)) return true;
             return qDigits.length > 0 && (r.c.phone ?? "").replace(/\D/g, "").includes(qDigits);
         });
-    }, [rows, filter, query]);
+    }, [rows, filter, query, lineOf]);
 
     function showToast(message: string, action?: ToastData["action"]) {
         toastCount.current += 1;
@@ -364,7 +370,7 @@ export default function CustomersPage() {
                                         <span className="text-base font-semibold truncate">{r.c.name}</span>
                                         <RowPill r={r} month={month} />
                                     </span>
-                                    {r.c.note && <span className="block text-[13px] text-muted truncate">{r.c.note}</span>}
+                                    {lineOf(r.c) && <span className="block text-[13px] text-muted truncate">{lineOf(r.c)}</span>}
                                 </span>
                                 <span className="flex flex-col items-end gap-1.5">
                                     <span className="text-[15px] font-bold tabular-nums whitespace-nowrap">{formatRs(r.c.monthly_fee)}</span>
@@ -382,9 +388,9 @@ export default function CustomersPage() {
                                 <thead>
                                     <tr className="text-[13px] text-muted">
                                         <th className="font-semibold h-10 pl-4">Name</th>
-                                        <th className="font-semibold">Note</th>
+                                        <th className="font-semibold">{t.key === "other" ? "Note" : "Details"}</th>
                                         <th className="font-semibold">Phone</th>
-                                        <th className="font-semibold text-right pr-6">Fee</th>
+                                        <th className="font-semibold text-right pr-6">{t.charge === "fee" ? "Fee" : "Bill"}</th>
                                         <th className="font-semibold">This month</th>
                                         <th className="font-semibold">Last 4 months</th>
                                         <th className="w-[120px]"><span className="sr-only">Actions</span></th>
@@ -408,7 +414,7 @@ export default function CustomersPage() {
                                                     </span>
                                                 </td>
                                                 <td className="border-t border-line group-first:border-transparent text-[14px] text-muted">
-                                                    <span className="block truncate max-w-[180px]">{r.c.note || "—"}</span>
+                                                    <span className="block truncate max-w-[220px]">{lineOf(r.c) || "—"}</span>
                                                 </td>
                                                 <td className="border-t border-line group-first:border-transparent text-[14px] text-muted tabular-nums whitespace-nowrap">{formatPhone(r.c.phone) || "—"}</td>
                                                 <td className="border-t border-line group-first:border-transparent text-[15px] font-semibold tabular-nums text-right pr-6 whitespace-nowrap">{formatRs(r.c.monthly_fee)}</td>

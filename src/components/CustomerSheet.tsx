@@ -10,7 +10,13 @@ import { logActivity } from "@/lib/activity";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import StartBillingChoice, { billFrom, type StartChoice } from "./StartBillingChoice";
 import { kindStyle } from "@/lib/status";
-import { formatPhone, normalizePhone, telLink, waLink } from "@/lib/phone";
+import { formatPhone, telLink, waLink } from "@/lib/phone";
+import { useBusiness } from "@/lib/business";
+import { useType } from "@/lib/useType";
+import { usePlans, type Plan } from "@/lib/plans";
+import { detailLine, detailRows } from "@/lib/customer-info";
+import type { BusinessSettings, TypeConfig } from "@/lib/business-types";
+import CustomerFields, { draftFrom, draftToPatch, type Draft } from "./CustomerFields";
 import {
     addMonths,
     deleteCustomer,
@@ -46,13 +52,17 @@ type Props = {
     onRejectClaim: (bill: Bill) => Promise<boolean>;
 };
 
-const field = "h-12 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-muted";
 
 function shortDate(iso: string) {
     return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
 export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkPaid, onSaved, onStopped, onReload, onDeleted, onReverse, onConfirmClaim, onRejectClaim }: Props) {
+    const t = useType();
+    const { plans } = usePlans();
+    const settings = useBusiness().business?.settings;
+    const line = detailLine(t, customer, plans, settings);
+    const facts = detailRows(t, customer, plans, settings);
     const [deleting, setDeleting] = useState(false);
     const [reversing, setReversing] = useState<Bill | null>(null);
     const [shown, setShown] = useState(false);
@@ -184,7 +194,7 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                         </span>
                         <div className="flex-1 min-w-0 pt-1">
                             <h2 id="sheet-name" className="text-[24px] leading-tight font-bold tracking-tight break-words">{customer.name}</h2>
-                            {customer.note && <p className="mt-0.5 text-[15px] text-muted">{customer.note}</p>}
+                            {line && <p className="mt-0.5 text-[15px] text-muted">{line}</p>}
                         </div>
                         <button onClick={close} aria-label="Close" className="press size-10 shrink-0 rounded-full bg-mist flex items-center justify-center cursor-pointer">
                             <X size={19} strokeWidth={1.9} />
@@ -196,6 +206,9 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                             customer={customer}
                             bill={bill}
                             month={month}
+                            t={t}
+                            plans={plans}
+                            settings={settings}
                             // the start month can change until they've paid something
                             canChangeStart={history !== null && !history.some((h) => h.status === "paid")}
                             onBillsChanged={() => onReload?.()}
@@ -229,6 +242,17 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                                     </button>
                                 )}
                             </div>
+
+                            {facts.length > 0 && (
+                                <dl className="mt-5 rounded-[22px] bg-mist/60 px-4 py-1 divide-y divide-line">
+                                    {facts.map((row) => (
+                                        <div key={row.label} className="flex items-baseline justify-between gap-4 py-2.5">
+                                            <dt className="text-[14px] text-muted shrink-0">{row.label}</dt>
+                                            <dd className="text-[15px] font-medium text-right break-words min-w-0">{row.value}</dd>
+                                        </div>
+                                    ))}
+                                </dl>
+                            )}
 
                             {/* this month */}
                             <section className="mt-5 rounded-[26px] border border-line p-5">
@@ -412,10 +436,16 @@ function EditForm({
     onBillsChanged,
     onCancel,
     onSaved,
+    t,
+    plans,
+    settings,
 }: {
     customer: Customer;
     bill?: Bill;
     month: string;
+    t: TypeConfig;
+    plans: Plan[] | null;
+    settings?: BusinessSettings | null;
     canChangeStart: boolean;
     onBillsChanged: () => void;
     onCancel: () => void;
@@ -423,10 +453,8 @@ function EditForm({
 }) {
     const startedAs: StartChoice = customer.bill_from && customer.bill_from > month ? "next" : "this";
     const [start, setStart] = useState<StartChoice>(startedAs);
-    const [name, setName] = useState(customer.name);
-    const [phone, setPhone] = useState(customer.phone ? formatPhone(customer.phone) : "");
-    const [note, setNote] = useState(customer.note ?? "");
-    const [fee, setFee] = useState(String(customer.monthly_fee));
+    const [draft, setDraft] = useState<Draft>(() => draftFrom(customer));
+    const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
 
@@ -434,20 +462,15 @@ function EditForm({
         e.preventDefault();
         if (busy) return;
         setError("");
-        const amount = Number(fee);
-        if (!name.trim()) return setError("Add the customer's name.");
-        if (!Number.isInteger(amount) || amount <= 0) return setError("Enter the monthly fee.");
-        const cleanPhone = phone.trim() ? normalizePhone(phone) : null;
-        if (phone.trim() && !cleanPhone) return setError("Enter a mobile number like 0300 1234567, or leave it empty.");
+        const checked = draftToPatch(t, draft, plans, settings);
+        if ("error" in checked) return setError(checked.error);
+        const amount = checked.patch.monthly_fee;
 
         setBusy(true);
         try {
             const startChanged = canChangeStart && start !== startedAs;
             const patch = {
-                name: name.trim(),
-                phone: cleanPhone,
-                note: note.trim() || null,
-                monthly_fee: amount,
+                ...checked.patch,
                 bill_from: startChanged ? billFrom(start, month) : customer.bill_from,
             };
             const { error } = await supabase.from("customers").update(patch).eq("id", customer.id);
@@ -490,30 +513,7 @@ function EditForm({
 
     return (
         <form onSubmit={save} noValidate className="mt-6 flex flex-col gap-4">
-            <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-semibold">Name</span>
-                <input value={name} onChange={(e) => setName(e.target.value)} className={field} />
-            </label>
-            <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-semibold">Phone</span>
-                <input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="03xx xxxxxxx" className={`${field} tabular-nums`} />
-            </label>
-            <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-semibold">Note</span>
-                <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Class 7 · Maths" className={field} />
-            </label>
-            <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-semibold">Monthly fee</span>
-                <span className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-base font-semibold text-muted pointer-events-none">Rs</span>
-                    <input
-                        inputMode="numeric"
-                        value={fee}
-                        onChange={(e) => setFee(e.target.value.replace(/\D/g, "").slice(0, 7))}
-                        className={`${field} pl-11 tabular-nums`}
-                    />
-                </span>
-            </label>
+            <CustomerFields t={t} draft={draft} set={set} plans={plans} settings={settings} />
             {canChangeStart && <StartBillingChoice value={start} onChange={setStart} month={month} />}
             {error && <p role="alert" className="text-sm font-medium text-late">{error}</p>}
             <div className="mt-1 flex gap-2">
