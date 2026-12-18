@@ -11,6 +11,7 @@ import { telLink } from "@/lib/phone";
 import { waMessageLink } from "@/lib/reminder";
 import { useToast } from "@/lib/useToast";
 import { billImageName, fetchBillImage, saveBillImage } from "@/lib/bill-image";
+import { fetchPublicBill } from "@/lib/public-bill";
 
 /** The parent's page: the bill, how to pay, and "I've paid" (sent to the owner to check). */
 export default function PublicBill({ view: initial, token }: { view: BillView; token: string }) {
@@ -55,6 +56,47 @@ export default function PublicBill({ view: initial, token }: { view: BillView; t
         ].join(""),
     );
 
+    // Anonymous visitors get no realtime, so while the payment is being checked, ask again every
+    // 8 seconds (for up to 15 minutes) and whenever they come back to the tab.
+    const [justConfirmed, setJustConfirmed] = useState(false);
+    const watching = useRef<{ since: number } | null>(null);
+    useEffect(() => {
+        if (checking) watching.current ??= { since: Date.now() };
+        else watching.current = null;
+    }, [checking]);
+
+    useEffect(() => {
+        if (view.status === "paid") return;
+        let stopped = false;
+        let busy = false;
+        const check = async () => {
+            if (busy || stopped || document.visibilityState !== "visible") return;
+            busy = true;
+            try {
+                const fresh = await fetchPublicBill(token);
+                if (!fresh || stopped) return;
+                // this only runs while unpaid, so paid now means the owner just confirmed it
+                if (fresh.status === "paid") setJustConfirmed(true);
+                setView(fresh);
+            } finally {
+                busy = false;
+            }
+        };
+        const poll = window.setInterval(() => {
+            const w = watching.current;
+            if (w && Date.now() - w.since < 15 * 60_000) check();
+        }, 8000);
+        const onBack = () => check();
+        document.addEventListener("visibilitychange", onBack);
+        window.addEventListener("focus", onBack);
+        return () => {
+            stopped = true;
+            window.clearInterval(poll);
+            document.removeEventListener("visibilitychange", onBack);
+            window.removeEventListener("focus", onBack);
+        };
+    }, [token, view.status]);
+
     function onSent(claim: SentClaim) {
         setView((v) => ({ ...v, claimedAt: new Date().toISOString(), claimVia: claim.via, claimRejectedAt: null }));
         show(`Sent to ${view.business.name}`);
@@ -66,6 +108,7 @@ export default function PublicBill({ view: initial, token }: { view: BillView; t
             <div className="in">
                 <BillCard
                     view={view}
+                    justConfirmed={justConfirmed}
                     onCopied={(ok) => show(ok ? "Number copied" : "Couldn't copy. Hold the number to copy it.")}
                     claimExtra={
                         told && (

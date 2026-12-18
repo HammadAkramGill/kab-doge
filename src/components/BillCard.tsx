@@ -44,7 +44,7 @@ function day(iso: string) {
  * Business, customer, month, amount, status, and (if unpaid) how to pay. While the parent's payment
  * is being checked, a calm "sent for checking" card takes how to pay's place; `claimExtra` goes in it.
  */
-export default function BillCard({ view, onCopied, claimExtra }: { view: BillView; onCopied?: (ok: boolean) => void; claimExtra?: React.ReactNode }) {
+export default function BillCard({ view, onCopied, claimExtra, justConfirmed }: { view: BillView; onCopied?: (ok: boolean) => void; claimExtra?: React.ReactNode; /** the owner confirmed it while the page was open */ justConfirmed?: boolean }) {
     const asBill = { status: view.status, month: view.month, created_at: view.createdAt, claimed_at: view.claimedAt, claim_rejected_at: view.claimRejectedAt };
     const checking = hasOpenClaim(asBill);
     const rejected = view.status !== "paid" && !checking && !!view.claimRejectedAt;
@@ -72,12 +72,15 @@ export default function BillCard({ view, onCopied, claimExtra }: { view: BillVie
 
                 {view.status === "paid" ? (
                     <div className="mt-5 rounded-[22px] bg-mint p-4 flex items-center gap-3">
-                        <span className="size-11 shrink-0 rounded-full bg-paid text-white flex items-center justify-center">
-                            <Check size={22} strokeWidth={2.6} />
+                        <span className={`size-11 shrink-0 rounded-full bg-paid text-white flex items-center justify-center ${justConfirmed ? "tick-pop" : ""}`}>
+                            <Check size={22} strokeWidth={2.6} className="relative z-10" />
                         </span>
-                        <p className="text-[15px] font-semibold text-paid">
-                            Paid{view.paidAt ? ` on ${day(view.paidAt)}` : ""}
-                            {view.paidVia ? ` via ${paidViaLabel(view.paidVia)}` : ""}
+                        <p className="text-[15px] font-semibold text-paid" role={justConfirmed ? "status" : undefined}>
+                            {justConfirmed && <span className="block">Payment confirmed by {view.business.name}</span>}
+                            <span className={justConfirmed ? "block text-[13px] font-medium" : ""}>
+                                Paid{view.paidAt ? ` on ${day(view.paidAt)}` : ""}
+                                {view.paidVia ? ` via ${paidViaLabel(view.paidVia)}` : ""}
+                            </span>
                         </p>
                     </div>
                 ) : (

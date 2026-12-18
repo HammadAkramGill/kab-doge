@@ -108,6 +108,62 @@ body {
   }
 }
 
+/* Parent page: the owner just confirmed the payment */
+@keyframes tick-in {
+  0% {
+    transform: scale(.4);
+    opacity: 0
+  }
+
+  60% {
+    transform: scale(1.12);
+    opacity: 1
+  }
+
+  100% {
+    transform: scale(1)
+  }
+}
+
+@keyframes tick-draw {
+  to {
+    stroke-dashoffset: 0
+  }
+}
+
+@keyframes tick-ring {
+  from {
+    transform: scale(1);
+    opacity: .55
+  }
+
+  to {
+    transform: scale(2.1);
+    opacity: 0
+  }
+}
+
+.tick-pop {
+  position: relative;
+  animation: tick-in .55s var(--ease-ios) both
+}
+
+.tick-pop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--color-paid);
+  animation: tick-ring .8s .15s var(--ease-ios) both;
+  pointer-events: none
+}
+
+.tick-pop svg path {
+  stroke-dasharray: 30;
+  stroke-dashoffset: 30;
+  animation: tick-draw .45s .3s ease-out forwards
+}
+
 @keyframes badge-pop {
   50% {
     transform: scale(1.18)
