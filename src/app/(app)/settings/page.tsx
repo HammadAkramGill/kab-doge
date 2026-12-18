@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import BusinessSection from "@/components/settings/BusinessSection";
 import ReminderSection from "@/components/settings/ReminderSection";
+import CollectingSection from "@/components/settings/CollectingSection";
 import PaymentsSection from "@/components/settings/PaymentsSection";
 import AccountSection from "@/components/settings/AccountSection";
 import TypeSection, { typeSectionLabel } from "@/components/settings/TypeSection";
@@ -16,6 +17,7 @@ function sectionsFor(type: string | null) {
         { id: "business", label: "Business" },
         ...(typeLabel ? [{ id: "type", label: typeLabel }] : []),
         { id: "payments", label: "Where customers pay" },
+        { id: "collecting", label: "Who collects" },
         { id: "reminders", label: "Reminder message" },
         { id: "account", label: "Account" },
     ];
@@ -155,6 +157,7 @@ export default function SettingsPage() {
                     <BusinessSection business={business} toast={show} />
                     <TypeSection key={business.type ?? ""} business={business} toast={show} />
                     <PaymentsSection business={business} toast={show} />
+                    <CollectingSection business={business} toast={show} />
                     <ReminderSection business={business} toast={show} />
                     <AccountSection email={user?.email} />
                     <footer className="py-2 flex flex-col items-center gap-1 text-center">

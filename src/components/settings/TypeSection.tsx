@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Pencil, Plus } from "lucide-react";
 import Section, { SaveBar } from "./Section";
 import { AdmissionSettings, MilkSettings, PlanPresetsEditor, VacationSettings } from "../TypeSetup";
 import { supabase } from "@/lib/supabase";
+import { pickSettings, saveSettings } from "@/lib/settings";
 import { useBusiness, type Business } from "@/lib/business";
 import { typeConfig, type BusinessSettings, type PlanPreset, type TypeConfig } from "@/lib/business-types";
 import { periodLabel, usePlans, type Plan } from "@/lib/plans";
@@ -137,10 +138,13 @@ function PlansManager({ business, t, toast }: { business: Business; t: TypeConfi
     );
 }
 
+const TYPE_KEYS = ["unit", "milk_rate", "delivery", "vacations", "admission_fee"] as const;
+
 /** Milk rate, vacations or admission fee: stored in businesses.settings. */
 function SettingsEditor({ business, t, toast }: { business: Business; t: TypeConfig; toast: (m: string) => void }) {
     const { refresh } = useBusiness();
-    const saved = business.settings ?? {};
+    // only this section's keys: collectors and grace days are saved elsewhere
+    const saved: BusinessSettings = pickSettings(business.settings, TYPE_KEYS);
     const [value, setValue] = useState<BusinessSettings>(saved);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -152,7 +156,7 @@ function SettingsEditor({ business, t, toast }: { business: Business; t: TypeCon
         if (t.key === "milk" && !value.milk_rate) return setError("Add your rate.");
         setBusy(true);
         setError("");
-        const { error } = await supabase.from("businesses").update({ settings: value }).eq("id", business.id);
+        const error = await saveSettings(business.id, pickSettings(value, TYPE_KEYS));
         setBusy(false);
         if (error) return setError("Couldn't save. Try again.");
         await refresh();

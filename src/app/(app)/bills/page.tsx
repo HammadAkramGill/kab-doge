@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { Link2, MessageCircle, Search } from "lucide-react";
+import CollectedBy from "@/components/CollectedBy";
+import { useMonthPayments } from "@/lib/useMonthPayments";
 import BillPreviewSheet from "@/components/BillPreviewSheet";
 import type { BillMethod } from "@/components/BillCard";
 import MonthSwitcher from "@/components/MonthSwitcher";
@@ -90,6 +92,9 @@ export default function BillsPage() {
         }
         return { ...s, collected: s.paid.sum + partPaid, pending: { n: s.due.n + s.verify.n + s.partial.n, sum: s.due.sum + s.verify.sum + s.partial.sum } };
     }, [rows]);
+
+    const monthBills = useMemo(() => rows.map((r) => r.bill), [rows]);
+    const money = useMonthPayments(monthBills);
 
     const visible = useMemo(() => {
         const q = query.trim().toLowerCase();
@@ -204,6 +209,8 @@ export default function BillsPage() {
                     </button>
                 ))}
             </div>
+
+            {!loading && <CollectedBy money={money} collectors={business?.settings?.collectors ?? []} />}
 
             {/* chips + search */}
             <div className="in mt-4 flex flex-col lg:flex-row-reverse lg:items-center gap-3" style={{ animationDelay: "100ms" }}>
