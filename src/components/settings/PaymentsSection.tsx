@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Banknote, Camera, ExternalLink, Landmark, Plus, QrCode, Smartphone, Upload } from "lucide-react";
+import { Banknote, Camera, ExternalLink, Landmark, Plus, QrCode, RefreshCw, Smartphone, Trash2, Upload } from "lucide-react";
 import Section from "./Section";
+import Sheet from "@/components/Sheet";
 import MethodSheet from "./MethodSheet";
 import { supabase } from "@/lib/supabase";
 import { useBusiness, type Business } from "@/lib/business";
@@ -11,6 +12,19 @@ import type { PaymentMethod } from "@/lib/bills";
 
 const QR_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 const MAX_QR = 2 * 1024 * 1024;
+
+/** ".../object/public/qr/<business>/<file>.png" → "<business>/<file>.png", the file's path in the bucket */
+function qrPath(url: string | null) {
+    const marker = "/object/public/qr/";
+    const i = url?.indexOf(marker) ?? -1;
+    return url && i >= 0 ? decodeURIComponent(url.slice(i + marker.length).split("?")[0]) : null;
+}
+
+/** Deletes QR files from storage. Best effort: a file left behind only takes space. */
+async function removeQrFiles(urls: (string | null)[], keep?: string) {
+    const paths = [...new Set(urls.map(qrPath).filter((p): p is string => !!p && p !== keep))];
+    if (paths.length) await supabase.storage.from("qr").remove(paths);
+}
 
 const kindIcon: Record<string, typeof Smartphone> = { easypaisa: Smartphone, jazzcash: Smartphone, bank: Landmark, cash: Banknote };
 
@@ -22,6 +36,9 @@ export default function PaymentsSection({ business, toast }: { business: Busines
     const [uploading, setUploading] = useState(false);
     const [qrError, setQrError] = useState("");
     const [editing, setEditing] = useState<PaymentMethod | "new" | null>(null);
+    /** phone: the Change / Remove options over the QR, shown by tapping it */
+    const [qrMenu, setQrMenu] = useState(false);
+    const [removing, setRemoving] = useState(false);
     const upload = useRef<HTMLInputElement>(null);
     const scan = useRef<HTMLInputElement>(null);
 
@@ -75,11 +92,20 @@ export default function PaymentsSection({ business, toast }: { business: Busines
             const all = methods ?? [];
             const target = all.find((m) => m.is_default) ?? all.find((m) => m.kind !== "qr");
             const saved = target
-                ? await supabase.from("payment_methods").update({ qr_url: url, is_default: true }).eq("id", target.id)
-                : await supabase.from("payment_methods").insert({ business_id: business.id, kind: "qr", title: "QR code", number: null, is_default: true, qr_url: url });
-            if (saved.error) return setQrError("Uploaded, but couldn't save it. Try again.");
+                ? await supabase.from("payment_methods").update({ qr_url: url, is_default: true }).eq("id", target.id).select("id").single()
+                : await supabase.from("payment_methods").insert({ business_id: business.id, kind: "qr", title: "QR code", number: null, is_default: true, qr_url: url }).select("id").single();
+            if (saved.error) {
+                await removeQrFiles([url]);
+                return setQrError("Uploaded, but couldn't save it. Try again.");
+            }
+
+            // replacing: the old QR goes, from other methods and from storage
+            const old = all.filter((m) => m.qr_url && m.id !== saved.data.id);
+            await clearQr(old);
+            await removeQrFiles([...all.map((m) => m.qr_url)], path);
+            setQrMenu(false);
             await load();
-            toast("QR saved");
+            toast(old.length || target?.qr_url ? "QR changed" : "QR saved");
         } catch {
             setQrError("Can't reach the server. Check your internet.");
         } finally {
@@ -87,14 +113,90 @@ export default function PaymentsSection({ business, toast }: { business: Busines
         }
     }
 
+    /** Takes the QR off these methods: a hidden "qr" placeholder row is deleted, a real method keeps its number. */
+    async function clearQr(holders: PaymentMethod[]) {
+        const placeholders = holders.filter((m) => m.kind === "qr").map((m) => m.id);
+        const real = holders.filter((m) => m.kind !== "qr").map((m) => m.id);
+        let cleared = 0;
+        if (placeholders.length) {
+            const del = await supabase.from("payment_methods").delete().in("id", placeholders).select("id");
+            cleared += del.data?.length ?? 0;
+            // if deleting isn't allowed, at least empty it (the row is hidden anyway)
+            if ((del.data?.length ?? 0) < placeholders.length) {
+                const up = await supabase.from("payment_methods").update({ qr_url: null }).in("id", placeholders).select("id");
+                cleared += up.data?.length ?? 0;
+            }
+        }
+        if (real.length) {
+            const up = await supabase.from("payment_methods").update({ qr_url: null }).in("id", real).select("id");
+            cleared += up.data?.length ?? 0;
+        }
+        return cleared >= holders.length;
+    }
+
+    /** Resolves true once no method holds a QR. */
+    async function removeQr() {
+        const holders = (methods ?? []).filter((m) => m.qr_url);
+        try {
+            if (!(await clearQr(holders))) {
+                await load();
+                return false;
+            }
+            await removeQrFiles(holders.map((m) => m.qr_url));
+            setQrMenu(false);
+            await load();
+            toast("QR removed");
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    const iconBtn = "press size-11 rounded-full bg-white text-ink flex items-center justify-center cursor-pointer";
+
     return (
         <Section id="payments" title="Where customers pay" subtitle="Shown on every bill, under How to pay.">
             {/* QR card */}
             <div className="rounded-[24px] bg-mist p-4 lg:p-5 flex flex-col sm:flex-row gap-4 sm:items-center">
-                <div className="relative size-[132px] shrink-0 self-center sm:self-auto rounded-[20px] bg-white overflow-hidden flex items-center justify-center">
+                <div className="group relative size-[132px] shrink-0 self-center sm:self-auto rounded-[20px] bg-white overflow-hidden flex items-center justify-center">
                     {qr ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- owner-uploaded image from storage
-                        <img src={qr} alt="Your payment QR" className="size-full object-contain p-2" />
+                        <>
+                            {/* tap (phone) shows the options; on laptop hovering does */}
+                            <button type="button" onClick={() => setQrMenu((v) => !v)} aria-label="QR options" aria-expanded={qrMenu} className="size-full cursor-pointer">
+                                {/* eslint-disable-next-line @next/next/no-img-element -- owner-uploaded image from storage */}
+                                <img src={qr} alt="Your payment QR" className="size-full object-contain p-2" />
+                            </button>
+                            <span
+                                onClick={() => setQrMenu(false)}
+                                className={`absolute inset-0 bg-ink/55 flex items-center justify-center gap-2.5 transition-opacity duration-300 ease-ios group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto ${qrMenu ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+                            >
+                                <button
+                                    type="button"
+                                    disabled={uploading}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        upload.current?.click();
+                                    }}
+                                    aria-label="Change QR"
+                                    title="Change"
+                                    className={iconBtn}
+                                >
+                                    <RefreshCw size={18} strokeWidth={2} />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setRemoving(true);
+                                    }}
+                                    aria-label="Remove QR"
+                                    title="Remove"
+                                    className={`${iconBtn} text-late`}
+                                >
+                                    <Trash2 size={18} strokeWidth={2} />
+                                </button>
+                            </span>
+                        </>
                     ) : (
                         <span className="size-full rounded-[20px] border-2 border-dashed border-line flex flex-col items-center justify-center gap-1 text-muted">
                             <QrCode size={30} strokeWidth={1.6} />
@@ -138,7 +240,7 @@ export default function PaymentsSection({ business, toast }: { business: Busines
                             onClick={() => upload.current?.click()}
                             className="press h-11 px-4 rounded-full bg-ink text-white text-[14px] font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-default"
                         >
-                            <Upload size={16} strokeWidth={2} /> {qr ? "Replace QR" : "Upload QR"}
+                            <Upload size={16} strokeWidth={2} /> {qr ? "Change QR" : "Upload QR"}
                         </button>
                         <button
                             type="button"
@@ -146,9 +248,19 @@ export default function PaymentsSection({ business, toast }: { business: Busines
                             onClick={() => scan.current?.click()}
                             className="press lg:hidden h-11 px-4 rounded-full bg-white text-[14px] font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-default"
                         >
-                            <Camera size={16} strokeWidth={2} /> Scan QR
+                            <Camera size={16} strokeWidth={2} /> {qr ? "Scan again" : "Scan QR"}
                         </button>
                     </div>
+                    {qr && (
+                        <button
+                            type="button"
+                            disabled={uploading}
+                            onClick={() => setRemoving(true)}
+                            className="press mt-1.5 -ml-1 h-9 px-1 text-[14px] font-semibold text-late cursor-pointer disabled:opacity-50"
+                        >
+                            Remove QR
+                        </button>
+                    )}
                     <input ref={upload} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onFile} />
                     <input ref={scan} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFile} />
                     {qrError && <p role="alert" className="mt-2 text-sm font-medium text-late">{qrError}</p>}
@@ -235,6 +347,46 @@ export default function PaymentsSection({ business, toast }: { business: Busines
                     }}
                 />
             )}
+
+            {removing && <RemoveQrConfirm onCancel={() => setRemoving(false)} onRemove={removeQr} />}
         </Section>
+    );
+}
+
+function RemoveQrConfirm({ onCancel, onRemove }: { onCancel: () => void; onRemove: () => Promise<boolean> }) {
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+
+    async function remove(close: () => void) {
+        if (busy) return;
+        setBusy(true);
+        setError("");
+        if (await onRemove()) close();
+        else setError("Couldn't remove it. Check your internet and try again.");
+        setBusy(false);
+    }
+
+    return (
+        <Sheet title="Remove your payment QR?" lg="dialog" onClose={onCancel}>
+            {(close) => (
+                <div role="alertdialog" aria-label="Remove your payment QR?">
+                    <p className="text-[16px]">Customers won&apos;t see it on bills any more.</p>
+                    {error && <p role="alert" className="mt-3 text-sm font-medium text-late">{error}</p>}
+                    <div className="mt-5 grid grid-cols-2 gap-2">
+                        <button type="button" onClick={close} className="press h-13 rounded-full bg-mist text-[15px] font-semibold cursor-pointer">
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => remove(close)}
+                            disabled={busy}
+                            className="press h-13 rounded-full bg-late text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default"
+                        >
+                            {busy ? "…" : "Remove"}
+                        </button>
+                    </div>
+                </div>
+            )}
+        </Sheet>
     );
 }

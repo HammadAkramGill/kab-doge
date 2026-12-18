@@ -104,3 +104,4 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 - Public.
 - Max file size 2 MB; types `image/png`, `image/jpeg`, `image/webp`.
 - Authenticated users can insert and update files.
+- Owners can delete files in their own `<business_id>/` folder (see `qr_policies.sql`). Changing or removing the QR deletes the old file, so old QRs don't pile up.
