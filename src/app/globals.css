@@ -3,14 +3,14 @@
 @theme {
   --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
   --color-ink: #0B0B0B;
-  --color-muted: #6B6B6B;
+  --color-muted: #666666;
   --color-line: #E8E8E4;
   --color-mist: #F3F3F1;
   --color-sky: #DFF0F6;
   --color-mint: #E2F3DC;
   --color-butter: #FBF2C0;
   --color-coral: #FCE4DE;
-  --color-paid: #1E8A4C;
+  --color-paid: #1A7A43;
   --color-late: #B42318;
   --color-due: #7A5600;
   --ease-ios: cubic-bezier(.32, .72, 0, 1);
@@ -259,4 +259,19 @@ textarea,
 .legal strong {
   font-weight: 600;
   color: var(--color-ink);
+}
+
+/*
+ * Keyboard focus, everywhere: the same as ring-2 ring-ink/40 ring-offset-2. The white gap keeps it
+ * visible on black (tab bar, sidebar pill, hero card). Unlayered, so it wins over utility shadows.
+ */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[role="button"]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgb(11 11 11 / .4);
 }

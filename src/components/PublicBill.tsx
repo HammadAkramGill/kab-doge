@@ -87,7 +87,7 @@ export default function PublicBill({ view: initial, token }: { view: BillView; t
                     <button
                         type="button"
                         onClick={() => setClaiming(true)}
-                        className="press h-14 rounded-full bg-[#1FAF5A] text-white text-base font-semibold flex items-center justify-center gap-2 px-5 text-center cursor-pointer"
+                        className="press h-14 rounded-full bg-[#188846] text-white text-base font-semibold flex items-center justify-center gap-2 px-5 text-center cursor-pointer"
                     >
                         <BadgeCheck size={20} strokeWidth={2} className="shrink-0" />
                         <span className="truncate">I&apos;ve paid – tell {view.business.name}</span>

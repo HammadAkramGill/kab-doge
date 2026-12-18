@@ -102,7 +102,7 @@ export default function ReminderSection({ business, toast }: { business: Busines
                         <div className="flex-1 rounded-[22px] bg-[#EFEAE2] p-3.5 flex flex-col justify-end min-h-[168px]">
                             <div className="ml-auto max-w-[92%] rounded-[16px] rounded-tr-[4px] bg-[#D9FDD3] px-3.5 py-2.5 text-[15px] leading-snug whitespace-pre-wrap break-words shadow-[0_1px_0_rgba(0,0,0,.08)]">
                                 {preview || <span className="text-muted">Empty message</span>}
-                                <span className="block mt-1 text-right text-[11px] text-ink/45">10:24</span>
+                                <span className="block mt-1 text-right text-[11px] text-ink/60">10:24</span>
                             </div>
                         </div>
                     </div>

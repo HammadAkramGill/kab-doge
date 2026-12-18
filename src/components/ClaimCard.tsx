@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { Check, ImageOff, X } from "lucide-react";
+import { Check, ImageOff } from "lucide-react";
+import Lightbox from "./Lightbox";
 import { supabase } from "@/lib/supabase";
 import { paidViaLabel, timeAgo, type Bill } from "@/lib/bills";
 
@@ -12,6 +12,8 @@ type Props = {
     onReject: (bill: Bill) => Promise<boolean>;
     /** the Verify page: the screenshot as large as the screen allows */
     bigProof?: boolean;
+    /** for the screenshot's alt text */
+    customerName?: string;
 };
 
 /** A signed link to the parent's screenshot in the private "proofs" bucket (owner only). */
@@ -33,7 +35,8 @@ export function useProofUrl(path: string | null) {
 }
 
 /** The parent's "I've paid": method, time, screenshot, note, and Confirm paid / Not received. */
-export default function ClaimCard({ bill, onConfirm, onReject, bigProof }: Props) {
+export default function ClaimCard({ bill, onConfirm, onReject, bigProof, customerName }: Props) {
+    const shotAlt = customerName ? `Payment screenshot from ${customerName}` : "Payment screenshot";
     const [busy, setBusy] = useState<"confirm" | "reject" | null>(null);
     const [full, setFull] = useState(false);
     const proof = useProofUrl(bill.claim_proof);
@@ -73,7 +76,7 @@ export default function ClaimCard({ bill, onConfirm, onReject, bigProof }: Props
                 >
                     {proof.url ? (
                         // eslint-disable-next-line @next/next/no-img-element -- signed URL from private storage
-                        <img src={proof.url} alt="Payment screenshot" className="size-full object-contain p-2" />
+                        <img src={proof.url} alt={shotAlt} className="size-full object-contain p-2" />
                     ) : (
                         <span className={`text-[13px] font-semibold text-muted ${proof.loading ? "pulse" : ""}`}>
                             {proof.loading ? "Loading screenshot…" : "Couldn't load the screenshot"}
@@ -92,7 +95,7 @@ export default function ClaimCard({ bill, onConfirm, onReject, bigProof }: Props
                 type="button"
                 onClick={() => act("confirm")}
                 disabled={!!busy}
-                className="press mt-3 h-14 w-full rounded-full bg-[#1FAF5A] text-white text-base font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:cursor-default"
+                className="press mt-3 h-14 w-full rounded-full bg-[#188846] text-white text-base font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:cursor-default"
             >
                 {busy === "confirm" ? "…" : (
                     <>
@@ -109,27 +112,7 @@ export default function ClaimCard({ bill, onConfirm, onReject, bigProof }: Props
                 {busy === "reject" ? "…" : "Not received"}
             </button>
 
-            {full &&
-                proof.url &&
-                createPortal(
-                    <div
-                        role="dialog"
-                        aria-label="Payment screenshot"
-                        onClick={() => setFull(false)}
-                        className="fixed inset-0 z-[80] bg-ink/85 flex items-center justify-center p-4 cursor-zoom-out"
-                    >
-                        {/* eslint-disable-next-line @next/next/no-img-element -- signed URL from private storage */}
-                        <img src={proof.url} alt="Payment screenshot, full size" className="max-h-full max-w-full rounded-[18px] object-contain bg-white" />
-                        <button
-                            type="button"
-                            aria-label="Close"
-                            className="press absolute top-[calc(env(safe-area-inset-top)+16px)] right-4 size-11 rounded-full bg-white flex items-center justify-center cursor-pointer"
-                        >
-                            <X size={20} strokeWidth={2} />
-                        </button>
-                    </div>,
-                    document.body,
-                )}
+            {full && proof.url && <Lightbox src={proof.url} alt={`${shotAlt}, full size`} onClose={() => setFull(false)} />}
         </div>
     );
 }

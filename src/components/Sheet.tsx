@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 
 type Props = {
     /** Called after the closing slide has finished. */
@@ -22,6 +23,10 @@ export default function Sheet({ onClose, title, subtitle, lg = "panel", children
     const [dragging, setDragging] = useState(false);
     const dragStart = useRef<number | null>(null);
     const [closing, setClosing] = useState(false);
+    const box = useRef<HTMLDivElement>(null);
+    const titleId = useId();
+    // focus goes in when it opens and back to the opener when it closes; Tab stays inside
+    useFocusTrap(box);
     const onCloseRef = useRef(onClose);
     useEffect(() => {
         onCloseRef.current = onClose;
@@ -85,10 +90,12 @@ export default function Sheet({ onClose, title, subtitle, lg = "panel", children
                 className={`fixed inset-0 z-[60] bg-black/30 transition-opacity duration-500 ease-ios ${visible ? "opacity-100" : "opacity-0"}`}
             />
             <div
+                ref={box}
                 role="dialog"
                 aria-modal="true"
-                aria-label={typeof title === "string" ? title : undefined}
-                className={`fixed z-[60] inset-x-0 bottom-0 max-h-[90dvh] flex flex-col rounded-t-[30px] bg-white shadow-[0_-20px_50px_-20px_rgba(0,0,0,.35)] ${dragging ? "" : "transition-[translate] duration-500 ease-ios"} ${visible ? "translate-y-0" : "translate-y-full"} ${place}`}
+                aria-labelledby={titleId}
+                tabIndex={-1}
+                className={`fixed z-[60] inset-x-0 bottom-0 max-h-[90dvh] flex flex-col outline-none rounded-t-[30px] bg-white shadow-[0_-20px_50px_-20px_rgba(0,0,0,.35)] ${dragging ? "" : "transition-[translate] duration-500 ease-ios"} ${visible ? "translate-y-0" : "translate-y-full"} ${place}`}
                 style={dragY ? { transform: `translateY(${dragY}px)` } : undefined}
             >
                 <div
@@ -102,7 +109,7 @@ export default function Sheet({ onClose, title, subtitle, lg = "panel", children
                 </div>
                 <div className="shrink-0 px-5 lg:px-7 lg:pt-7 pb-3 flex items-start gap-3">
                     <div className="flex-1 min-w-0">
-                        <h2 className="text-[22px] leading-tight font-bold tracking-tight">{title}</h2>
+                        <h2 id={titleId} className="text-[22px] leading-tight font-bold tracking-tight">{title}</h2>
                         {subtitle && <div className="mt-0.5 text-[15px] text-muted">{subtitle}</div>}
                     </div>
                     <button onClick={close} aria-label="Close" className="press size-10 shrink-0 rounded-full bg-mist flex items-center justify-center cursor-pointer">

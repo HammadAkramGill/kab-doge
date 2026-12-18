@@ -164,7 +164,7 @@ export default function PaymentsSection({ business, toast }: { business: Busines
                             {/* tap (phone) shows the options; on laptop hovering does */}
                             <button type="button" onClick={() => setQrMenu((v) => !v)} aria-label="QR options" aria-expanded={qrMenu} className="size-full cursor-pointer">
                                 {/* eslint-disable-next-line @next/next/no-img-element -- owner-uploaded image from storage */}
-                                <img src={qr} alt="Your payment QR" className="size-full object-contain p-2" />
+                                <img src={qr} alt={`Payment QR for ${business.name}`} className="size-full object-contain p-2" />
                             </button>
                             <span
                                 onClick={() => setQrMenu(false)}

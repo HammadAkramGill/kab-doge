@@ -7,6 +7,7 @@ import Sheet from "./Sheet";
 import ReverseConfirm from "./ReverseConfirm";
 import ClaimCard from "./ClaimCard";
 import { logActivity } from "@/lib/activity";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import StartBillingChoice, { billFrom, type StartChoice } from "./StartBillingChoice";
 import { kindStyle } from "@/lib/status";
 import { formatPhone, normalizePhone, telLink, waLink } from "@/lib/phone";
@@ -45,7 +46,7 @@ type Props = {
     onRejectClaim: (bill: Bill) => Promise<boolean>;
 };
 
-const field = "h-12 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-[#A3A3A0]";
+const field = "h-12 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-muted";
 
 function shortDate(iso: string) {
     return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -58,6 +59,8 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
     const [dragY, setDragY] = useState(0);
     const [dragging, setDragging] = useState(false);
     const dragStart = useRef<number | null>(null);
+    const box = useRef<HTMLDivElement>(null);
+    useFocusTrap(box);
     const [history, setHistory] = useState<Bill[] | null>(null);
     const [via, setVia] = useState<string>("cash");
     const [paying, setPaying] = useState(false);
@@ -155,10 +158,12 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                 className={`fixed inset-0 z-[60] bg-black/30 transition-opacity duration-500 ease-ios ${shown ? "opacity-100" : "opacity-0"}`}
             />
             <div
+                ref={box}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="sheet-name"
-                className={`fixed z-[60] inset-x-0 bottom-0 max-h-[90dvh] lg:inset-x-auto lg:right-0 lg:top-0 lg:max-h-none lg:w-[420px] flex flex-col rounded-t-[30px] lg:rounded-none lg:rounded-l-[30px] bg-white shadow-[0_-20px_50px_-20px_rgba(0,0,0,.35)] ${dragging ? "" : "transition-[translate] duration-500 ease-ios"} ${shown ? "translate-y-0 lg:translate-x-0" : "translate-y-full lg:translate-y-0 lg:translate-x-full"}`}
+                tabIndex={-1}
+                className={`outline-none fixed z-[60] inset-x-0 bottom-0 max-h-[90dvh] lg:inset-x-auto lg:right-0 lg:top-0 lg:max-h-none lg:w-[420px] flex flex-col rounded-t-[30px] lg:rounded-none lg:rounded-l-[30px] bg-white shadow-[0_-20px_50px_-20px_rgba(0,0,0,.35)] ${dragging ? "" : "transition-[translate] duration-500 ease-ios"} ${shown ? "translate-y-0 lg:translate-x-0" : "translate-y-full lg:translate-y-0 lg:translate-x-full"}`}
                 style={dragY ? { transform: `translateY(${dragY}px)` } : undefined}
             >
                 {/* handle (phone) */}
@@ -241,7 +246,7 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                                             </p>
                                         ) : hasOpenClaim(bill) ? (
                                             <div className="mt-4 -mx-2 -mb-2">
-                                                <ClaimCard bill={bill} onConfirm={onConfirmClaim} onReject={onRejectClaim} />
+                                                <ClaimCard bill={bill} onConfirm={onConfirmClaim} onReject={onRejectClaim} customerName={customer.name} />
                                             </div>
                                         ) : (
                                             <>

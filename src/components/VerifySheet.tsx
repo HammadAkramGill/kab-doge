@@ -77,7 +77,7 @@ export default function VerifySheet({ items: initial, billById, onConfirm, onRej
                         </div>
 
                         <div className="mt-4">
-                            <ClaimCard bill={bill} onConfirm={(b) => answer(onConfirm, b)} onReject={(b) => answer(onReject, b)} />
+                            <ClaimCard bill={bill} customerName={item.customer.name} onConfirm={(b) => answer(onConfirm, b)} onReject={(b) => answer(onReject, b)} />
                         </div>
 
                         {items.length > 1 && (

@@ -319,7 +319,7 @@ export default function CustomersPage() {
                                 value={query}
                                 onChange={(e) => setQuery(e.target.value)}
                                 placeholder="Search name or phone"
-                                className="h-12 w-full rounded-full bg-mist pl-11 pr-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-[#A3A3A0]"
+                                className="h-12 w-full rounded-full bg-mist pl-11 pr-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-muted"
                             />
                         </label>
                         <div className="no-scrollbar -mx-5 px-5 lg:mx-0 lg:px-0 flex gap-2 overflow-x-auto" role="group" aria-label="Filter by this month's status">

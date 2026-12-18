@@ -158,7 +158,7 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
                             onChange={(e) => setNote(e.target.value)}
                             maxLength={120}
                             placeholder="e.g. Paid from my brother's account"
-                            className="mt-1.5 h-12 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-[#A3A3A0]"
+                            className="mt-1.5 h-12 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-muted"
                         />
                     </label>
 
@@ -168,7 +168,7 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
                         Your screenshot is shared only with {businessName} and deleted after they check it.
                     </p>
 
-                    <button type="submit" disabled={busy} className="press h-14 w-full rounded-full bg-[#1FAF5A] text-white text-base font-semibold px-5 cursor-pointer disabled:cursor-default">
+                    <button type="submit" disabled={busy} className="press h-14 w-full rounded-full bg-[#188846] text-white text-base font-semibold px-5 cursor-pointer disabled:cursor-default">
                         <span className="block truncate">{busy ? "Sending…" : `Send to ${businessName}`}</span>
                     </button>
                 </form>

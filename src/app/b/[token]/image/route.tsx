@@ -9,14 +9,14 @@ const H = 1350;
 
 const c = {
     ink: "#0B0B0B",
-    muted: "#6B6B6B",
+    muted: "#666666",
     line: "#E8E8E4",
     mist: "#F3F3F1",
     sky: "#DFF0F6",
     mint: "#E2F3DC",
     butter: "#FBF2C0",
     coral: "#FCE4DE",
-    paid: "#1E8A4C",
+    paid: "#1A7A43",
     late: "#B42318",
     due: "#7A5600",
 };

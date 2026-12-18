@@ -137,7 +137,7 @@ export default function ReminderRun({ items, business, title = "Send reminders",
 
                             <button
                                 onClick={send}
-                                className="press mt-5 h-14 w-full rounded-full bg-[#1FAF5A] text-white text-base font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                                className="press mt-5 h-14 w-full rounded-full bg-[#188846] text-white text-base font-semibold flex items-center justify-center gap-2 cursor-pointer"
                             >
                                 <MessageCircle size={19} strokeWidth={2} /> Send on WhatsApp
                             </button>

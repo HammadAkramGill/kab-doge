@@ -197,7 +197,7 @@ export default function VerifyPage() {
                                 </span>
                             </div>
                             <div className="mt-5">
-                                <ClaimCard bill={selected.bill} onConfirm={onConfirm} onReject={onReject} bigProof />
+                                <ClaimCard bill={selected.bill} onConfirm={onConfirm} onReject={onReject} bigProof customerName={selected.customer.name} />
                             </div>
                         </section>
                     )}

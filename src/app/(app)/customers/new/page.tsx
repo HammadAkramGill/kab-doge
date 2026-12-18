@@ -11,7 +11,7 @@ import { normalizePhone } from "@/lib/phone";
 import StartBillingChoice, { billFrom, type StartChoice } from "@/components/StartBillingChoice";
 
 const quickFees = [1500, 2000, 3000, 5000];
-const field = "h-14 w-full rounded-[18px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-[#A3A3A0]";
+const field = "h-14 w-full rounded-[18px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-muted";
 
 export default function NewCustomerPage() {
     const router = useRouter();

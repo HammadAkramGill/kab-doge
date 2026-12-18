@@ -78,7 +78,7 @@ export default function BellButton() {
             >
                 <Bell size={21} strokeWidth={1.8} />
                 {unread > 0 && (
-                    <span className="bell-badge absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-[#E4572E] text-white text-[11px] font-semibold flex items-center justify-center ring-2 ring-white tabular-nums">
+                    <span className="bell-badge absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-[#C44B28] text-white text-[11px] font-semibold flex items-center justify-center ring-2 ring-white tabular-nums">
                         {unread > 99 ? "99+" : unread}
                     </span>
                 )}

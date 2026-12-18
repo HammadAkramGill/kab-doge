@@ -107,7 +107,7 @@ export default function PickSheet({ mode, items, business, onClose, onPay, onSha
                                     value={query}
                                     onChange={(e) => setQuery(e.target.value)}
                                     placeholder="Search name or phone"
-                                    className="h-12 w-full rounded-full bg-mist pl-11 pr-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-[#A3A3A0]"
+                                    className="h-12 w-full rounded-full bg-mist pl-11 pr-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-muted"
                                 />
                             </label>
                         )}

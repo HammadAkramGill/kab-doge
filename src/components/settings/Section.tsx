@@ -9,7 +9,7 @@ export default function Section({ id, title, subtitle, children }: { id: string;
     );
 }
 
-export const field = "h-13 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-[#A3A3A0]";
+export const field = "h-13 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-muted";
 
 /** Cancel + Save, shown only when something changed. */
 export function SaveBar({ busy, onCancel, label = "Save" }: { busy: boolean; onCancel: () => void; label?: string }) {

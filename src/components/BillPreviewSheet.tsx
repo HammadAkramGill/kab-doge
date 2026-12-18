@@ -87,7 +87,7 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
 
                     {claim && (
                         <div className="mt-4">
-                            <ClaimCard bill={bill} onConfirm={onConfirmClaim} onReject={onRejectClaim} />
+                            <ClaimCard bill={bill} onConfirm={onConfirmClaim} onReject={onRejectClaim} customerName={customer.name} />
                         </div>
                     )}
 
@@ -129,7 +129,7 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
                         {bill.status !== "paid" &&
                             !claim &&
                             (wa ? (
-                                <button onClick={remind} className="press h-13 w-full rounded-full bg-[#1FAF5A] text-white text-base font-semibold flex items-center justify-center gap-2 cursor-pointer">
+                                <button onClick={remind} className="press h-13 w-full rounded-full bg-[#188846] text-white text-base font-semibold flex items-center justify-center gap-2 cursor-pointer">
                                     <MessageCircle size={19} strokeWidth={2} /> Send on WhatsApp
                                 </button>
                             ) : (
