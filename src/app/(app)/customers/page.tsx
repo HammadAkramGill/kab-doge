@@ -6,6 +6,7 @@ import { Plus, Search } from "lucide-react";
 import Toast, { type ToastData } from "@/components/Toast";
 import { useBusiness } from "@/lib/business";
 import { supabase } from "@/lib/supabase";
+import { formatPhone } from "@/lib/phone";
 import { kindStyle, pill, type Kind } from "@/lib/status";
 import {
     addMonths,
@@ -324,7 +325,7 @@ export default function CustomersPage() {
                                                 <td className="border-t border-line group-first:border-transparent text-[14px] text-muted">
                                                     <span className="block truncate max-w-[180px]">{r.c.note || "—"}</span>
                                                 </td>
-                                                <td className="border-t border-line group-first:border-transparent text-[14px] text-muted tabular-nums whitespace-nowrap">{r.c.phone || "—"}</td>
+                                                <td className="border-t border-line group-first:border-transparent text-[14px] text-muted tabular-nums whitespace-nowrap">{formatPhone(r.c.phone) || "—"}</td>
                                                 <td className="border-t border-line group-first:border-transparent text-[15px] font-semibold tabular-nums text-right pr-6 whitespace-nowrap">{formatRs(r.c.monthly_fee)}</td>
                                                 <td className="border-t border-line group-first:border-transparent"><StatusPill kind={r.kind} /></td>
                                                 <td className="border-t border-line group-first:border-transparent"><MonthDots past={r.past} /></td>

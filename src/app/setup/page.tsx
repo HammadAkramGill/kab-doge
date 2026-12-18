@@ -6,6 +6,7 @@ import Logo from "@/components/Logo";
 import Splash from "@/components/Splash";
 import { supabase } from "@/lib/supabase";
 import { useBusiness } from "@/lib/business";
+import { normalizePhone } from "@/lib/phone";
 
 const types = [
     { value: "tuition", label: "Tuition" },
@@ -18,13 +19,6 @@ const types = [
 function ordinal(n: number) {
     const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
     return `${n}${s}`;
-}
-
-/** Accepts 03xx xxxxxxx, +92 3xx xxxxxxx or 923xxxxxxxxx. Returns 03xxxxxxxxx, or null if it isn't a mobile number. */
-function normalizeWhatsapp(raw: string) {
-    let d = raw.replace(/\D/g, "");
-    if (d.startsWith("92")) d = "0" + d.slice(2);
-    return /^03\d{9}$/.test(d) ? d : null;
 }
 
 const field = "h-14 rounded-[18px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-[#A3A3A0]";
@@ -51,7 +45,7 @@ export default function SetupPage() {
         setError("");
         if (!name.trim()) return setError("Add your business name.");
         if (!type) return setError("Pick what kind of business it is.");
-        const phone = normalizeWhatsapp(whatsapp);
+        const phone = normalizePhone(whatsapp);
         if (!phone) return setError("Enter a mobile number like 0300 1234567.");
 
         setBusy(true);
