@@ -517,10 +517,17 @@ function EditForm({
                 return;
             }
             // a new fee also changes this month's bill, if it isn't paid yet (plans and khatas are worked out when billed)
+            // only the plain fee part changes: charges added to the bill and advance used stay as they are
             let billAmount: number | undefined;
-            if (t.billing === "monthly" && bill && bill.status !== "paid" && !bill.breakdown?.vacation && bill.amount !== amount) {
-                const { error: billError } = await supabase.from("bills").update({ amount }).eq("id", bill.id);
-                if (!billError) billAmount = amount;
+            const discount = checked.patch.discount;
+            const oldPart = (bill?.breakdown?.base ?? customer.monthly_fee) - (bill?.discount ?? 0);
+            const next = bill ? bill.amount - oldPart + (amount - discount) : 0;
+            if (t.billing === "monthly" && bill && bill.status !== "paid" && !(bill.paid_amount && bill.paid_amount > 0) && !bill.breakdown?.vacation && bill.amount !== next && next > 0) {
+                const { error: billError } = await supabase
+                    .from("bills")
+                    .update({ amount: next, discount, breakdown: { ...(bill.breakdown ?? {}), base: amount } })
+                    .eq("id", bill.id);
+                if (!billError) billAmount = next;
             }
             onSaved({ ...customer, ...patch }, billAmount);
         } catch {

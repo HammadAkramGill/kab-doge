@@ -18,14 +18,15 @@ export default function NewCustomerPage() {
     const t = useType();
     const { plans } = usePlans();
     const settings = business?.settings;
-    const [draft, setDraft] = useState<Draft>(() => draftFrom());
+    const fresh = () => ({ ...draftFrom(), firstCharge: t.key === "tuition" && settings?.admission_fee ? String(settings.admission_fee) : "" });
+    const [draft, setDraft] = useState<Draft>(fresh);
     const [start, setStart] = useState<StartChoice>("this");
     const [month] = useState(() => monthStart());
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
 
     const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-    const amount = draftAmount(t, draft, plans, settings);
+    const amount = draftAmount(t, draft, plans, settings) - (Number(draft.discount) || 0);
 
     async function submit(e: React.FormEvent) {
         e.preventDefault();
@@ -50,7 +51,7 @@ export default function NewCustomerPage() {
             // if this fails, the list makes it on load anyway
             await ensureMonthBills(business).catch(() => {});
             logActivity("customer_added", { customer: { id: data.id, name: row.name, business_id: business.id, monthly_fee: row.monthly_fee } });
-            setDraft(draftFrom()); // the page stays mounted in the background, so start fresh next time
+            setDraft(fresh()); // the page stays mounted in the background, so start fresh next time
             setStart("this");
             router.replace(`/customers?added=${data.id}`);
         } catch {
@@ -70,7 +71,7 @@ export default function NewCustomerPage() {
             </header>
 
             <form onSubmit={submit} noValidate className="in mt-7 lg:mt-9 max-w-lg flex flex-col gap-6" style={{ animationDelay: "60ms" }}>
-                <CustomerFields t={t} draft={draft} set={set} plans={plans} settings={settings} quickChips />
+                <CustomerFields t={t} draft={draft} set={set} plans={plans} settings={settings} quickChips firstCharge />
 
                 <StartBillingChoice value={start} onChange={setStart} month={month} />
 

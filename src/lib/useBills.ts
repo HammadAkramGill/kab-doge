@@ -5,7 +5,7 @@ import { useBusiness } from "./business";
 import { logActivity } from "./activity";
 import { BILLS_EVENT, useLive } from "./live";
 import { syncPaidUntil } from "./billing";
-import { billPayments, leftToPay, recordPayment, reversePaymentRow, type Payment } from "./payments";
+import { billPayments, leftToPay, rebill, recordPayment, reversePaymentRow, type Payment } from "./payments";
 import {
     addMonths,
     billState,
@@ -17,6 +17,7 @@ import {
     saveBill,
     type Bill,
     type Customer,
+    type Extra,
 } from "./bills";
 
 /**
@@ -234,7 +235,33 @@ export function useBillActions(
         [change, customerOf, setCredit],
     );
 
+    /** One-time charges on a bill (installation, late fee…): the total, what's paid and the advance follow. */
+    const setExtras = useCallback(
+        (bill: Bill, extras: Extra[]) =>
+            once(`extras:${bill.id}`, async () => {
+                const customer = customerOf(bill);
+                if (!customer) return false;
+                const sum = (x: Extra[] | null | undefined) => (x ?? []).reduce((n, e) => n + e.amount, 0);
+                const amount = bill.amount - sum(bill.extras) + sum(extras);
+                if (amount < 0) return false;
+                let r: Awaited<ReturnType<typeof rebill>>;
+                try {
+                    r = await rebill(bill, customer, amount);
+                } catch {
+                    return false;
+                }
+                const patch: Partial<Bill> = { extras, amount, paid_amount: r.paidAmount };
+                if (r.full && bill.status !== "paid") Object.assign(patch, { status: "paid", paid_at: new Date().toISOString(), paid_via: bill.paid_via ?? "advance" });
+                if (!r.full && bill.status === "paid") Object.assign(patch, { status: "pending", paid_at: null, paid_via: null });
+                const ok = await change(bill, patch, { ...billState(bill), amount: bill.amount, extras: bill.extras ?? null });
+                setCredit(bill, r.credit);
+                return ok;
+            }),
+        [change, customerOf, once, setCredit],
+    );
+
     return {
+        setExtras,
         /** the owner's Collect: the whole amount left unless `amount` says otherwise (clears any claim) */
         markPaid: useCallback(
             (bill: Bill, via: string, opts?: { amount?: number; collectedBy?: string | null }) => collect(bill, "paid", via, opts),

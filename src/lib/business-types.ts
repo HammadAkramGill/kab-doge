@@ -48,6 +48,8 @@ export type TypeConfig = {
     extra: "plans" | "milk" | "vacations" | "admission" | null;
     /** WhatsApp reminder; placeholders as in reminder.ts */
     reminder: string;
+    /** a one-time charge that can go on a new customer's first bill */
+    firstCharge?: string;
 };
 
 const SHARED_REMINDER = "Assalam o Alaikum! {name} ki {month} ki {charge} {amount} abhi baqi hai.\nBill aur payment details: {link}  – {business}";
@@ -55,6 +57,7 @@ const SHARED_REMINDER = "Assalam o Alaikum! {name} ki {month} ki {charge} {amoun
 const types: Record<TypeKey, TypeConfig> = {
     tuition: {
         key: "tuition",
+        firstCharge: "Admission fee",
         label: "Tuition",
         Icon: GraduationCap,
         person: "Student",
@@ -138,6 +141,7 @@ const types: Record<TypeKey, TypeConfig> = {
     },
     isp: {
         key: "isp",
+        firstCharge: "Installation charges",
         label: "Internet (ISP)",
         Icon: Wifi,
         person: "Subscriber",

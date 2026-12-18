@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { addMonths, monthStart, type Bill, type Breakdown, type Customer } from "./bills";
+import { addMonths, monthStart, type Bill, type Breakdown, type Customer, type Extra } from "./bills";
 import { typeConfig, unitLabel, type BusinessSettings } from "./business-types";
 import type { Plan } from "./plans";
 
@@ -33,7 +33,9 @@ function addMonthsToDay(iso: string, n: number) {
 }
 
 /** What a new bill should hold; null = no bill for this month. */
-export type BillPlan = { month: string; amount: number; breakdown: Breakdown; period_end: string | null };
+export type BillPlan = { month: string; amount: number; breakdown: Breakdown; period_end: string | null; discount?: number };
+
+const extrasTotal = (x: Extra[] | null | undefined) => (x ?? []).reduce((n, e) => n + (Number(e.amount) || 0), 0);
 
 type Ctx = { type: string | null | undefined; settings: BusinessSettings | null | undefined; dueDay: number; plans: Plan[]; today: Date };
 
@@ -139,8 +141,14 @@ export function khata(c: Customer, month: string, ctx: Ctx, logged: Map<string, 
     };
 }
 
-/** The bill a customer should get for `month`, by the business's type. */
+/** The bill a customer should get for `month`, by the business's type, less their monthly discount. */
 export function planBill(c: Customer, month: string, ctx: Ctx, logged = new Map<string, number>()): BillPlan | null {
+    const p = typeBill(c, month, ctx, logged);
+    const off = p ? Math.min(Math.max(0, Math.round(c.discount ?? 0)), p.amount) : 0;
+    return p && off ? { ...p, amount: p.amount - off, discount: off } : p;
+}
+
+function typeBill(c: Customer, month: string, ctx: Ctx, logged: Map<string, number>): BillPlan | null {
     if (c.bill_from && c.bill_from > month) return null;
     switch (typeConfig(ctx.type).billing) {
         case "period":
@@ -198,12 +206,15 @@ export async function ensureBills(business: Biz, today: Date = new Date()) {
         const months = t.billing === "advance" ? advanceMonths(c, today) : [month];
         if (t.billing === "period" && open.has(c.id)) continue;
         let credit = c.credit ?? 0;
+        let first = c.details?.first_charges?.length ? c.details.first_charges : null;
         for (const m of months) {
-            const p = planBill(c, m, ctx);
+            let p = planBill(c, m, ctx);
             if (!p) continue;
+            if (first) p = withExtras(p, first);
             const row = withCredit(p, credit);
             credit -= row.breakdown.credit_used ?? 0;
-            rows.push({ business_id: business.id, customer_id: c.id, period_end: p.period_end, ...row });
+            rows.push({ business_id: business.id, customer_id: c.id, period_end: p.period_end, discount: p.discount ?? 0, ...(first ? { extras: first } : {}), ...row });
+            first = null;
         }
     }
     if (!rows.length) return;
@@ -213,7 +224,27 @@ export async function ensureBills(business: Biz, today: Date = new Date()) {
         .upsert(rows, { onConflict: "customer_id,month", ignoreDuplicates: true })
         .select("customer_id, breakdown");
     if (upsertError) throw upsertError;
-    await spendCredit(list, (made ?? []) as { customer_id: string; breakdown: Breakdown | null }[]);
+    const madeFor = (made ?? []) as { customer_id: string; breakdown: Breakdown | null }[];
+    await Promise.all([spendCredit(list, madeFor), clearFirstCharges(list, madeFor)]);
+}
+
+/** One-time charges (installation, admission) go on top of the first bill. */
+function withExtras(p: BillPlan, extras: Extra[]): BillPlan {
+    return { ...p, amount: p.amount + extrasTotal(extras) };
+}
+
+/** Once the first bill carries them, the waiting charges are dropped from the customer. */
+async function clearFirstCharges(list: Customer[], made: { customer_id: string }[]) {
+    const ids = new Set(made.map((b) => b.customer_id));
+    await Promise.all(
+        list
+            .filter((c) => ids.has(c.id) && c.details?.first_charges?.length)
+            .map((c) => {
+                const details = { ...c.details };
+                delete details.first_charges;
+                return supabase.from("customers").update({ details }).eq("id", c.id);
+            }),
+    );
 }
 
 /**
@@ -246,14 +277,14 @@ async function syncKhata(business: Biz, list: Customer[], ctx: Ctx) {
     const prev = addMonths(month, -1);
     const [{ data: dels }, { data: bills }] = await Promise.all([
         supabase.from("deliveries").select("customer_id, day, qty").eq("business_id", business.id).gte("day", prev).lte("day", monthEnd(month)),
-        supabase.from("bills").select("id, customer_id, month, amount, status, breakdown").eq("business_id", business.id).gte("month", prev).lte("month", month),
+        supabase.from("bills").select("id, customer_id, month, amount, status, breakdown, extras").eq("business_id", business.id).gte("month", prev).lte("month", month),
     ]);
     const logged = new Map<string, Map<string, number>>();
     for (const d of (dels ?? []) as { customer_id: string; day: string; qty: number }[]) {
         if (!logged.has(d.customer_id)) logged.set(d.customer_id, new Map());
         logged.get(d.customer_id)!.set(d.day, Number(d.qty));
     }
-    const existing = new Map(((bills ?? []) as Pick<Bill, "id" | "customer_id" | "month" | "amount" | "status" | "breakdown">[]).map((b) => [`${b.customer_id}:${b.month}`, b]));
+    const existing = new Map(((bills ?? []) as Pick<Bill, "id" | "customer_id" | "month" | "amount" | "status" | "breakdown" | "extras">[]).map((b) => [`${b.customer_id}:${b.month}`, b]));
 
     const inserts: Record<string, unknown>[] = [];
     const updates: PromiseLike<unknown>[] = [];
@@ -262,28 +293,33 @@ async function syncKhata(business: Biz, list: Customer[], ctx: Ctx) {
         for (const m of [prev, month]) {
             const have = existing.get(`${c.id}:${m}`);
             if (m === prev && !have) continue; // last month only gets finished, not started late
-            const p = planBill(c, m, ctx, logged.get(c.id));
-            if (!p) continue;
+            const planned = planBill(c, m, ctx, logged.get(c.id));
+            if (!planned) continue;
             if (!have) {
-                inserts.push({ business_id: business.id, customer_id: c.id, month: m, amount: p.amount, breakdown: p.breakdown });
+                const first = c.details?.first_charges?.length ? c.details.first_charges : null;
+                const p = first ? withExtras(planned, first) : planned;
+                inserts.push({ business_id: business.id, customer_id: c.id, month: m, amount: p.amount, breakdown: p.breakdown, discount: p.discount ?? 0, ...(first ? { extras: first } : {}) });
                 continue;
             }
+            // charges added to the bill stay on top of the milk
+            const p = withExtras(planned, have.extras ?? []);
             // a paid or finished khata stays as it is
             if (have.status === "paid" || have.breakdown?.final) continue;
             if (p.breakdown.final && (c.credit ?? 0) > 0) {
                 // settled: the advance comes off now that the month's total is known
                 const row = withCredit(p, c.credit ?? 0);
-                updates.push(supabase.from("bills").update({ amount: row.amount, breakdown: row.breakdown, ...("status" in row ? { status: row.status, paid_at: row.paid_at, paid_via: row.paid_via } : {}) }).eq("id", have.id));
+                updates.push(supabase.from("bills").update({ amount: row.amount, breakdown: row.breakdown, discount: p.discount ?? 0, ...("status" in row ? { status: row.status, paid_at: row.paid_at, paid_via: row.paid_via } : {}) }).eq("id", have.id));
                 settled.push({ customer_id: c.id, breakdown: row.breakdown });
                 continue;
             }
             if (have.amount !== p.amount || JSON.stringify(have.breakdown) !== JSON.stringify(p.breakdown))
-                updates.push(supabase.from("bills").update({ amount: p.amount, breakdown: p.breakdown }).eq("id", have.id));
+                updates.push(supabase.from("bills").update({ amount: p.amount, breakdown: p.breakdown, discount: p.discount ?? 0 }).eq("id", have.id));
         }
     }
     if (inserts.length) {
-        const { error } = await supabase.from("bills").upsert(inserts, { onConflict: "customer_id,month", ignoreDuplicates: true });
+        const { data: made, error } = await supabase.from("bills").upsert(inserts, { onConflict: "customer_id,month", ignoreDuplicates: true }).select("customer_id");
         if (error) throw error;
+        await clearFirstCharges(list, (made ?? []) as { customer_id: string }[]);
     }
     await Promise.all(updates);
     await spendCredit(list, settled);
@@ -294,12 +330,13 @@ export async function refreshKhata(business: Biz, c: Customer, month: string) {
     const ctx: Ctx = { type: business.type, settings: business.settings, dueDay: business.due_day ?? 5, plans: [], today: new Date() };
     const [{ data: dels }, { data: bill }] = await Promise.all([
         supabase.from("deliveries").select("day, qty").eq("customer_id", c.id).gte("day", month).lte("day", monthEnd(month)),
-        supabase.from("bills").select("id, status, breakdown").eq("customer_id", c.id).eq("month", month).maybeSingle(),
+        supabase.from("bills").select("id, status, breakdown, extras").eq("customer_id", c.id).eq("month", month).maybeSingle(),
     ]);
     const logged = new Map(((dels ?? []) as { day: string; qty: number }[]).map((d) => [d.day, Number(d.qty)]));
-    const p = planBill(c, month, ctx, logged);
+    const planned = planBill(c, month, ctx, logged);
+    const p = planned && bill ? withExtras(planned, (bill.extras as Extra[] | null) ?? []) : planned;
     if (!p || !bill || bill.status === "paid" || (bill.breakdown as Breakdown | null)?.final) return p;
-    await supabase.from("bills").update({ amount: p.amount, breakdown: p.breakdown }).eq("id", bill.id);
+    await supabase.from("bills").update({ amount: p.amount, breakdown: p.breakdown, discount: p.discount ?? 0 }).eq("id", bill.id);
     return p;
 }
 

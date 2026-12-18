@@ -113,3 +113,21 @@ export async function reversePaymentRow(payment: Pick<Payment, "id" | "bill_id">
     const credit = delta ? await addCredit(customer, delta) : undefined;
     return { paidAmount: s.paid_amount, full: s.full, credit };
 }
+
+/**
+ * A bill's total changed (a charge added or taken off): works out what's paid against the new total.
+ * Money over the new total goes to the customer's advance; a smaller overpay comes back out of it.
+ */
+export async function rebill(
+    bill: Pick<Bill, "id" | "amount" | "status" | "paid_amount">,
+    customer: Pick<Customer, "id" | "credit">,
+    newAmount: number,
+) {
+    // bills marked paid before payments existed have no rows: what they paid is the old total
+    const total = (await liveTotal(bill.id)) || paidSoFar(bill);
+    const before = stateFor(bill, total);
+    const after = stateFor({ amount: newAmount }, total);
+    const delta = after.overflow - before.overflow;
+    const credit = delta ? await addCredit(customer, delta) : undefined;
+    return { paidAmount: after.paid_amount, full: total > 0 && after.full, credit };
+}

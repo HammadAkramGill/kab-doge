@@ -32,8 +32,10 @@ export type Customer = {
     suspended?: boolean | null;
 };
 
-export type CustomerDetails = Record<string, string | string[] | { name: string; price: number }[] | undefined> & {
+export type CustomerDetails = Record<string, string | string[] | { name: string; price: number }[] | { label: string; amount: number }[] | undefined> & {
     addons?: { name: string; price: number }[];
+    /** one-time charges (installation, admission) waiting for the customer's first bill */
+    first_charges?: { label: string; amount: number }[];
 };
 
 /** How a bill's total was made (bills.breakdown). */

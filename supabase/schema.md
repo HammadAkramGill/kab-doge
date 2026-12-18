@@ -60,7 +60,7 @@ New columns (business_types_and_extras.sql):
 | suspended  | boolean      | false   |
 
 - **`name`** is the student, member, household or subscriber. **`phone`** stays the WhatsApp number (the parent's for tuition and vans).
-- **`details`**: the type's extra fields, e.g. `parent`, `grade`, `subjects`, `batch` (tuition); `join_date`, `addons: [{ name, price }]` (gym); `school`, `route`, `pickup_point`, `pickup_time`, `shift`, `trip` (van); `address`, `delivery` (milk); `connection_id`, `area`, `address`, `onu`, `connection_date` (ISP).
+- **`details`**: the type's extra fields, e.g. `parent`, `grade`, `subjects`, `batch` (tuition); `join_date`, `addons: [{ name, price }]` (gym); `school`, `route`, `pickup_point`, `pickup_time`, `shift`, `trip` (van); `address`, `delivery` (milk); `connection_id`, `area`, `address`, `onu`, `connection_date` (ISP). `first_charges: [{ label, amount }]` holds a one-time charge (Installation charges, Admission fee) until the customer's first bill is made; it then moves to that bill's `extras`.
 - **`plan_id`** (gym, ISP): the plan or package. **`paid_until`**: last day the membership or connection is paid for.
 - **`daily_qty`** and **`rate`** (milk): the usual daily quantity and the price per unit (empty = the business rate).
 - **`discount`**: rupees off every new bill. **`credit`**: advance paid; new bills use it first. **`suspended`**: set by hand (gym, ISP).

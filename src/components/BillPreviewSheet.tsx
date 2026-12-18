@@ -1,13 +1,14 @@
 "use client";
 import { useRef, useState } from "react";
 import { usePlans } from "@/lib/plans";
+import ChargesEditor from "./ChargesEditor";
 import CollectForm from "./CollectForm";
 import { Download, ExternalLink, Link2, MessageCircle } from "lucide-react";
 import Sheet from "./Sheet";
 import BillCard, { type BillMethod } from "./BillCard";
 import ReverseConfirm from "./ReverseConfirm";
 import ClaimCard from "./ClaimCard";
-import { hasOpenClaim, type Bill, type Customer } from "@/lib/bills";
+import { hasOpenClaim, type Bill, type Customer, type Extra } from "@/lib/bills";
 import { billLink, markReminded, reminderMessage, waMessageLink } from "@/lib/reminder";
 import { copyText } from "@/lib/share";
 import { logActivity } from "@/lib/activity";
@@ -28,10 +29,12 @@ type Props = {
     onConfirmClaim: (bill: Bill) => Promise<boolean>;
     onRejectClaim: (bill: Bill) => Promise<boolean>;
     toast: (message: string) => void;
+    /** one-time charges on the bill; resolves true once saved */
+    onSetExtras?: (bill: Bill, extras: Extra[]) => Promise<boolean>;
 };
 
 /** The bill exactly as the customer sees it, with the owner's actions under it. */
-export default function BillPreviewSheet({ bill, customer, business, methods, onClose, onMarkPaid, onReminded, onReverse, onConfirmClaim, onRejectClaim, toast }: Props) {
+export default function BillPreviewSheet({ bill, customer, business, methods, onClose, onMarkPaid, onReminded, onReverse, onConfirmClaim, onRejectClaim, toast, onSetExtras }: Props) {
     const claim = hasOpenClaim(bill);
     const [reversing, setReversing] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -98,6 +101,17 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
                         }}
                         onCopied={(ok) => toast(ok ? "Number copied" : "Couldn't copy")}
                     />
+
+                    {onSetExtras && (
+                        <ChargesEditor
+                            extras={bill.extras ?? []}
+                            onChange={async (extras) => {
+                                const ok = await onSetExtras(bill, extras);
+                                if (ok) toast(extras.length > (bill.extras?.length ?? 0) ? "Charge added" : "Charge removed");
+                                return ok;
+                            }}
+                        />
+                    )}
 
                     {claim && (
                         <div className="mt-4">

@@ -40,7 +40,7 @@ function note(bill: Bill, now: Date) {
 export default function BillsPage() {
     const t = useType();
     const plansType = t.billing === "period" || t.billing === "advance";
-    const { business, current, customerById, bills, error, loading, reload, patchBill, markPaid, restore, reversePaid, confirmClaim, rejectClaim } = useBills(6);
+    const { business, current, customerById, bills, error, loading, reload, patchBill, markPaid, restore, reversePaid, confirmClaim, rejectClaim, setExtras } = useBills(6);
     const [month, setMonth] = useState(current);
     const [filter, setFilter] = useState<Filter>("all");
     const [query, setQuery] = useState("");
@@ -394,6 +394,7 @@ export default function BillsPage() {
                     onReverse={onReverse}
                     onConfirmClaim={onConfirmClaim}
                     onRejectClaim={onRejectClaim}
+                    onSetExtras={setExtras}
                     toast={(m) => show(m)}
                 />
             )}

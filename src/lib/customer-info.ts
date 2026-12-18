@@ -76,6 +76,9 @@ export function detailRows(t: TypeConfig, c: Customer, plans: Plan[] | null, set
     }
     if (c.paid_until && (t.billing === "period" || t.billing === "advance"))
         rows.push({ label: "Paid until", value: `${dayLabel(c.paid_until)} · ${expiryText(c.paid_until)!.text.toLowerCase()}` });
+    if (c.discount) rows.push({ label: "Monthly discount", value: `Rs ${c.discount.toLocaleString("en-US")} off` });
+    for (const x of c.details?.first_charges ?? []) rows.push({ label: x.label, value: `Rs ${x.amount.toLocaleString("en-US")} · on the first ${t.charge}` });
+    if (c.credit) rows.push({ label: "Advance", value: `Rs ${c.credit.toLocaleString("en-US")} · used on the next ${t.charge}` });
     return rows;
 }
 

@@ -25,12 +25,15 @@ export type Draft = {
     paidUntil: string;
     dailyQty: string;
     rate: string;
+    discount: string;
+    /** one-time charge on the first bill (installation, admission); only when adding */
+    firstCharge: string;
     details: Record<string, string | string[]>;
 };
 
 export function draftFrom(c?: Customer): Draft {
     const details: Record<string, string | string[]> = {};
-    for (const [k, v] of Object.entries(c?.details ?? {})) if (k !== "addons" && (typeof v === "string" || Array.isArray(v))) details[k] = v as string | string[];
+    for (const [k, v] of Object.entries(c?.details ?? {})) if (k !== "addons" && k !== "first_charges" && (typeof v === "string" || Array.isArray(v))) details[k] = v as string | string[];
     return {
         name: c?.name ?? "",
         phone: c?.phone ? formatPhone(c.phone) : "",
@@ -41,6 +44,8 @@ export function draftFrom(c?: Customer): Draft {
         paidUntil: c?.paid_until ?? "",
         dailyQty: c?.daily_qty != null ? qty(c.daily_qty) : "",
         rate: c?.rate != null ? String(c.rate) : "",
+        discount: c?.discount ? String(c.discount) : "",
+        firstCharge: "",
         details,
     };
 }
@@ -51,6 +56,7 @@ export type CustomerPatch = Pick<Customer, "name" | "phone" | "note" | "monthly_
     paid_until: string | null;
     daily_qty: number | null;
     rate: number | null;
+    discount: number;
 };
 
 /** The usual bill: the fee, the plan plus add-ons, or a 30-day month of milk. */
@@ -87,6 +93,11 @@ export function draftToPatch(t: TypeConfig, d: Draft, plans: Plan[] | null, sett
     const amount = draftAmount(t, d, plans, settings);
     if (!Number.isInteger(amount) || amount <= 0) return { error: t.billing === "monthly" ? `Pick or type the monthly ${t.charge}.` : "Check the amount." };
     if (amount > 1_000_000) return { error: "That amount looks too big. Check it." };
+    const discount = d.discount ? Number(d.discount) : 0;
+    if (!Number.isInteger(discount) || discount < 0) return { error: "Enter the discount in whole rupees, or leave it empty." };
+    if (discount >= amount) return { error: `The discount should be less than the ${t.charge}.` };
+    const firstCharge = d.firstCharge ? Number(d.firstCharge) : 0;
+    if (!Number.isInteger(firstCharge) || firstCharge < 0 || firstCharge > 1_000_000) return { error: "Check the one-time charge." };
 
     const details: CustomerDetails = {};
     for (const [k, v] of Object.entries(d.details)) {
@@ -94,6 +105,7 @@ export function draftToPatch(t: TypeConfig, d: Draft, plans: Plan[] | null, sett
         if (clean && clean.length) details[k] = clean;
     }
     if (d.addons.length) details.addons = d.addons;
+    if (firstCharge && t.firstCharge) details.first_charges = [{ label: t.firstCharge, amount: firstCharge }];
     return {
         patch: {
             name: d.name.trim(),
@@ -105,6 +117,7 @@ export function draftToPatch(t: TypeConfig, d: Draft, plans: Plan[] | null, sett
             paid_until: (t.billing === "period" || t.billing === "advance") && d.paidUntil ? d.paidUntil : null,
             daily_qty: t.billing === "khata" ? Number(d.dailyQty) : null,
             rate: t.billing === "khata" && d.rate ? Number(d.rate) : null,
+            discount,
         },
     };
 }
@@ -225,6 +238,7 @@ export default function CustomerFields({
     plans,
     settings,
     quickChips,
+    firstCharge,
 }: {
     t: TypeConfig;
     draft: Draft;
@@ -233,6 +247,8 @@ export default function CustomerFields({
     settings?: BusinessSettings | null;
     /** the Add form offers Rs 1,500 / 2,000… chips */
     quickChips?: boolean;
+    /** show the type's one-time charge field (adding only) */
+    firstCharge?: boolean;
 }) {
     const [feeChip, setFeeChip] = useState<number | null>(null);
     const setDetail = (k: string, v: string | string[]) => set({ details: { ...draft.details, [k]: v } });
@@ -358,6 +374,19 @@ export default function CustomerFields({
                     <input type="date" value={draft.paidUntil} onChange={(e) => set({ paidUntil: e.target.value })} className={`${fieldCls} tabular-nums`} />
                 </label>
             )}
+
+            <div className={`grid gap-6 sm:gap-3 ${firstCharge && t.firstCharge ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
+                {firstCharge && t.firstCharge && (
+                    <label className="flex flex-col gap-1.5">
+                        <Label hint="first bill">{t.firstCharge}</Label>
+                        <RsInput label={t.firstCharge} value={draft.firstCharge} onChange={(v) => set({ firstCharge: v })} placeholder="0" />
+                    </label>
+                )}
+                <label className="flex flex-col gap-1.5">
+                    <Label hint={firstCharge && t.firstCharge ? "optional" : `optional · off every ${t.charge}`}>Monthly discount</Label>
+                    <RsInput label="Monthly discount" value={draft.discount} onChange={(v) => set({ discount: v })} placeholder="0" />
+                </label>
+            </div>
 
             <label className="flex flex-col gap-1.5">
                 <Label hint="optional">Note</Label>
