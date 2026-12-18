@@ -6,6 +6,7 @@ import StatusPill from "./StatusPill";
 import Sheet from "./Sheet";
 import ReverseConfirm from "./ReverseConfirm";
 import ClaimCard from "./ClaimCard";
+import { logActivity } from "@/lib/activity";
 import StartBillingChoice, { billFrom, type StartChoice } from "./StartBillingChoice";
 import { kindStyle } from "@/lib/status";
 import { formatPhone, normalizePhone, telLink, waLink } from "@/lib/phone";
@@ -358,6 +359,7 @@ function DeleteConfirm({ customer, onCancel, onDeleted }: { customer: Customer; 
         try {
             const result = await deleteCustomer(customer.id);
             if (result === "ok") {
+                logActivity("customer_deleted", { customer });
                 close();
                 setTimeout(onDeleted, 460);
             } else if (result === "denied") setError("Your database doesn't allow deleting yet, so nothing was deleted.");
@@ -445,6 +447,7 @@ function EditForm({
             };
             const { error } = await supabase.from("customers").update(patch).eq("id", customer.id);
             if (error) return setError("Couldn't save. Try again.");
+            logActivity("customer_edited", { customer: { ...customer, ...patch } });
 
             if (startChanged) {
                 if (start === "next" && bill && bill.status !== "paid") {
@@ -532,6 +535,7 @@ function StopConfirm({ customer, onCancel, onStopped }: { customer: Customer; on
         try {
             const { error } = await supabase.from("customers").update({ active: false }).eq("id", customer.id);
             if (error) return setError("Couldn't stop billing. Try again.");
+            logActivity("customer_stopped", { customer });
             onStopped();
         } catch {
             setError("Can't reach the server. Check your internet.");

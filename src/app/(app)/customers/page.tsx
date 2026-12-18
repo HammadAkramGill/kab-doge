@@ -216,7 +216,7 @@ export default function CustomersPage() {
     const patchBill = useCallback((id: string, patch: Partial<Bill>) => {
         setBills((bs) => bs.map((b) => (b.id === id ? { ...b, ...patch } : b)));
     }, []);
-    const actions = useBillActions(patchBill);
+    const actions = useBillActions(patchBill, (b) => customers?.find((c) => c.id === b.customer_id));
 
     async function undo(bill: Bill) {
         if (!(await actions.restore(bill))) showToast("Couldn't undo. Try again.");

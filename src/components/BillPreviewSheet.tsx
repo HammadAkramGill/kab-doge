@@ -8,6 +8,7 @@ import ClaimCard from "./ClaimCard";
 import { hasOpenClaim, payMethods, type Bill, type Customer } from "@/lib/bills";
 import { billLink, markReminded, reminderMessage, waMessageLink } from "@/lib/reminder";
 import { copyText } from "@/lib/share";
+import { logActivity } from "@/lib/activity";
 import { billImageName, fetchBillImage, saveBillImage } from "@/lib/bill-image";
 import type { Business } from "@/lib/business";
 
@@ -55,6 +56,7 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
         markReminded(bill.id)
             .then((at) => {
                 onReminded(bill.id, at);
+                logActivity("reminded", { bill, customer });
                 toast("Reminder sent");
             })
             .catch(() => toast("Sent, but couldn't save it. Check your internet."));

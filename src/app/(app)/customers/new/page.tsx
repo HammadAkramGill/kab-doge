@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { useBusiness } from "@/lib/business";
+import { logActivity } from "@/lib/activity";
 import { supabase } from "@/lib/supabase";
 import { formatRs, monthStart } from "@/lib/bills";
 import { normalizePhone } from "@/lib/phone";
@@ -73,6 +74,7 @@ export default function NewCustomerPage() {
                         { business_id: business.id, customer_id: data.id, month, amount: fee },
                         { onConflict: "customer_id,month", ignoreDuplicates: true },
                     );
+            logActivity("customer_added", { customer: { id: data.id, name: name.trim(), business_id: business.id, monthly_fee: fee } });
             reset(); // the page stays mounted in the background, so start fresh next time
             router.replace(`/customers?added=${data.id}`);
         } catch {

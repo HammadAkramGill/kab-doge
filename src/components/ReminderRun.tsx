@@ -6,6 +6,7 @@ import StatusPill from "./StatusPill";
 import { billBadge, billStatus, formatRs, initials, monthLabel, type Bill, type Customer } from "@/lib/bills";
 import { kindStyle } from "@/lib/status";
 import { markReminded, reminderMessage, waMessageLink } from "@/lib/reminder";
+import { logActivity } from "@/lib/activity";
 import type { Business } from "@/lib/business";
 
 export type ReminderItem = { bill: Bill; customer: Customer };
@@ -38,9 +39,13 @@ export default function ReminderRun({ items, business, title = "Send reminders",
         if (!url) return;
         // open straight from the tap, so the browser doesn't block it
         window.open(url, "_blank", "noopener,noreferrer");
-        const billId = item.bill.id;
+        const { bill, customer } = item;
+        const billId = bill.id;
         markReminded(billId)
-            .then((at) => onReminded(billId, at))
+            .then((at) => {
+                onReminded(billId, at);
+                logActivity("reminded", { bill, customer });
+            })
             .catch(() => setSaveFailed((n) => n + 1));
         setSent((n) => n + 1);
         setIndex((i) => i + 1);

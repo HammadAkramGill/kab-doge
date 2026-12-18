@@ -94,6 +94,30 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 - **`kind`** is `easypaisa`, `jazzcash`, `bank` or `cash`. `qr` marks a row that only holds an uploaded QR (made when a QR is uploaded before any method exists); it isn't listed as a method.
 - **One default per business.** The payment QR is stored in the default method's `qr_url`, at `qr/<business_id>/<timestamp>.<ext>` in storage.
 
+### activity
+
+One row per event, for the notifications page, the bell and Home's "Just now". Owner RLS like the other tables; realtime is on for inserts.
+
+| column      | type        | default           |
+|-------------|-------------|-------------------|
+| id          | uuid        | gen_random_uuid() |
+| business_id | uuid        |                   |
+| bill_id     | uuid        |                   |
+| customer_id | uuid        |                   |
+| kind        | text        |                   |
+| title       | text        |                   |
+| amount      | integer     |                   |
+| meta        | jsonb       |                   |
+| read_at     | timestamptz |                   |
+| created_at  | timestamptz | now()             |
+
+- **`kind`** is one of `claimed`, `paid`, `verified`, `rejected`, `reminded`, `reversed`, `customer_added`, `customer_edited`, `customer_stopped`, `customer_deleted`.
+- **`title`** is the customer's name, copied, so the row still reads right after the customer is renamed or deleted. **`amount`** is the bill amount (the monthly fee for customer events).
+- **`meta`** holds extra detail, e.g. `{ "via": "easypaisa" }` for paid, verified, rejected and reversed.
+- **Who writes it:** `claimed` rows come from `claim_payment` itself. Every other kind is written by the owner app, right after the action succeeds (`logActivity` in `src/lib/activity.ts`). `bill_id` and `customer_id` are null for `customer_deleted`.
+- **`read_at`** is null until the owner opens or clears it; the bell counts unread rows.
+- Definition: [activity.sql](activity.sql).
+
 ## Functions
 
 ### `public_bill(t text)`
@@ -107,7 +131,7 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 
 ### `claim_payment(t text, via text, ref text, note text, proof text)`
 
-- Callable by `anon`. Records the parent's "I've paid" on the unpaid bill whose `token = t`: sets `claimed_at` = now, `claim_via`, `claim_ref`, `claim_note`, `claim_proof`, and clears `claim_rejected_at`.
+- Callable by `anon`. Records the parent's "I've paid" on the unpaid bill whose `token = t`: sets `claimed_at` = now, `claim_via`, `claim_ref`, `claim_note`, `claim_proof`, and clears `claim_rejected_at`. Also inserts a `claimed` row into `activity`.
 - Definition: [payment_claims.sql](payment_claims.sql), with the `proofs` bucket and its rules.
 
 ## Storage
