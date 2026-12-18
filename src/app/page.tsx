@@ -1,4 +1,4 @@
-import Link from "next/link";
+import GetStartedLink from "@/components/GetStartedLink";
 import Logo from "@/components/Logo";
 import PreviewPanel from "@/components/PreviewPanel";
 import RedirectIfSignedIn from "@/components/RedirectIfSignedIn";
@@ -45,13 +45,7 @@ export default function Page() {
                     Bills, WhatsApp reminders and a payment page for every customer.
                     <span className="block mt-1">For tuitions, gyms, school vans and milk walas.</span>
                 </p>
-                <Link
-                    href="/login"
-                    className="in press mt-auto lg:mt-10 h-14 lg:w-fit lg:px-8 rounded-full bg-ink text-white text-base font-semibold flex items-center justify-center"
-                    style={{ animationDelay: "210ms" }}
-                >
-                    Get started
-                </Link>
+                <GetStartedLink />
             </div>
 
             <PreviewPanel

@@ -5,8 +5,15 @@ import Logo from "@/components/Logo";
 import PreviewPanel from "@/components/PreviewPanel";
 import { supabase } from "@/lib/supabase";
 import { useBusiness } from "@/lib/business";
+import { safeNext } from "@/lib/next-path";
 
 type Mode = "signin" | "signup";
+
+/** Where to go once signed in: back to the page the proxy turned away (?next=), else Home. New owners set up first. */
+function afterSignIn(hasBusiness: boolean) {
+    if (!hasBusiness) return "/setup";
+    return safeNext(new URLSearchParams(window.location.search).get("next")) ?? "/home";
+}
 
 function friendly(message: string, mode: Mode) {
     const m = message.toLowerCase();
@@ -32,7 +39,7 @@ export default function LoginPage() {
 
     // Already signed in (or just signed in): send them on.
     useEffect(() => {
-        if (!loading && user) router.replace(business ? "/home" : "/setup");
+        if (!loading && user) router.replace(afterSignIn(!!business));
     }, [loading, user, business, router]);
 
     async function submit(e: React.FormEvent) {
@@ -60,7 +67,7 @@ export default function LoginPage() {
             }
             const next = await refresh();
             setPassword("");
-            router.replace(next.business ? "/home" : "/setup");
+            router.replace(afterSignIn(!!next.business));
         } catch (err) {
             setError(friendly(err instanceof Error ? err.message : "", mode));
         } finally {
