@@ -101,7 +101,8 @@ export default function HomePage() {
     const unpaidItems = monthItems.filter((i) => i.bill.status !== "paid");
 
     const activeCount = (customers ?? []).filter((c) => c.active).length;
-    const empty = customers !== null && activeCount === 0;
+    // nothing to collect yet: no active customers and no bills this month (a stopped customer's paid bill still counts)
+    const empty = customers !== null && activeCount === 0 && view.total === 0;
     const pct = view.total ? Math.round((view.collected / view.total) * 100) : 0;
     const toGo = Math.max(0, view.total - view.collected);
     const sum = (bs: Bill[]) => bs.reduce((s, b) => s + b.amount, 0);
@@ -200,7 +201,7 @@ export default function HomePage() {
                 >
                     <div className="flex justify-between items-center gap-2">
                         <MonthSwitcher month={month} onChange={setMonth} tone="dark" />
-                        <span className={`h-8 px-3 rounded-full text-[13px] font-bold flex items-center tabular-nums whitespace-nowrap ${empty || loading ? "bg-white/10 text-[#A3A3A0]" : "bg-[#4ADE80] text-ink"}`}>
+                        <span className={`h-8 px-3 rounded-full text-[13px] font-bold flex items-center tabular-nums whitespace-nowrap ${pct > 0 ? "bg-[#4ADE80] text-ink" : "bg-white/10 text-[#A3A3A0]"}`}>
                             {pct}% in
                         </span>
                     </div>
@@ -234,8 +235,9 @@ export default function HomePage() {
                     <div className="mt-4 h-[92px] lg:h-auto lg:min-h-[180px] lg:flex-1 flex gap-2" role="img" aria-label={`Collected per month: ${view.series.map((s) => `${monthLabel(s.month, { month: "short" })} ${formatRs(s.collected)} of ${formatRs(s.total)}`).join(", ")}`}>
                         {view.series.map((s, i) => {
                             const on = s.month === month;
+                            // outline = that month's total, fill = what was really paid
                             const target = empty || loading ? 0.35 : s.total / view.maxTotal;
-                            const fill = s.total ? s.collected / s.total : 0;
+                            const fill = s.total ? Math.min(1, s.collected / s.total) : 0;
                             return (
                                 <button
                                     key={s.month}
@@ -251,7 +253,7 @@ export default function HomePage() {
                                             style={{ height: `${Math.max(target * 100, 8)}%` }}
                                         >
                                             <div
-                                                className={`grow-bar w-full rounded-[8.5px] ${on && !empty ? "bg-[#4ADE80]" : "bg-[#2E2E2C]"}`}
+                                                className={`grow-bar w-full rounded-[8.5px] ${on ? "bg-[#4ADE80]" : "bg-[#4ADE80]/30"}`}
                                                 style={{ height: `${fill * 100}%`, animationDelay: `${250 + i * 60}ms` }}
                                             />
                                         </div>
