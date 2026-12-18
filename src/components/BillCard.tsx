@@ -102,7 +102,7 @@ export default function BillCard({ view, onCopied }: { view: BillView; onCopied?
                                             {x.title && x.title !== info.label ? ` · ${x.title}` : ""}
                                         </span>
                                         {shown ? (
-                                            <span className="block mt-0.5 text-[17px] font-bold tabular-nums break-words">{shown}</span>
+                                            <span className="selectable block mt-0.5 text-[17px] font-bold tabular-nums break-words">{shown}</span>
                                         ) : (
                                             <span className="block mt-0.5 text-[15px] font-semibold">{x.kind === "cash" ? "Pay in person" : "Ask for details"}</span>
                                         )}

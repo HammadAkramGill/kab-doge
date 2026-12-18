@@ -187,7 +187,12 @@ export default function PaymentsSection({ business, toast }: { business: Busines
                                             </span>
                                             <span className="block text-[13px] text-muted truncate tabular-nums">
                                                 {info.label}
-                                                {m.number ? ` · ${maskedNumber(m.kind, m.number)}` : ""}
+                                                {m.number && (
+                                                    <>
+                                                        {" · "}
+                                                        <span className="selectable">{maskedNumber(m.kind, m.number)}</span>
+                                                    </>
+                                                )}
                                             </span>
                                         </span>
                                     </button>
