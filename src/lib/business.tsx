@@ -1,0 +1,74 @@
+"use client";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import type { User } from "@supabase/supabase-js";
+import { supabase } from "./supabase";
+
+export type Business = {
+    id: string;
+    owner_id: string;
+    name: string;
+    type: string | null;
+    whatsapp: string | null;
+    language: string;
+    due_day: number;
+    created_at: string;
+};
+
+type BusinessState = {
+    user: User | null;
+    business: Business | null;
+    loading: boolean;
+    /** Reloads the session and business. Resolves with both, so callers can route on the result. */
+    refresh: () => Promise<{ user: User | null; business: Business | null }>;
+};
+
+const BusinessContext = createContext<BusinessState | null>(null);
+
+async function fetchBusiness(userId: string): Promise<Business | null> {
+    const { data } = await supabase.from("businesses").select("*").eq("owner_id", userId).limit(1).maybeSingle();
+    return (data as Business | null) ?? null;
+}
+
+export function BusinessProvider({ children }: { children: React.ReactNode }) {
+    const [user, setUser] = useState<User | null>(null);
+    const [business, setBusiness] = useState<Business | null>(null);
+    const [loading, setLoading] = useState(true);
+
+    const load = useCallback(async (u: User | null) => {
+        const b = u ? await fetchBusiness(u.id) : null;
+        setUser(u);
+        setBusiness(b);
+        setLoading(false);
+        return { user: u, business: b };
+    }, []);
+
+    const refresh = useCallback(async () => {
+        const { data } = await supabase.auth.getSession();
+        return load(data.session?.user ?? null);
+    }, [load]);
+
+    useEffect(() => {
+        // Fires INITIAL_SESSION on subscribe, then SIGNED_IN / SIGNED_OUT / TOKEN_REFRESHED.
+        const { data } = supabase.auth.onAuthStateChange((event, session) => {
+            if (event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
+                setUser(session?.user ?? null);
+                return;
+            }
+            // Supabase warns against awaiting its own calls inside this callback, so defer.
+            setTimeout(() => load(session?.user ?? null), 0);
+        });
+        return () => data.subscription.unsubscribe();
+    }, [load]);
+
+    return (
+        <BusinessContext.Provider value={{ user, business, loading, refresh }}>
+            {children}
+        </BusinessContext.Provider>
+    );
+}
+
+export function useBusiness() {
+    const ctx = useContext(BusinessContext);
+    if (!ctx) throw new Error("useBusiness must be used inside <BusinessProvider>");
+    return ctx;
+}

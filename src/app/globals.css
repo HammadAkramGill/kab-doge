@@ -60,6 +60,18 @@ body {
   animation: grow .8s var(--ease-ios) both;
 }
 
+/* loading: soft breathing logo, no spinner */
+@keyframes soft-pulse {
+  50% {
+    opacity: .45;
+    transform: scale(.94);
+  }
+}
+
+.pulse {
+  animation: soft-pulse 1.6s ease-in-out infinite;
+}
+
 .no-scrollbar {
   scrollbar-width: none;
 }
