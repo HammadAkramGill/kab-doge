@@ -7,19 +7,7 @@ import Splash from "@/components/Splash";
 import { supabase } from "@/lib/supabase";
 import { useBusiness } from "@/lib/business";
 import { normalizePhone } from "@/lib/phone";
-
-const types = [
-    { value: "tuition", label: "Tuition" },
-    { value: "gym", label: "Gym" },
-    { value: "school_van", label: "School van" },
-    { value: "milk", label: "Milk" },
-    { value: "other", label: "Other" },
-];
-
-function ordinal(n: number) {
-    const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
-    return `${n}${s}`;
-}
+import { businessTypes as types, ordinal } from "@/lib/business-types";
 
 const field = "h-14 rounded-[18px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-[#A3A3A0]";
 
