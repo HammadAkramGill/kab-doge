@@ -1,6 +1,9 @@
 import { supabase } from "./supabase";
 import type { Business } from "./business";
 import type { Kind } from "./status";
+import { addMonths, formatRs, monthLabel, monthStart } from "./bills-format";
+
+export { addMonths, formatRs, monthLabel, monthStart };
 
 export type Customer = {
     id: string;
@@ -38,25 +41,6 @@ export function paidViaLabel(v: string | null) {
     return payMethods.find((m) => m.value === v)?.label ?? v ?? "";
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-
-/** First day of the date's month, in local time: "YYYY-MM-01". */
-export function monthStart(date: Date = new Date()) {
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-01`;
-}
-
-/** "YYYY-MM-01" moved by n months (n may be negative). */
-export function addMonths(month: string, n: number) {
-    const [y, m] = month.split("-").map(Number);
-    return monthStart(new Date(y, m - 1 + n, 1));
-}
-
-/** "Dec 2026" */
-export function monthLabel(month: string, opts: Intl.DateTimeFormatOptions = { month: "short", year: "numeric" }) {
-    const [y, m] = month.split("-").map(Number);
-    return new Date(y, m - 1, 1).toLocaleDateString("en-US", opts);
-}
-
 /** Paid, or for a pending bill: late once today is past day `dueDay` of the bill's month, otherwise due. */
 export function billStatus(bill: Pick<Bill, "status" | "month">, dueDay: number, today: Date = new Date()): Kind {
     if (bill.status === "paid") return "paid";
@@ -64,11 +48,6 @@ export function billStatus(bill: Pick<Bill, "status" | "month">, dueDay: number,
     const lastOnTimeDay = new Date(y, m - 1, dueDay); // midnight at the start of the due day
     const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     return todayStart > lastOnTimeDay ? "late" : "due";
-}
-
-/** 3000 → "Rs 3,000" */
-export function formatRs(n: number) {
-    return `Rs ${Math.round(n).toLocaleString("en-US")}`;
 }
 
 /** Creates this month's pending bill for every active customer who doesn't have one yet. */

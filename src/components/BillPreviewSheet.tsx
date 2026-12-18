@@ -1,0 +1,121 @@
+"use client";
+import { useState } from "react";
+import { ExternalLink, Link2, MessageCircle } from "lucide-react";
+import Sheet from "./Sheet";
+import BillCard, { type BillMethod } from "./BillCard";
+import { payMethods, type Bill, type Customer } from "@/lib/bills";
+import { billLink, markReminded, reminderMessage, waMessageLink } from "@/lib/reminder";
+import { copyText } from "@/lib/share";
+import type { Business } from "@/lib/business";
+
+type Props = {
+    bill: Bill;
+    customer: Customer;
+    business: Business;
+    methods: BillMethod[];
+    onClose: () => void;
+    onMarkPaid: (bill: Bill, via: string) => Promise<void>;
+    onReminded: (billId: string, at: string) => void;
+    toast: (message: string) => void;
+};
+
+/** The bill exactly as the customer sees it, with the owner's actions under it. */
+export default function BillPreviewSheet({ bill, customer, business, methods, onClose, onMarkPaid, onReminded, toast }: Props) {
+    const [via, setVia] = useState("cash");
+    const [paying, setPaying] = useState(false);
+    const wa = waMessageLink(customer.phone, reminderMessage(business, customer, bill));
+
+    function remind() {
+        if (!wa) return;
+        window.open(wa, "_blank", "noopener,noreferrer");
+        markReminded(bill.id)
+            .then((at) => {
+                onReminded(bill.id, at);
+                toast("Reminder sent");
+            })
+            .catch(() => toast("Sent, but couldn't save it. Check your internet."));
+    }
+
+    return (
+        <Sheet title="Bill" subtitle="What your customer sees" onClose={onClose}>
+            {() => (
+                <div className="flex flex-col">
+                    <BillCard
+                        view={{
+                            business: { name: business.name, whatsapp: business.whatsapp, due_day: business.due_day, show_qr: !!business.show_qr },
+                            customerName: customer.name,
+                            month: bill.month,
+                            amount: bill.amount,
+                            status: bill.status,
+                            paidAt: bill.paid_at,
+                            paidVia: bill.paid_via,
+                            methods,
+                        }}
+                        onCopied={(ok) => toast(ok ? "Number copied" : "Couldn't copy")}
+                    />
+
+                    {bill.status !== "paid" && (
+                        <div className="mt-4 rounded-[26px] bg-mist p-4">
+                            <p className="text-[13px] font-semibold text-muted">Got the money?</p>
+                            <div className="mt-2 grid grid-cols-4 gap-1.5" role="group" aria-label="Paid with">
+                                {payMethods.map((m) => (
+                                    <button
+                                        key={m.value}
+                                        type="button"
+                                        aria-pressed={via === m.value}
+                                        onClick={() => setVia(m.value)}
+                                        className={`press h-10 rounded-full text-[13px] font-semibold cursor-pointer transition-colors duration-300 ease-ios ${via === m.value ? "bg-ink text-white" : "bg-white text-ink"}`}
+                                    >
+                                        {m.label}
+                                    </button>
+                                ))}
+                            </div>
+                            <button
+                                type="button"
+                                disabled={paying}
+                                onClick={async () => {
+                                    setPaying(true);
+                                    try {
+                                        await onMarkPaid(bill, via);
+                                    } finally {
+                                        setPaying(false);
+                                    }
+                                }}
+                                className="press mt-2.5 h-13 w-full rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:cursor-default"
+                            >
+                                {paying ? "…" : "Mark as paid"}
+                            </button>
+                        </div>
+                    )}
+
+                    <div className="mt-4 flex flex-col gap-2">
+                        {bill.status !== "paid" &&
+                            (wa ? (
+                                <button onClick={remind} className="press h-13 w-full rounded-full bg-[#1FAF5A] text-white text-base font-semibold flex items-center justify-center gap-2 cursor-pointer">
+                                    <MessageCircle size={19} strokeWidth={2} /> Send on WhatsApp
+                                </button>
+                            ) : (
+                                <p className="text-center text-[14px] text-muted py-1">No phone number for {customer.name.split(" ")[0]}, so no WhatsApp.</p>
+                            ))}
+                        <div className="grid grid-cols-2 gap-2">
+                            <button
+                                onClick={async () => toast((await copyText(billLink(bill.token))) ? "Link copied" : "Couldn't copy the link")}
+                                className="press h-12 rounded-full border border-line text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                                <Link2 size={17} strokeWidth={1.9} /> Copy link
+                            </button>
+                            <a
+                                href={`/b/${bill.token}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="press h-12 rounded-full border border-line text-[15px] font-semibold flex items-center justify-center gap-2"
+                            >
+                                <ExternalLink size={17} strokeWidth={1.9} /> Open as customer
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </Sheet>
+    );
+}
