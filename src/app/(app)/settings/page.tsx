@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import BusinessSection from "@/components/settings/BusinessSection";
 import ReminderSection from "@/components/settings/ReminderSection";
 import PaymentsSection from "@/components/settings/PaymentsSection";
@@ -53,25 +53,78 @@ export default function SettingsPage() {
         };
     }, [business?.id]);
 
-    function jumpTo(e: React.MouseEvent, id: string) {
+    const content = useRef<HTMLDivElement>(null);
+    const stopJump = useRef<() => void>(() => {});
+
+    // Scrolls so the section's top sits just under the page edge. Sections above may still be
+    // loading and growing, so this is re-aimed whenever the content changes size.
+    const aim = useCallback((id: string, smooth: boolean) => {
         const el = document.getElementById(id);
         if (!el) return;
+        const offset = window.matchMedia("(min-width: 1024px)").matches ? 40 : 16;
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        const top = Math.max(0, Math.min(el.getBoundingClientRect().top + window.scrollY - offset, max));
+        if (Math.abs(top - window.scrollY) < 2) return;
+        window.scrollTo({ top, behavior: smooth ? "smooth" : "auto" });
+    }, []);
+
+    const jump = useCallback(
+        (id: string, smooth: boolean) => {
+            stopJump.current();
+            setActive(id); // highlight at once, whatever the page is still doing
+            jumping.current = id;
+            history.replaceState(null, "", `#${id}`);
+            const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            // wait a frame so anything that just rendered has its size
+            const frame = requestAnimationFrame(() => aim(id, smooth && !reduce));
+
+            let first = true;
+            const resized = new ResizeObserver(() => {
+                if (first) return void (first = false); // fires once on observe
+                aim(id, false);
+                settle();
+            });
+            if (content.current) resized.observe(content.current);
+
+            // hand the highlight back to scrolling once the page has been still for a moment
+            let quiet = 0;
+            const settle = () => {
+                window.clearTimeout(quiet);
+                quiet = window.setTimeout(stop, 400);
+            };
+            const cap = window.setTimeout(stop, 3000);
+            window.addEventListener("scroll", settle, { passive: true });
+            settle();
+            function stop() {
+                cancelAnimationFrame(frame);
+                resized.disconnect();
+                window.clearTimeout(quiet);
+                window.clearTimeout(cap);
+                window.removeEventListener("scroll", settle);
+                if (jumping.current === id) jumping.current = null;
+                stopJump.current = () => {};
+            }
+            stopJump.current = stop;
+        },
+        [aim],
+    );
+
+    function jumpTo(e: React.MouseEvent, id: string) {
+        if (!document.getElementById(id)) return;
         e.preventDefault();
-        setActive(id);
-        jumping.current = id;
-        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-        history.replaceState(null, "", `#${id}`);
-        // hand the highlight back to scrolling once the page stops moving
-        let timer = window.setTimeout(done, 1200);
-        function done() {
-            window.clearTimeout(timer);
-            window.removeEventListener("scrollend", done);
-            jumping.current = null;
-        }
-        window.addEventListener("scrollend", done, { once: true });
-        if (reduce) timer = window.setTimeout(done, 50);
+        jump(id, true);
     }
+
+    // /settings#account opened directly: go there once the page is in
+    useEffect(() => {
+        if (!business?.id) return;
+        const id = decodeURIComponent(window.location.hash.slice(1));
+        if (!id || !document.getElementById(id)?.hasAttribute("data-section")) return;
+        const frame = requestAnimationFrame(() => jump(id, false));
+        return () => cancelAnimationFrame(frame);
+    }, [business?.id, jump]);
+
+    useEffect(() => () => stopJump.current(), []);
 
     if (!business) return null;
 
@@ -98,7 +151,7 @@ export default function SettingsPage() {
                     ))}
                 </nav>
 
-                <div className="in flex flex-col gap-4 lg:gap-6 min-w-0" style={{ animationDelay: "60ms" }}>
+                <div ref={content} className="in flex flex-col gap-4 lg:gap-6 min-w-0" style={{ animationDelay: "60ms" }}>
                     <BusinessSection business={business} toast={show} />
                     <TypeSection key={business.type ?? ""} business={business} toast={show} />
                     <PaymentsSection business={business} toast={show} />
