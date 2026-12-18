@@ -197,8 +197,9 @@ export async function ensureBills(business: Biz, today: Date = new Date()) {
     // gym: no new bill while an earlier one is still unpaid
     let open = new Set<string>();
     if (t.billing === "period") {
-        const { data } = await supabase.from("bills").select("customer_id").eq("business_id", business.id).eq("status", "pending");
-        open = new Set((data ?? []).map((b: { customer_id: string }) => b.customer_id));
+        const { data } = await supabase.from("bills").select("customer_id, breakdown").eq("business_id", business.id).eq("status", "pending");
+        // an imported opening balance is old money, not a renewal: it doesn't hold the next one back
+        open = new Set(((data ?? []) as { customer_id: string; breakdown: Breakdown | null }[]).filter((b) => !b.breakdown?.opening_balance).map((b) => b.customer_id));
     }
 
     const rows: Record<string, unknown>[] = [];
@@ -303,8 +304,8 @@ async function syncKhata(business: Biz, list: Customer[], ctx: Ctx) {
             }
             // charges added to the bill stay on top of the milk
             const p = withExtras(planned, have.extras ?? []);
-            // a paid or finished khata stays as it is
-            if (have.status === "paid" || have.breakdown?.final) continue;
+            // a paid or finished khata stays as it is, and so does an imported opening balance
+            if (have.status === "paid" || have.breakdown?.final || have.breakdown?.opening_balance) continue;
             if (p.breakdown.final && (c.credit ?? 0) > 0) {
                 // settled: the advance comes off now that the month's total is known
                 const row = withCredit(p, c.credit ?? 0);
@@ -335,7 +336,8 @@ export async function refreshKhata(business: Biz, c: Customer, month: string) {
     const logged = new Map(((dels ?? []) as { day: string; qty: number }[]).map((d) => [d.day, Number(d.qty)]));
     const planned = planBill(c, month, ctx, logged);
     const p = planned && bill ? withExtras(planned, (bill.extras as Extra[] | null) ?? []) : planned;
-    if (!p || !bill || bill.status === "paid" || (bill.breakdown as Breakdown | null)?.final) return p;
+    const bd = bill?.breakdown as Breakdown | null | undefined;
+    if (!p || !bill || bill.status === "paid" || bd?.final || bd?.opening_balance) return p;
     await supabase.from("bills").update({ amount: p.amount, breakdown: p.breakdown, discount: p.discount ?? 0 }).eq("id", bill.id);
     return p;
 }

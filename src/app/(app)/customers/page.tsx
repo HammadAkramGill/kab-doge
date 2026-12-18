@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Search } from "lucide-react";
+import { FileUp, Plus, Search } from "lucide-react";
 import CustomerSheet from "@/components/CustomerSheet";
 import StatusPill from "@/components/StatusPill";
 import Toast, { type ToastData } from "@/components/Toast";
@@ -115,6 +115,9 @@ function EmptyState() {
             >
                 <Plus size={18} strokeWidth={2.2} /> Add your first {t.person.toLowerCase()}
             </Link>
+            <Link href="/customers/import" className="press mt-2 h-11 px-5 rounded-full text-[15px] font-semibold text-muted flex items-center gap-2">
+                <FileUp size={17} strokeWidth={2} /> Or import a list
+            </Link>
         </div>
     );
 }
@@ -177,6 +180,17 @@ export default function CustomersPage() {
         router.replace("/customers", { scroll: false });
         const raf = requestAnimationFrame(() => setSelectedId(id));
         return () => cancelAnimationFrame(raf);
+    }, [router]);
+
+    // /customers?imported=42 after an import
+    useEffect(() => {
+        const n = Number(new URLSearchParams(window.location.search).get("imported"));
+        if (!n) return;
+        router.replace("/customers", { scroll: false });
+        const raf = requestAnimationFrame(() => showToast(`${n} ${n === 1 ? t.person.toLowerCase() : t.people.toLowerCase()} imported`));
+        return () => cancelAnimationFrame(raf);
+        // once, on arrival
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [router]);
 
     // /customers?added=<id> after saving a new customer: highlight that row for a moment
@@ -307,6 +321,12 @@ export default function CustomersPage() {
                 {customers && customers.length > 0 && (
                     <span className="text-[17px] font-semibold text-muted tabular-nums">{customers.length}</span>
                 )}
+                <Link
+                    href="/customers/import"
+                    className="press self-center ml-auto h-10 pl-3.5 pr-4 rounded-full border border-line text-[14px] font-semibold flex items-center gap-1.5"
+                >
+                    <FileUp size={16} strokeWidth={2} /> Import
+                </Link>
             </header>
 
             {error && (
