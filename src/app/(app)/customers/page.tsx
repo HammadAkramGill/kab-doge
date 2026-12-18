@@ -440,7 +440,6 @@ export default function CustomersPage() {
                     onReverse={reversePaid}
                     onConfirmClaim={onConfirmClaim}
                     onRejectClaim={onRejectClaim}
-                    onCopied={(ok) => showToast(ok ? "TID copied" : "Couldn't copy")}
                     onDeleted={onDeleted}
                 />
             )}

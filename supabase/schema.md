@@ -74,7 +74,7 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
   - `paid` → **Paid**
   - `pending`, today past the due date → **Late**
   - `pending`, otherwise → **Due**
-- **Payment claims** (`claim_*`): the parent's "I've paid" on `/b/[token]`, written by `claim_payment()`. `claim_via` is `cash`, `easypaisa`, `jazzcash` or `bank`; `claim_ref` the transaction id (TID); `claim_note` a note; `claim_proof` the screenshot's path in the `proofs` bucket (`<token>/<timestamp>.<ext>`). The owner then either confirms (`status` → `paid`, `paid_at` = `claimed_at`, `paid_via` = `claim_via`) or answers "Not received" (`claim_rejected_at` = now). A new claim clears `claim_rejected_at`.
+- **Payment claims** (`claim_*`): the parent's "I've paid" on `/b/[token]`, written by `claim_payment()`. `claim_via` is `cash`, `easypaisa`, `jazzcash` or `bank`; `claim_ref` is no longer asked for (the app sends null); `claim_note` a note; `claim_proof` the screenshot's path in the `proofs` bucket (`<token>/<timestamp>.<ext>`), required by the app unless the method is cash. The owner then either confirms (`status` → `paid`, `paid_at` = `claimed_at`, `paid_via` = `claim_via`) or answers "Not received" (`claim_rejected_at` = now). A new claim clears `claim_rejected_at`.
 - **`reversed_at`** is set by "Reverse payment", for a payment marked by mistake after the 5-second Undo has gone. The bill goes back to `pending` with `paid_at` and `paid_via` cleared, and `reversed_at` records when. Just now shows it as "Reversed". It stays set if the bill is paid again later.
 - **`token`** is a random 10-character id used for the public parent page `/b/[token]`.
 
@@ -101,7 +101,7 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 - `security definer`, callable by `anon`.
 - Returns one JSON object for the bill whose `token = t`, or `null`:
   `{ bill: { month, amount, status, paid_at, paid_via, created_at, claimed_at, claim_via, claim_rejected_at }, customer: { name }, business: { name, whatsapp, due_day, show_qr }, methods: [{ kind, title, number, is_default, qr_url }] }`, default method first.
-- No ids, no customer phone numbers, and not the claim's TID, note or screenshot.
+- No ids, no customer phone numbers, and not the claim's note or screenshot.
 - Definition: [public_bill.sql](public_bill.sql).
 - Used by the public parent page `/b/[token]`.
 

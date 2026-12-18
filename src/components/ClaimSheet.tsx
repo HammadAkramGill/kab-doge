@@ -1,6 +1,6 @@
 "use client";
-import { useRef, useState } from "react";
-import { ImagePlus, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ImagePlus, RefreshCw } from "lucide-react";
 import Sheet from "./Sheet";
 import type { BillMethod } from "./BillCard";
 import { supabase } from "@/lib/supabase";
@@ -14,9 +14,7 @@ function newProofPath(token: string, file: File) {
     return `${token}/${Date.now()}.${PROOF_TYPES[file.type]}`;
 }
 
-const field = "h-12 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-[#A3A3A0]";
-
-export type SentClaim = { via: string; ref: string | null };
+export type SentClaim = { via: string };
 
 type Props = {
     token: string;
@@ -26,24 +24,33 @@ type Props = {
     onSent: (claim: SentClaim) => void;
 };
 
-/** The methods the business takes, in its order; all four if it hasn't listed any. */
+/** The ways the business takes, default first; all four if it hasn't listed any. */
 function claimChoices(methods: BillMethod[]) {
-    const kinds = [...new Set(methods.map((m) => m.kind))];
+    const kinds = [...new Set([...methods].sort((a, b) => Number(b.is_default) - Number(a.is_default)).map((m) => m.kind))];
     const listed = payMethods.filter((p) => kinds.includes(p.value));
     return listed.length ? [...listed].sort((a, b) => kinds.indexOf(a.value) - kinds.indexOf(b.value)) : [...payMethods];
 }
 
-/** "How did you pay?": method, transaction id, optional screenshot and note → claim_payment. */
+/** "How did you pay?": method, a screenshot of the payment (not for cash), an optional note → claim_payment. */
 export default function ClaimSheet({ token, businessName, methods, onClose, onSent }: Props) {
     const choices = claimChoices(methods);
     const [via, setVia] = useState<string>(choices[0].value);
-    const [ref, setRef] = useState("");
     const [note, setNote] = useState("");
     const [proof, setProof] = useState<File | null>(null);
+    const [preview, setPreview] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const fileInput = useRef<HTMLInputElement>(null);
     const cash = via === "cash";
+
+    // a local preview of the picked screenshot
+    useEffect(() => {
+        if (!proof) return;
+        const url = URL.createObjectURL(proof);
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- the URL has to be made and revoked with the file
+        setPreview(url);
+        return () => URL.revokeObjectURL(url);
+    }, [proof]);
 
     function pick(e: React.ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0];
@@ -58,8 +65,7 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
     async function send(e: React.FormEvent, close: () => void) {
         e.preventDefault();
         if (busy) return;
-        const tid = ref.trim();
-        if (!cash && !tid) return setError("Add the transaction ID (TID) from your payment message.");
+        if (!cash && !proof) return setError("Add a screenshot of the payment, so they can find it.");
         setBusy(true);
         setError("");
         try {
@@ -67,22 +73,16 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
             if (proof) {
                 proofPath = newProofPath(token, proof);
                 const up = await supabase.storage.from("proofs").upload(proofPath, proof, { contentType: proof.type });
-                if (up.error) return setError("Couldn't upload the screenshot. Try again, or send without it.");
+                if (up.error) return setError("Couldn't upload the screenshot. Check your internet and try again.");
             }
-            const { error: rpcError } = await supabase.rpc("claim_payment", {
-                t: token,
-                via,
-                ref: tid || null,
-                note: note.trim() || null,
-                proof: proofPath,
-            });
+            const { error: rpcError } = await supabase.rpc("claim_payment", { t: token, via, ref: null, note: note.trim() || null, proof: proofPath });
             if (rpcError) {
                 const msg = rpcError.message.toLowerCase();
-                if (msg.includes("paid")) return setError(`This bill is already paid. Refresh the page to see it.`);
+                if (msg.includes("already paid")) return setError("This bill is already paid. Refresh the page to see it.");
                 if (msg.includes("not found") || msg.includes("invalid")) return setError("This bill link isn't valid any more. Ask for a new one.");
                 return setError("Couldn't send it. Check your internet and try again.");
             }
-            onSent({ via, ref: tid || null });
+            onSent({ via });
             close();
         } catch {
             setError("Can't reach the server. Check your internet and try again.");
@@ -103,7 +103,10 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
                                     key={m.value}
                                     type="button"
                                     aria-pressed={on}
-                                    onClick={() => setVia(m.value)}
+                                    onClick={() => {
+                                        setVia(m.value);
+                                        setError("");
+                                    }}
                                     className={`press h-11 px-1 rounded-full text-[14px] font-semibold truncate cursor-pointer transition-colors duration-300 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`}
                                 >
                                     {m.label}
@@ -112,46 +115,37 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
                         })}
                     </div>
 
-                    <label className="block">
-                        <span className="block text-[14px] font-semibold">
-                            Transaction ID (TID){cash && <span className="font-normal text-muted"> · optional</span>}
-                        </span>
-                        <input
-                            value={ref}
-                            onChange={(e) => setRef(e.target.value)}
-                            maxLength={40}
-                            autoComplete="off"
-                            inputMode="text"
-                            placeholder={cash ? "Not needed for cash" : "e.g. 4417 2301 0439"}
-                            className={`${field} mt-1.5 tabular-nums`}
-                        />
-                    </label>
-
                     <div>
                         <span className="block text-[14px] font-semibold">
-                            Screenshot <span className="font-normal text-muted">· optional</span>
+                            Screenshot of the payment
+                            {cash && <span className="font-normal text-muted"> · optional for cash</span>}
                         </span>
-                        {proof ? (
-                            <div className="mt-1.5 h-12 rounded-[16px] bg-mint pl-4 pr-1.5 flex items-center gap-2">
-                                <span className="flex-1 min-w-0 truncate text-[14px] font-semibold text-paid">{proof.name}</span>
-                                <button
-                                    type="button"
-                                    onClick={() => setProof(null)}
-                                    aria-label="Remove screenshot"
-                                    className="press size-9 rounded-full bg-white flex items-center justify-center cursor-pointer"
-                                >
-                                    <X size={16} strokeWidth={2} />
-                                </button>
-                            </div>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={() => fileInput.current?.click()}
-                                className="press mt-1.5 h-12 w-full rounded-[16px] border-2 border-dashed border-line text-[15px] font-semibold text-muted flex items-center justify-center gap-2 cursor-pointer"
-                            >
-                                <ImagePlus size={18} strokeWidth={1.9} /> Add screenshot
-                            </button>
-                        )}
+                        <button
+                            type="button"
+                            onClick={() => fileInput.current?.click()}
+                            aria-label={proof ? "Change the screenshot" : "Add screenshot of the payment"}
+                            className={`press relative mt-1.5 w-full rounded-[22px] overflow-hidden flex items-center justify-center cursor-pointer ${
+                                proof && preview ? "h-56 bg-mist" : "h-36 border-2 border-dashed border-line text-muted"
+                            }`}
+                        >
+                            {proof && preview ? (
+                                <>
+                                    {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the picked file */}
+                                    <img src={preview} alt="Your payment screenshot" className="size-full object-contain p-2" />
+                                    <span className="absolute bottom-2.5 right-2.5 h-9 px-3.5 rounded-full bg-white text-ink text-[13px] font-semibold flex items-center gap-1.5 shadow-sm">
+                                        <RefreshCw size={14} strokeWidth={2} /> Change
+                                    </span>
+                                </>
+                            ) : (
+                                <span className="flex flex-col items-center gap-2">
+                                    <span className="size-12 rounded-full bg-mist flex items-center justify-center text-ink">
+                                        <ImagePlus size={22} strokeWidth={1.9} />
+                                    </span>
+                                    <span className="text-[15px] font-semibold text-ink">Add screenshot of the payment</span>
+                                    <span className="text-[13px]">From your Easypaisa, JazzCash or bank app</span>
+                                </span>
+                            )}
+                        </button>
                         <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={pick} />
                     </div>
 
@@ -162,19 +156,15 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
                         <input
                             value={note}
                             onChange={(e) => setNote(e.target.value)}
-                            maxLength={200}
-                            placeholder="e.g. Paid from my husband's account"
-                            className={`${field} mt-1.5`}
+                            maxLength={120}
+                            placeholder="e.g. Paid from my brother's account"
+                            className="mt-1.5 h-12 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-[#A3A3A0]"
                         />
                     </label>
 
                     {error && <p role="alert" className="text-sm font-medium text-late">{error}</p>}
 
-                    <button
-                        type="submit"
-                        disabled={busy}
-                        className="press h-14 w-full rounded-full bg-[#1FAF5A] text-white text-base font-semibold px-5 cursor-pointer disabled:cursor-default"
-                    >
+                    <button type="submit" disabled={busy} className="press h-14 w-full rounded-full bg-[#1FAF5A] text-white text-base font-semibold px-5 cursor-pointer disabled:cursor-default">
                         <span className="block truncate">{busy ? "Sending…" : `Send to ${businessName}`}</span>
                     </button>
                 </form>

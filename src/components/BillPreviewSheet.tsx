@@ -85,7 +85,7 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
 
                     {claim && (
                         <div className="mt-4">
-                            <ClaimCard bill={bill} onConfirm={onConfirmClaim} onReject={onRejectClaim} onCopied={(ok) => toast(ok ? "TID copied" : "Couldn't copy")} />
+                            <ClaimCard bill={bill} onConfirm={onConfirmClaim} onReject={onRejectClaim} />
                         </div>
                     )}
 

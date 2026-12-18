@@ -1,17 +1,17 @@
 "use client";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Copy, X } from "lucide-react";
+import { Check, ImageOff, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { paidViaLabel, timeAgo, type Bill } from "@/lib/bills";
-import { copyText } from "@/lib/share";
 
 type Props = {
     bill: Bill;
     /** resolve true once saved; the page shows the toast */
     onConfirm: (bill: Bill) => Promise<boolean>;
     onReject: (bill: Bill) => Promise<boolean>;
-    onCopied?: (ok: boolean) => void;
+    /** the Verify page: the screenshot as large as the screen allows */
+    bigProof?: boolean;
 };
 
 /** A signed link to the parent's screenshot in the private "proofs" bucket (owner only). */
@@ -32,8 +32,8 @@ function useProofUrl(path: string | null) {
     return url?.path === path ? { loading: false, url: url.url } : { loading: true, url: null };
 }
 
-/** The parent's "I've paid": method, TID, note, time, screenshot, and Confirm paid / Not received. */
-export default function ClaimCard({ bill, onConfirm, onReject, onCopied }: Props) {
+/** The parent's "I've paid": method, time, screenshot, note, and Confirm paid / Not received. */
+export default function ClaimCard({ bill, onConfirm, onReject, bigProof }: Props) {
     const [busy, setBusy] = useState<"confirm" | "reject" | null>(null);
     const [full, setFull] = useState(false);
     const proof = useProofUrl(bill.claim_proof);
@@ -48,7 +48,6 @@ export default function ClaimCard({ bill, onConfirm, onReject, onCopied }: Props
         }
     }
 
-    const row = "py-2.5 border-t border-ink/10 first:border-t-0";
 
     return (
         <div className="rounded-[26px] bg-sky p-4 lg:p-5">
@@ -57,34 +56,12 @@ export default function ClaimCard({ bill, onConfirm, onReject, onCopied }: Props
                 <span className="font-normal text-ink/60"> · {bill.claimed_at ? timeAgo(bill.claimed_at) : ""}</span>
             </p>
 
-            <dl className="mt-2 rounded-[18px] bg-white px-4 py-1 text-[14px]">
-                <div className={row}>
-                    <dt className="text-[12px] font-semibold text-muted">Transaction ID (TID)</dt>
-                    <dd className="mt-0.5 flex items-center justify-between gap-2">
-                        {bill.claim_ref ? (
-                            <>
-                                <span className="selectable min-w-0 text-[17px] font-bold tabular-nums break-all">{bill.claim_ref}</span>
-                                <button
-                                    type="button"
-                                    onClick={async () => onCopied?.(await copyText(bill.claim_ref!))}
-                                    aria-label="Copy transaction ID"
-                                    className="press shrink-0 h-8 px-3 rounded-full bg-mist text-[13px] font-semibold flex items-center gap-1 cursor-pointer"
-                                >
-                                    <Copy size={13} strokeWidth={2} /> Copy
-                                </button>
-                            </>
-                        ) : (
-                            <span className="text-muted">None given</span>
-                        )}
-                    </dd>
-                </div>
-                {bill.claim_note && (
-                    <div className={row}>
-                        <dt className="text-[12px] font-semibold text-muted">Note</dt>
-                        <dd className="selectable mt-0.5 break-words">{bill.claim_note}</dd>
-                    </div>
-                )}
-            </dl>
+            {bill.claim_note && (
+                <p className="selectable mt-2 rounded-[18px] bg-white px-4 py-3 text-[14px] break-words">
+                    <span className="block text-[12px] font-semibold text-muted">Note</span>
+                    {bill.claim_note}
+                </p>
+            )}
 
             {bill.claim_proof && (
                 <button
@@ -92,7 +69,7 @@ export default function ClaimCard({ bill, onConfirm, onReject, onCopied }: Props
                     onClick={() => proof.url && setFull(true)}
                     disabled={!proof.url}
                     aria-label="View the screenshot full size"
-                    className="press mt-2 w-full h-40 rounded-[18px] bg-white overflow-hidden flex items-center justify-center cursor-zoom-in disabled:cursor-default"
+                    className={`press mt-2 w-full ${bigProof ? "h-[min(56dvh,520px)]" : "h-56"} rounded-[18px] bg-white overflow-hidden flex items-center justify-center cursor-zoom-in disabled:cursor-default`}
                 >
                     {proof.url ? (
                         // eslint-disable-next-line @next/next/no-img-element -- signed URL from private storage
@@ -103,6 +80,12 @@ export default function ClaimCard({ bill, onConfirm, onReject, onCopied }: Props
                         </span>
                     )}
                 </button>
+            )}
+
+            {!bill.claim_proof && (
+                <p className="mt-2 rounded-[18px] bg-white px-4 py-3 text-[14px] text-muted flex items-center gap-2">
+                    <ImageOff size={16} strokeWidth={1.9} /> No screenshot{bill.claim_via === "cash" ? " · paid in cash" : ""}
+                </p>
             )}
 
             <button

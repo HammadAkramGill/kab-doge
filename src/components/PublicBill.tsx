@@ -16,8 +16,6 @@ export default function PublicBill({ view: initial, token }: { view: BillView; t
     const { toast, show, clear } = useToast();
     const [view, setView] = useState(initial);
     const [claiming, setClaiming] = useState(false);
-    // only known right after sending: public_bill doesn't return the transaction id
-    const [sentRef, setSentRef] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     // the bill's PNG, fetched ahead so "Save bill" can open the share sheet straight from the tap
     const image = useRef<Promise<Blob> | null>(null);
@@ -52,14 +50,12 @@ export default function PublicBill({ view: initial, token }: { view: BillView; t
         [
             `Assalam o Alaikum, I've paid ${who}'s ${monthLabel(view.month, { month: "long", year: "numeric" })} fee of ${formatRs(view.amount)}`,
             view.claimVia ? ` via ${paidViaLabel(view.claimVia)}` : "",
-            ".",
-            sentRef ? ` TID: ${sentRef}` : "",
+            ". I've sent the screenshot on the bill page.",
         ].join(""),
     );
 
     function onSent(claim: SentClaim) {
         setView((v) => ({ ...v, claimedAt: new Date().toISOString(), claimVia: claim.via, claimRejectedAt: null }));
-        setSentRef(claim.ref);
         show(`Sent to ${view.business.name}`);
     }
     const tel = telLink(view.business.whatsapp);

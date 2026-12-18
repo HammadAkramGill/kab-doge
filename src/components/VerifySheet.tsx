@@ -14,12 +14,11 @@ type Props = {
     billById: (id: string) => Bill | undefined;
     onConfirm: (bill: Bill) => Promise<boolean>;
     onReject: (bill: Bill) => Promise<boolean>;
-    onCopied: (ok: boolean) => void;
     onClose: () => void;
 };
 
 /** Parents' "I've paid" claims, one at a time: Confirm paid or Not received, then the next. */
-export default function VerifySheet({ items: initial, billById, onConfirm, onReject, onCopied, onClose }: Props) {
+export default function VerifySheet({ items: initial, billById, onConfirm, onReject, onClose }: Props) {
     // fixed for the whole run, so answering one doesn't reshuffle the rest
     const [items] = useState(initial);
     const [index, setIndex] = useState(0);
@@ -76,7 +75,7 @@ export default function VerifySheet({ items: initial, billById, onConfirm, onRej
                         </div>
 
                         <div className="mt-4">
-                            <ClaimCard bill={bill} onConfirm={(b) => answer(onConfirm, b)} onReject={(b) => answer(onReject, b)} onCopied={onCopied} />
+                            <ClaimCard bill={bill} onConfirm={(b) => answer(onConfirm, b)} onReject={(b) => answer(onReject, b)} />
                         </div>
 
                         {items.length > 1 && (

@@ -435,7 +435,6 @@ export default function HomePage() {
                     onReverse={onReverse}
                     onConfirmClaim={onConfirmClaim}
                     onRejectClaim={onRejectClaim}
-                    onCopied={(ok) => show(ok ? "TID copied" : "Couldn't copy")}
                     onDeleted={(id) => {
                         setSelectedId(null);
                         removeCustomer(id);
@@ -471,7 +470,6 @@ export default function HomePage() {
                     billById={(id) => bills.find((b) => b.id === id)}
                     onConfirm={onConfirmClaim}
                     onReject={onRejectClaim}
-                    onCopied={(ok) => show(ok ? "TID copied" : "Couldn't copy")}
                     onClose={() => setVerifying(false)}
                 />
             )}
