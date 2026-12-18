@@ -155,7 +155,7 @@ One row per event, for the notifications page, the bell and Home's "Just now". O
 - **`kind`** is one of `claimed`, `paid`, `verified`, `rejected`, `reminded`, `reversed`, `customer_added`, `customer_edited`, `customer_stopped`, `customer_deleted`.
 - **`title`** is the customer's name, copied, so the row still reads right after the customer is renamed or deleted. **`amount`** is the bill amount (the monthly fee for customer events).
 - **`meta`** holds extra detail, e.g. `{ "via": "easypaisa" }` for paid, verified, rejected and reversed.
-- **Who writes it:** `claimed` rows come from `claim_payment` itself. Every other kind is written by the owner app, right after the action succeeds (`logActivity` in `src/lib/activity.ts`). `bill_id` and `customer_id` are null for `customer_deleted`.
+- **Who writes it:** `claimed` rows come from `claim_payment` itself. Every other kind is written by the owner app, right after the action succeeds (`logActivity` in `src/lib/activity.ts`). `bill_id` and `customer_id` are null for `customer_deleted`. If claims stop appearing in the bell, the older `claim_payment` from payment_claims.sql has replaced this one: run [claim_activity_fix.sql](claim_activity_fix.sql).
 - **`read_at`** is null until the owner opens or clears it; the bell counts unread rows.
 - Definition: [activity.sql](activity.sql).
 - The app logs each event once: a second identical kind for the same bill within 10 seconds is skipped. [dedupe_activity.sql](dedupe_activity.sql) removes such duplicates logged before that.

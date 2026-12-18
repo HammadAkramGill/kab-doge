@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Toast from "@/components/Toast";
 import { supabase } from "./supabase";
@@ -50,6 +50,9 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     const [read, setRead] = useState<{ ids: Set<string>; allBefore: string | null }>({ ids: new Set(), allBefore: null });
     const { toast, show, clear } = useToast();
 
+    // the newest activity row already seen, and the claim count, so a fetch can tell what's new
+    const seen = useRef<{ newest: string | null; claims: number | null }>({ newest: null, claims: null });
+
     const load = useCallback(async () => {
         if (!business) return;
         const [c, u, l] = await Promise.all([
@@ -63,10 +66,54 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
             supabase.from("activity").select("id", { count: "exact", head: true }).eq("business_id", business.id).is("read_at", null),
             supabase.from("activity").select("*").eq("business_id", business.id).order("created_at", { ascending: false }).limit(6),
         ]);
-        if (!c.error) setClaims(c.count ?? 0);
         if (!u.error) setUnread(u.count ?? 0);
-        if (!l.error) setLatest(l.data as Activity[]);
-    }, [business]);
+        let changed = false;
+        let moreClaims = false;
+        if (!c.error) {
+            const n = c.count ?? 0;
+            if (seen.current.claims !== null && n !== seen.current.claims) changed = true;
+            if (seen.current.claims !== null && n > seen.current.claims) moreClaims = true;
+            seen.current.claims = n;
+            setClaims(n);
+        }
+        if (!l.error) {
+            const rows = l.data as Activity[];
+            const before = seen.current.newest;
+            if (before !== null) {
+                const fresh = rows.filter((r) => r.created_at > before);
+                if (fresh.length) changed = true;
+                // parents' new claims, however they arrived (realtime, polling, coming back to the tab)
+                const claim = fresh.find((r) => r.kind === "claimed");
+                if (claim) {
+                    moreClaims = false;
+                    const more = fresh.filter((r) => r.kind === "claimed").length - 1;
+                    show(`New payment to verify – ${claim.title}${more > 0 ? ` and ${more} more` : ""}`, { label: "Review", onClick: () => router.push("/verify") });
+                }
+            }
+            seen.current.newest = rows[0]?.created_at ?? before ?? "";
+            setLatest(rows);
+        }
+        // more claims but no "claimed" row (an older claim_payment that doesn't log): name the newest one
+        if (moreClaims) {
+            const { data } = await supabase
+                .from("bills")
+                .select("customers(name)")
+                .eq("business_id", business.id)
+                .eq("status", "pending")
+                .not("claimed_at", "is", null)
+                .is("claim_rejected_at", null)
+                .order("claimed_at", { ascending: false })
+                .limit(1);
+            const who = (data?.[0] as { customers?: { name?: string } | null } | undefined)?.customers?.name;
+            show(`New payment to verify${who ? ` – ${who}` : ""}`, { label: "Review", onClick: () => router.push("/verify") });
+        }
+        // Home, Bills and Verify reload their bills only when something actually changed
+        if (changed) setVersion((v) => v + 1);
+    }, [business, router, show]);
+
+    useEffect(() => {
+        seen.current = { newest: null, claims: null };
+    }, [business?.id]);
 
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the fetch returns
@@ -74,13 +121,18 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         const onChange = () => load();
         window.addEventListener(BILLS_EVENT, onChange);
         window.addEventListener(ACTIVITY_EVENT, onChange);
-        // back to the app after a while: parents may have sent payments meanwhile
+        // back to the app: parents may have sent payments meanwhile
         const onVisible = () => document.visibilityState === "visible" && load();
         document.addEventListener("visibilitychange", onVisible);
+        window.addEventListener("focus", onVisible);
+        // never rely on realtime alone: check every 20 s while the tab is visible
+        const poll = window.setInterval(onVisible, 20_000);
         return () => {
             window.removeEventListener(BILLS_EVENT, onChange);
             window.removeEventListener(ACTIVITY_EVENT, onChange);
             document.removeEventListener("visibilitychange", onVisible);
+            window.removeEventListener("focus", onVisible);
+            window.clearInterval(poll);
         };
     }, [load]);
 
@@ -89,27 +141,38 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         if (business) cleanupOldProofs(business).catch(() => {});
     }, [business]);
 
-    // new rows as they happen; a parent's claim also gets a toast and refreshes the pages
+    // realtime needs the signed-in token, so subscribe only once the session is in, and again
+    // whenever it's refreshed (a channel joined with an old token stops getting rows)
+    const [authTick, setAuthTick] = useState(0);
+    useEffect(() => {
+        const { data } = supabase.auth.onAuthStateChange((event) => {
+            if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") setAuthTick((n) => n + 1);
+        });
+        return () => data.subscription.unsubscribe();
+    }, []);
+
     useEffect(() => {
         if (!business) return;
-        const channel = supabase
-            .channel(`activity:${business.id}`)
-            .on(
-                "postgres_changes",
-                { event: "INSERT", schema: "public", table: "activity", filter: `business_id=eq.${business.id}` },
-                (payload) => {
-                    const row = payload.new as Activity;
-                    load();
-                    if (row.kind !== "claimed") return;
-                    setVersion((v) => v + 1);
-                    show(`New payment to verify – ${row.title}`, { label: "Review", onClick: () => router.push("/verify") });
-                },
-            )
-            .subscribe();
+        let channel: ReturnType<typeof supabase.channel> | null = null;
+        let gone = false;
+        (async () => {
+            const { data } = await supabase.auth.getSession();
+            const token = data.session?.access_token;
+            if (gone || !token) return;
+            await supabase.realtime.setAuth(token);
+            if (gone) return;
+            channel = supabase
+                .channel(`activity:${business.id}:${authTick}`)
+                .on("postgres_changes", { event: "INSERT", schema: "public", table: "activity", filter: `business_id=eq.${business.id}` }, () => load())
+                .subscribe((status, err) => {
+                    if (process.env.NODE_ENV !== "production") console.info("[live] activity channel:", status, err ?? "");
+                });
+        })();
         return () => {
-            supabase.removeChannel(channel);
+            gone = true;
+            if (channel) supabase.removeChannel(channel);
         };
-    }, [business, load, router, show]);
+    }, [business, load, authTick]);
 
     const refresh = useCallback(() => {
         load();
