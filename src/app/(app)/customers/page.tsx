@@ -142,6 +142,14 @@ export default function CustomersPage() {
         load();
     }, [load]);
 
+    // /customers?filter=late (from Home) preselects a chip
+    useEffect(() => {
+        const f = new URLSearchParams(window.location.search).get("filter");
+        if (f !== "paid" && f !== "due" && f !== "late") return;
+        const raf = requestAnimationFrame(() => setFilter(f));
+        return () => cancelAnimationFrame(raf);
+    }, []);
+
     // /customers?added=<id> after saving a new customer: highlight that row for a moment
     useEffect(() => {
         const id = new URLSearchParams(window.location.search).get("added");

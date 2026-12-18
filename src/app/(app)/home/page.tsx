@@ -1,30 +1,17 @@
+"use client";
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { TriangleAlert, Clock, Check, Plus, MessageCircle, Link2 } from "lucide-react";
 import Logo from "@/components/Logo";
-import BusinessName from "@/components/BusinessName";
-import { kindStyle, type Kind } from "@/lib/status";
-import { Bell, ChevronDown, TriangleAlert, Clock, Check, Plus, MessageCircle, Link2 } from "lucide-react";
-
-const months = [["Jul", 78], ["Aug", 84], ["Sep", 81], ["Oct", 87], ["Nov", 90], ["Dec", 66]] as const;
-const target = 90;
-
-const needs = [
-    { bg: "bg-coral", Icon: TriangleAlert, color: "text-late", title: "3 late", sub: "Rs 9,000 overdue", cta: "Remind all" },
-    { bg: "bg-butter", Icon: Clock, color: "text-due", title: "5 due this week", sub: "Rs 15,000 coming", cta: "View list" },
-    { bg: "bg-mint", Icon: Check, color: "text-paid", title: "2 paid today", sub: "+ Rs 6,000", cta: "See who" },
-];
-
-const actions = [
-    { bg: "bg-sky", Icon: Plus, label: "Add" },
-    { bg: "bg-mist", Icon: MessageCircle, label: "Remind" },
-    { bg: "bg-mint", Icon: Check, label: "Mark paid" },
-    { bg: "bg-butter", Icon: Link2, label: "Share" },
-];
-
-const activity: { initials: string; name: string; kind: Kind; sub: string; amount: string }[] = [
-    { initials: "ZI", name: "Zainab Iqbal", kind: "paid", sub: "Easypaisa · 2 min ago", amount: "Rs 3,000" },
-    { initials: "SM", name: "Saad Malik", kind: "paid", sub: "Cash · 1 h ago", amount: "Rs 3,000" },
-    { initials: "BK", name: "Bilal Khan", kind: "late", sub: "Reminder sent · 3 h ago", amount: "Rs 3,000" },
-    { initials: "HR", name: "Hina Raza", kind: "due", sub: "Due Fri 20 Dec", amount: "Rs 2,500" },
-];
+import BellButton from "@/components/BellButton";
+import CustomerSheet from "@/components/CustomerSheet";
+import MonthSwitcher from "@/components/MonthSwitcher";
+import PersonRow from "@/components/PersonRow";
+import Toast from "@/components/Toast";
+import { useBills } from "@/lib/useBills";
+import { useToast } from "@/lib/useToast";
+import { type Kind } from "@/lib/status";
+import { billStatus, formatRs, isToday, monthLabel, paidViaLabel, recentMonths, timeAgo, type Bill, type Customer } from "@/lib/bills";
 
 function Dot({ color, text }: { color: string; text: string }) {
     return (
@@ -35,63 +22,233 @@ function Dot({ color, text }: { color: string; text: string }) {
     );
 }
 
+/** 90000 → "Rs 90k", 2500 → "Rs 2.5k" */
+function shortRs(n: number) {
+    if (n < 1000) return formatRs(n);
+    return `Rs ${Number((n / 1000).toFixed(1)).toLocaleString("en-US")}k`;
+}
+
+type Activity = { key: string; at: string; bill: Bill; kind: Kind; sub: string };
+
 export default function HomePage() {
+    const { business, current, customers, customerById, bills, error, loading, reload, patchBill, patchCustomer, markPaid, markPending } = useBills(6);
+    const [month, setMonth] = useState(current);
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [now] = useState(() => new Date());
+    const { toast, show, clear } = useToast();
+    const dueDay = business?.due_day ?? 5;
+
+    const view = useMemo(() => {
+        const inMonth = bills.filter((b) => b.month === month);
+        const total = inMonth.reduce((s, b) => s + b.amount, 0);
+        const collected = inMonth.filter((b) => b.status === "paid").reduce((s, b) => s + b.amount, 0);
+        const by = (k: Kind) => inMonth.filter((b) => billStatus(b, dueDay, now) === k);
+        const late = by("late");
+        const due = by("due");
+        const series = recentMonths(6)
+            .reverse()
+            .map((m) => {
+                const mb = bills.filter((b) => b.month === m);
+                return {
+                    month: m,
+                    total: mb.reduce((s, b) => s + b.amount, 0),
+                    collected: mb.filter((b) => b.status === "paid").reduce((s, b) => s + b.amount, 0),
+                };
+            });
+        return {
+            total,
+            collected,
+            paidCount: inMonth.length - late.length - due.length,
+            late,
+            due,
+            series,
+            maxTotal: Math.max(1, ...series.map((s) => s.total)),
+        };
+    }, [bills, month, dueDay, now]);
+
+    // across every loaded month: the bell, "Paid today" and Just now
+    const allLate = useMemo(() => bills.filter((b) => billStatus(b, dueDay, now) === "late").sort((a, b) => a.month.localeCompare(b.month)), [bills, dueDay, now]);
+    const paidToday = useMemo(
+        () => bills.filter((b) => b.status === "paid" && isToday(b.paid_at, now)).sort((a, b) => b.paid_at!.localeCompare(a.paid_at!)),
+        [bills, now],
+    );
+    const activity = useMemo(() => {
+        const events: Activity[] = [];
+        for (const b of bills) {
+            if (b.status === "paid" && b.paid_at)
+                events.push({ key: `${b.id}-paid`, at: b.paid_at, bill: b, kind: "paid", sub: [paidViaLabel(b.paid_via), timeAgo(b.paid_at, now)].filter(Boolean).join(" · ") });
+            if (b.reminded_at)
+                events.push({ key: `${b.id}-reminded`, at: b.reminded_at, bill: b, kind: billStatus(b, dueDay, now), sub: `Reminder sent · ${timeAgo(b.reminded_at, now)}` });
+        }
+        return events.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5);
+    }, [bills, dueDay, now]);
+
+    const activeCount = (customers ?? []).filter((c) => c.active).length;
+    const empty = customers !== null && activeCount === 0;
+    const pct = view.total ? Math.round((view.collected / view.total) * 100) : 0;
+    const toGo = Math.max(0, view.total - view.collected);
+    const sum = (bs: Bill[]) => bs.reduce((s, b) => s + b.amount, 0);
+
+    // the sheet shows this month's bill for the customer
+    const selected = selectedId ? customerById.get(selectedId) : undefined;
+    const selectedBill = selectedId ? bills.find((b) => b.customer_id === selectedId && b.month === current) : undefined;
+
+    async function onMarkPaid(bill: Bill, via: string) {
+        if (await markPaid(bill, via)) {
+            show("Marked paid", {
+                label: "Undo",
+                onClick: async () => {
+                    if (!(await markPending({ ...bill, status: "paid" }))) show("Couldn't undo. Try again.");
+                },
+            });
+        } else show("Couldn't mark paid. Try again.");
+    }
+
+    function onSaved(c: Customer, billAmount?: number) {
+        patchCustomer(c);
+        if (selectedBill && billAmount !== undefined) patchBill(selectedBill.id, { amount: billAmount });
+        show("Saved");
+    }
+
+    function onStopped(id: string) {
+        const c = customerById.get(id);
+        if (c) patchCustomer({ ...c, active: false });
+        setSelectedId(null);
+        show(c ? `Stopped billing ${c.name.split(" ")[0]}` : "Stopped billing");
+    }
+
+    const needs = [
+        {
+            key: "late",
+            bg: "bg-coral",
+            Icon: TriangleAlert,
+            color: "text-late",
+            title: `${view.late.length} late`,
+            sub: view.late.length ? `${formatRs(sum(view.late))} overdue` : "Nothing overdue",
+            cta: "Remind all",
+            href: "/customers?filter=late",
+        },
+        {
+            key: "due",
+            bg: "bg-butter",
+            Icon: Clock,
+            color: "text-due",
+            title: `${view.due.length} due this week`,
+            sub: view.due.length ? `${formatRs(sum(view.due))} coming` : "Nothing waiting",
+            cta: "View list",
+            href: "/customers?filter=due",
+        },
+        {
+            key: "paid",
+            bg: "bg-mint",
+            Icon: Check,
+            color: "text-paid",
+            title: `${paidToday.length} paid today`,
+            sub: paidToday.length ? `+ ${formatRs(sum(paidToday))}` : "No payments yet",
+            cta: "See who",
+            href: "/customers?filter=paid",
+        },
+    ];
+
+    const actions = [
+        { bg: "bg-sky", Icon: Plus, label: "Add", href: "/customers/new" },
+        { bg: "bg-mist", Icon: MessageCircle, label: "Remind", href: "/customers?filter=late" },
+        { bg: "bg-mint", Icon: Check, label: "Mark paid", href: "/customers?filter=due" },
+        { bg: "bg-butter", Icon: Link2, label: "Share", href: "/customers" },
+    ];
+
     return (
         <main className="pt-[calc(env(safe-area-inset-top)+16px)] lg:pt-10">
-            <header className="in px-5 flex items-center gap-3">
+            <header className="in px-5 flex items-center gap-3 relative z-30">
                 <span className="lg:hidden size-13 rounded-full bg-mist flex items-center justify-center"><Logo /></span>
                 <div className="flex-1 min-w-0">
                     <p className="text-sm text-muted">Salam,</p>
-                    <p className="text-[19px] lg:text-3xl font-bold tracking-tight truncate"><BusinessName /></p>
+                    <p className="text-[19px] lg:text-3xl font-bold tracking-tight truncate">{business?.name}</p>
                 </div>
-                <button
-                    aria-label="Notifications, 3 new"
-                    className="bell press relative size-13 rounded-full bg-mist flex items-center justify-center cursor-pointer"
-                >
-                    <Bell size={21} strokeWidth={1.8} />
-                    <span className="bell-badge absolute -top-1 -right-1 size-5 rounded-full bg-[#E4572E] text-white text-[11px] font-semibold flex items-center justify-center ring-2 ring-white">
-                        3
-                    </span>
-                </button>
+                <BellButton late={allLate} paidToday={paidToday} customerById={customerById} onPick={setSelectedId} />
             </header>
+
+            {error && (
+                <div className="mx-5 mt-4 rounded-[22px] bg-coral p-4 flex items-center gap-3">
+                    <p role="alert" className="flex-1 text-[15px] font-medium text-late">{error}</p>
+                    <button onClick={reload} className="press h-10 px-4 rounded-full bg-ink text-white text-[14px] font-semibold cursor-pointer">Try again</button>
+                </div>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-6 lg:gap-y-6 lg:px-5 lg:mt-6">
                 {/* Hero card: top on mobile, left column on laptop */}
                 <section
-                    className="in mx-5 mt-4 lg:m-0 lg:col-start-1 lg:row-start-1 lg:row-span-2 rounded-[30px] bg-ink text-white p-5 lg:p-7 shadow-[0_24px_44px_-24px_rgba(0,0,0,.55)] flex flex-col"
+                    className="in relative z-20 mx-5 mt-4 lg:m-0 lg:col-start-1 lg:row-start-1 lg:row-span-2 rounded-[30px] bg-ink text-white p-5 lg:p-7 shadow-[0_24px_44px_-24px_rgba(0,0,0,.55)] flex flex-col"
                     style={{ animationDelay: "80ms" }}
                 >
                     <div className="flex justify-between items-center gap-2">
-                        <button className="press h-8 px-3 rounded-full bg-white/10 hover:bg-white/15 transition-colors duration-300 text-[13px] font-semibold flex items-center gap-1 whitespace-nowrap cursor-pointer">
-                            December 2026 <ChevronDown size={14} />
-                        </button>
-                        <span className="h-8 px-3 rounded-full bg-[#4ADE80] text-ink text-[13px] font-bold flex items-center tabular-nums whitespace-nowrap">73% in</span>
+                        <MonthSwitcher month={month} onChange={setMonth} tone="dark" />
+                        <span className={`h-8 px-3 rounded-full text-[13px] font-bold flex items-center tabular-nums whitespace-nowrap ${empty || loading ? "bg-white/10 text-[#A3A3A0]" : "bg-[#4ADE80] text-ink"}`}>
+                            {pct}% in
+                        </span>
                     </div>
-                    <p className="mt-3.5 text-[clamp(40px,9vw,46px)] lg:text-[56px] font-bold tracking-[-2.4px] leading-none tabular-nums whitespace-nowrap">Rs 66,000</p>
-                    <p className="mt-1.5 text-[15px] text-[#A3A3A0] tabular-nums">
-                        collected of Rs 90,000 · <span className="text-[#4ADE80] font-semibold whitespace-nowrap">Rs 24,000 to go</span>
-                    </p>
-                    <div className="mt-4 h-[92px] lg:h-auto lg:min-h-[180px] lg:flex-1 flex gap-2" role="img" aria-label="Collections for the last 6 months">
-                        {months.map(([m, v], i) => {
-                            const now = i === months.length - 1;
-                            return (
-                                <div key={m} className="flex-1 flex flex-col items-center gap-1.5">
-                                    <div className={`flex-1 w-full flex items-end ${now ? "rounded-[10px] border-[1.5px] border-dashed border-[#4A4A48]" : ""}`}>
-                                        <div
-                                            className={`grow-bar w-full rounded-[9px] ${now ? "bg-[#4ADE80]" : "bg-[#2E2E2C]"}`}
-                                            style={{ height: `${(v / target) * 100}%`, animationDelay: `${250 + i * 60}ms` }}
-                                        />
-                                    </div>
-                                    <span className={`text-[11px] font-semibold ${now ? "text-white" : "text-[#8A8A86]"}`}>{m}</span>
+
+                    {loading ? (
+                        <div className="mt-3.5" role="status" aria-label="Loading">
+                            <div className="pulse h-[46px] lg:h-[56px] w-[220px] rounded-2xl bg-white/10" />
+                            <div className="pulse mt-2 h-5 w-[240px] rounded-full bg-white/10" />
+                        </div>
+                    ) : (
+                        <>
+                            <p className="mt-3.5 text-[clamp(40px,9vw,46px)] lg:text-[56px] font-bold tracking-[-2.4px] leading-none tabular-nums whitespace-nowrap">
+                                {formatRs(view.collected)}
+                            </p>
+                            {empty ? (
+                                <div className="mt-2 flex items-center justify-between gap-3">
+                                    <p className="text-[15px] text-[#A3A3A0]">Add customers to start collecting</p>
+                                    <Link href="/customers/new" className="press shrink-0 h-9 px-4 rounded-full bg-white text-ink text-[14px] font-semibold flex items-center gap-1.5">
+                                        <Plus size={16} strokeWidth={2.2} /> Add customer
+                                    </Link>
                                 </div>
+                            ) : (
+                                <p className="mt-1.5 text-[15px] text-[#A3A3A0] tabular-nums">
+                                    collected of {formatRs(view.total)} ·{" "}
+                                    <span className="text-[#4ADE80] font-semibold whitespace-nowrap">{toGo ? `${formatRs(toGo)} to go` : "all in"}</span>
+                                </p>
+                            )}
+                        </>
+                    )}
+
+                    <div className="mt-4 h-[92px] lg:h-auto lg:min-h-[180px] lg:flex-1 flex gap-2" role="img" aria-label={`Collected per month: ${view.series.map((s) => `${monthLabel(s.month, { month: "short" })} ${formatRs(s.collected)} of ${formatRs(s.total)}`).join(", ")}`}>
+                        {view.series.map((s, i) => {
+                            const on = s.month === month;
+                            const target = empty || loading ? 0.35 : s.total / view.maxTotal;
+                            const fill = s.total ? s.collected / s.total : 0;
+                            return (
+                                <button
+                                    key={s.month}
+                                    type="button"
+                                    tabIndex={-1}
+                                    aria-hidden
+                                    onClick={() => setMonth(s.month)}
+                                    className="flex-1 flex flex-col items-center gap-1.5 cursor-pointer"
+                                >
+                                    <div className="flex-1 w-full flex items-end">
+                                        <div
+                                            className={`w-full flex items-end rounded-[10px] border-[1.5px] border-dashed ${on ? "border-[#5A5A57]" : "border-[#333331]"}`}
+                                            style={{ height: `${Math.max(target * 100, 8)}%` }}
+                                        >
+                                            <div
+                                                className={`grow-bar w-full rounded-[8.5px] ${on && !empty ? "bg-[#4ADE80]" : "bg-[#2E2E2C]"}`}
+                                                style={{ height: `${fill * 100}%`, animationDelay: `${250 + i * 60}ms` }}
+                                            />
+                                        </div>
+                                    </div>
+                                    <span className={`text-[11px] font-semibold ${on ? "text-white" : "text-[#8A8A86]"}`}>{monthLabel(s.month, { month: "short" })}</span>
+                                </button>
                             );
                         })}
                     </div>
                     <div className="mt-2.5 flex gap-3 text-xs text-[#A3A3A0] whitespace-nowrap tabular-nums">
-                        <Dot color="#4ADE80" text="22 paid" />
-                        <Dot color="#E5B83B" text="5 due" />
-                        <Dot color="#E4572E" text="3 late" />
-                        <span className="ml-auto">- - Rs 90k target</span>
+                        <Dot color="#4ADE80" text={`${view.paidCount} paid`} />
+                        <Dot color="#E5B83B" text={`${view.due.length} due`} />
+                        <Dot color="#E4572E" text={`${view.late.length} late`} />
+                        <span className="ml-auto">- - {shortRs(view.total)} target</span>
                     </div>
                 </section>
 
@@ -102,10 +259,10 @@ export default function HomePage() {
                         <span className="text-sm text-muted lg:hidden">Swipe</span>
                     </div>
                     <div className="no-scrollbar flex lg:grid lg:grid-cols-3 gap-2.5 lg:gap-4 overflow-x-auto lg:overflow-visible snap-x snap-mandatory px-5 lg:px-0 scroll-px-5">
-                        {needs.map(({ bg, Icon, color, title, sub, cta }, i) => (
-                            <a
-                                key={title}
-                                href="/customers"
+                        {needs.map(({ key, bg, Icon, color, title, sub, cta, href }, i) => (
+                            <Link
+                                key={key}
+                                href={href}
                                 className={`in press well snap-start shrink-0 w-[196px] lg:w-auto h-[136px] lg:h-[150px] rounded-[26px] ${bg} p-4 lg:p-5 flex flex-col justify-between`}
                                 style={{ animationDelay: `${360 + i * 70}ms` }}
                             >
@@ -114,19 +271,20 @@ export default function HomePage() {
                                     <span className="text-[13px] font-semibold underline underline-offset-[3px]">{cta}</span>
                                 </span>
                                 <span>
-                                    <span className="block text-xl font-bold tracking-tight">{title}</span>
+                                    <span className="block text-xl font-bold tracking-tight tabular-nums">{title}</span>
                                     <span className="block text-sm text-muted tabular-nums">{sub}</span>
                                 </span>
-                            </a>
+                            </Link>
                         ))}
                     </div>
                 </section>
 
                 {/* Quick actions: right column on laptop */}
                 <div className="mx-5 mt-5 lg:m-0 lg:col-start-2 lg:row-start-1 grid grid-cols-4 lg:gap-3 lg:rounded-[28px] lg:bg-white lg:border lg:border-line lg:p-5 lg:content-center">
-                    {actions.map(({ bg, Icon, label }, i) => (
-                        <button
+                    {actions.map(({ bg, Icon, label, href }, i) => (
+                        <Link
                             key={label}
+                            href={href}
                             className="in press flex flex-col items-center gap-2 text-[13px] font-semibold cursor-pointer"
                             style={{ animationDelay: `${520 + i * 40}ms` }}
                         >
@@ -134,34 +292,54 @@ export default function HomePage() {
                                 <Icon size={22} strokeWidth={1.8} />
                             </span>
                             {label}
-                        </button>
+                        </Link>
                     ))}
                 </div>
 
                 {/* Just now: right column on laptop */}
                 <section className="in mx-5 mt-5 lg:m-0 lg:col-start-2 lg:row-start-2 lg:rounded-[28px] lg:border lg:border-line lg:p-5" style={{ animationDelay: "620ms" }}>
                     <h2 className="text-[15px] font-bold">Just now</h2>
-                    {activity.map((a, i) => {
-                        const k = kindStyle[a.kind];
-                        return (
-                            <div
-                                key={a.name}
-                                className={`row -mx-3 px-3 rounded-2xl cursor-pointer flex items-center gap-3 py-2.5 ${i ? "border-t border-line" : ""}`}
-                            >
-                                <span className={`size-10 shrink-0 rounded-full ${k.bg} flex items-center justify-center text-[13px] font-semibold`}>{a.initials}</span>
-                                <span className="flex-1 min-w-0">
-                                    <span className="flex items-center gap-2 min-w-0">
-                                        <span className="text-base font-semibold truncate">{a.name}</span>
-                                        <span className={`h-6 px-2.5 rounded-full text-[12px] font-bold inline-flex items-center shrink-0 ${k.bg} ${k.text}`}>{k.label}</span>
-                                    </span>
-                                    <span className="block text-[13px] text-muted truncate">{a.sub}</span>
-                                </span>
-                                <span className={`text-[15px] font-bold tabular-nums whitespace-nowrap ${k.text}`}>{k.sign}{a.amount}</span>
-                            </div>
-                        );
-                    })}
+                    {loading ? (
+                        <div className="mt-2 flex flex-col gap-2">
+                            {[0, 1, 2].map((i) => (
+                                <div key={i} className="pulse h-12 rounded-2xl bg-mist" style={{ animationDelay: `${i * 120}ms` }} />
+                            ))}
+                        </div>
+                    ) : activity.length === 0 ? (
+                        <p className="mt-2 py-3 text-[15px] text-muted">Payments and reminders will show up here.</p>
+                    ) : (
+                        <div className="mt-0.5">
+                            {activity.map((a, i) => (
+                                <PersonRow
+                                    key={a.key}
+                                    first={i === 0}
+                                    name={customerById.get(a.bill.customer_id)?.name ?? "Customer"}
+                                    kind={a.kind}
+                                    sub={a.sub}
+                                    amount={formatRs(a.bill.amount)}
+                                    tintAmount
+                                    onClick={() => setSelectedId(a.bill.customer_id)}
+                                />
+                            ))}
+                        </div>
+                    )}
                 </section>
             </div>
+
+            {selected && (
+                <CustomerSheet
+                    key={selected.id}
+                    customer={selected}
+                    bill={selectedBill}
+                    dueDay={dueDay}
+                    onClose={() => setSelectedId(null)}
+                    onMarkPaid={onMarkPaid}
+                    onSaved={onSaved}
+                    onStopped={onStopped}
+                />
+            )}
+
+            <Toast toast={toast} onDone={clear} />
         </main>
     );
 }

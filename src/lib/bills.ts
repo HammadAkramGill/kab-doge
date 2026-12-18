@@ -112,3 +112,40 @@ export function initials(name: string) {
     const parts = name.trim().split(/\s+/).filter(Boolean);
     return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
 }
+
+export type PaymentMethod = {
+    id: string;
+    business_id: string;
+    kind: string; // easypaisa | jazzcash | bank | cash
+    title: string | null;
+    number: string | null;
+    is_default: boolean;
+    qr_url: string | null;
+    created_at: string;
+};
+
+/** "just now", "2 min ago", "3 h ago", "yesterday", "4 days ago", then "3 Dec" */
+export function timeAgo(iso: string, now: Date = new Date()) {
+    const then = new Date(iso);
+    const mins = Math.floor((now.getTime() - then.getTime()) / 60000);
+    if (mins < 1) return "just now";
+    if (mins < 60) return `${mins} min ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours} h ago`;
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const days = Math.ceil((startOfToday - then.getTime()) / 86400000);
+    if (days <= 1) return "yesterday";
+    if (days < 7) return `${days} days ago`;
+    return then.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+export function isToday(iso: string | null, now: Date = new Date()) {
+    if (!iso) return false;
+    const d = new Date(iso);
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+}
+
+/** The last n months, newest first: ["2026-12-01", "2026-11-01", …] */
+export function recentMonths(n = 6, from: string = monthStart()) {
+    return Array.from({ length: n }, (_, i) => addMonths(from, -i));
+}

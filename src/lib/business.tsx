@@ -11,6 +11,10 @@ export type Business = {
     whatsapp: string | null;
     language: string;
     due_day: number;
+    /** WhatsApp reminder template with {name} {amount} {month} {link} {business}; null = the default */
+    reminder_text: string | null;
+    /** show the payment QR on the public bill page */
+    show_qr: boolean | null;
     created_at: string;
 };
 
