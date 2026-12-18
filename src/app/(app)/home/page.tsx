@@ -7,6 +7,8 @@ import BellButton from "@/components/BellButton";
 import CustomerSheet from "@/components/CustomerSheet";
 import MonthSwitcher from "@/components/MonthSwitcher";
 import PersonRow from "@/components/PersonRow";
+import PickSheet from "@/components/PickSheet";
+import ReminderRun, { type ReminderItem } from "@/components/ReminderRun";
 import Toast from "@/components/Toast";
 import { useBills } from "@/lib/useBills";
 import { useToast } from "@/lib/useToast";
@@ -34,6 +36,8 @@ export default function HomePage() {
     const { business, current, customers, customerById, bills, error, loading, reload, patchBill, patchCustomer, markPaid, markPending } = useBills(6);
     const [month, setMonth] = useState(current);
     const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [run, setRun] = useState<{ title: string; items: ReminderItem[] } | null>(null);
+    const [pick, setPick] = useState<"pay" | "share" | null>(null);
     const [now] = useState(() => new Date());
     const { toast, show, clear } = useToast();
     const dueDay = business?.due_day ?? 5;
@@ -83,6 +87,19 @@ export default function HomePage() {
         return events.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5);
     }, [bills, dueDay, now]);
 
+    /** this month's bills with their customer, unpaid first by status (late, then due) */
+    const withCustomer = (bs: Bill[]) =>
+        bs.flatMap((bill) => {
+            const customer = customerById.get(bill.customer_id);
+            return customer ? [{ bill, customer }] : [];
+        });
+    const monthItems = useMemo(
+        () => withCustomer(bills.filter((b) => b.month === month)).sort((a, b) => a.customer.name.localeCompare(b.customer.name)),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [bills, month, customerById],
+    );
+    const unpaidItems = monthItems.filter((i) => i.bill.status !== "paid");
+
     const activeCount = (customers ?? []).filter((c) => c.active).length;
     const empty = customers !== null && activeCount === 0;
     const pct = view.total ? Math.round((view.collected / view.total) * 100) : 0;
@@ -126,7 +143,7 @@ export default function HomePage() {
             title: `${view.late.length} late`,
             sub: view.late.length ? `${formatRs(sum(view.late))} overdue` : "Nothing overdue",
             cta: "Remind all",
-            href: "/customers?filter=late",
+            onClick: () => setRun({ title: "Remind late", items: withCustomer(view.late) }),
         },
         {
             key: "due",
@@ -152,9 +169,9 @@ export default function HomePage() {
 
     const actions = [
         { bg: "bg-sky", Icon: Plus, label: "Add", href: "/customers/new" },
-        { bg: "bg-mist", Icon: MessageCircle, label: "Remind", href: "/customers?filter=late" },
-        { bg: "bg-mint", Icon: Check, label: "Mark paid", href: "/customers?filter=due" },
-        { bg: "bg-butter", Icon: Link2, label: "Share", href: "/customers" },
+        { bg: "bg-mist", Icon: MessageCircle, label: "Remind", onClick: () => setRun({ title: "Send reminders", items: unpaidItems }) },
+        { bg: "bg-mint", Icon: Check, label: "Mark paid", onClick: () => setPick("pay") },
+        { bg: "bg-butter", Icon: Link2, label: "Share", onClick: () => setPick("share") },
     ];
 
     return (
@@ -259,13 +276,10 @@ export default function HomePage() {
                         <span className="text-sm text-muted lg:hidden">Swipe</span>
                     </div>
                     <div className="no-scrollbar flex lg:grid lg:grid-cols-3 gap-2.5 lg:gap-4 overflow-x-auto lg:overflow-visible snap-x snap-mandatory px-5 lg:px-0 scroll-px-5">
-                        {needs.map(({ key, bg, Icon, color, title, sub, cta, href }, i) => (
-                            <Link
-                                key={key}
-                                href={href}
-                                className={`in press well snap-start shrink-0 w-[196px] lg:w-auto h-[136px] lg:h-[150px] rounded-[26px] ${bg} p-4 lg:p-5 flex flex-col justify-between`}
-                                style={{ animationDelay: `${360 + i * 70}ms` }}
-                            >
+                        {needs.map(({ key, bg, Icon, color, title, sub, cta, href, onClick }, i) => {
+                            const cls = `in press well snap-start shrink-0 w-[196px] lg:w-auto h-[136px] lg:h-[150px] rounded-[26px] ${bg} p-4 lg:p-5 flex flex-col justify-between text-left cursor-pointer`;
+                            const body = (
+                                <>
                                 <span className="flex justify-between items-center">
                                     <span className={`size-10 rounded-full bg-white flex items-center justify-center ${color}`}><Icon size={19} strokeWidth={1.9} /></span>
                                     <span className="text-[13px] font-semibold underline underline-offset-[3px]">{cta}</span>
@@ -274,26 +288,37 @@ export default function HomePage() {
                                     <span className="block text-xl font-bold tracking-tight tabular-nums">{title}</span>
                                     <span className="block text-sm text-muted tabular-nums">{sub}</span>
                                 </span>
-                            </Link>
-                        ))}
+                                </>
+                            );
+                            const style = { animationDelay: `${360 + i * 70}ms` };
+                            return href ? (
+                                <Link key={key} href={href} className={cls} style={style}>{body}</Link>
+                            ) : (
+                                <button key={key} type="button" onClick={onClick} className={cls} style={style}>{body}</button>
+                            );
+                        })}
                     </div>
                 </section>
 
                 {/* Quick actions: right column on laptop */}
                 <div className="mx-5 mt-5 lg:m-0 lg:col-start-2 lg:row-start-1 grid grid-cols-4 lg:gap-3 lg:rounded-[28px] lg:bg-white lg:border lg:border-line lg:p-5 lg:content-center">
-                    {actions.map(({ bg, Icon, label, href }, i) => (
-                        <Link
-                            key={label}
-                            href={href}
-                            className="in press flex flex-col items-center gap-2 text-[13px] font-semibold cursor-pointer"
-                            style={{ animationDelay: `${520 + i * 40}ms` }}
-                        >
-                            <span className={`well size-[62px] rounded-[22px] ${bg} flex items-center justify-center`}>
-                                <Icon size={22} strokeWidth={1.8} />
-                            </span>
-                            {label}
-                        </Link>
-                    ))}
+                    {actions.map(({ bg, Icon, label, href, onClick }, i) => {
+                        const cls = "in press flex flex-col items-center gap-2 text-[13px] font-semibold cursor-pointer";
+                        const style = { animationDelay: `${520 + i * 40}ms` };
+                        const body = (
+                            <>
+                                <span className={`well size-[62px] rounded-[22px] ${bg} flex items-center justify-center`}>
+                                    <Icon size={22} strokeWidth={1.8} />
+                                </span>
+                                {label}
+                            </>
+                        );
+                        return href ? (
+                            <Link key={label} href={href} className={cls} style={style}>{body}</Link>
+                        ) : (
+                            <button key={label} type="button" onClick={onClick} className={cls} style={style}>{body}</button>
+                        );
+                    })}
                 </div>
 
                 {/* Just now: right column on laptop */}
@@ -336,6 +361,27 @@ export default function HomePage() {
                     onMarkPaid={onMarkPaid}
                     onSaved={onSaved}
                     onStopped={onStopped}
+                />
+            )}
+
+            {run && business && (
+                <ReminderRun
+                    title={run.title}
+                    items={run.items}
+                    business={business}
+                    onClose={() => setRun(null)}
+                    onReminded={(id, at) => patchBill(id, { reminded_at: at })}
+                />
+            )}
+
+            {pick && business && (
+                <PickSheet
+                    mode={pick}
+                    items={pick === "pay" ? unpaidItems : monthItems}
+                    business={business}
+                    onClose={() => setPick(null)}
+                    onPay={onMarkPaid}
+                    onShared={(r) => show(r === "copied" ? "Link copied" : "Couldn't copy the link")}
                 />
             )}
 
