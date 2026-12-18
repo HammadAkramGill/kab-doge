@@ -1,19 +1,23 @@
 "use client";
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useBusiness } from "@/lib/business";
 import Splash from "./Splash";
 
-/** Owner screens only: needs a session and a business, otherwise sends to /login or /setup. */
+/**
+ * Backup for src/proxy.ts on owner screens. Shows only the pulsing logo until the
+ * check finishes; signed out → "/" (Get started), no business yet → /setup.
+ */
 export default function AuthGate({ children }: { children: React.ReactNode }) {
     const router = useRouter();
+    const pathname = usePathname();
     const { user, business, loading } = useBusiness();
 
     useEffect(() => {
         if (loading) return;
-        if (!user) router.replace("/login");
+        if (!user) router.replace(`/?next=${encodeURIComponent(pathname)}`);
         else if (!business) router.replace("/setup");
-    }, [loading, user, business, router]);
+    }, [loading, user, business, router, pathname]);
 
     if (loading || !user || !business) return <Splash />;
     return <>{children}</>;

@@ -1,9 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { safeNext } from "@/lib/next-path";
+
+/** Pages anyone can open. Every other matched path is an owner screen and needs a signed-in user. */
+const PUBLIC_PATHS = ["/", "/login"];
 
 /**
- * Owner screens need a signed-in user. Checked on the server before anything renders,
- * so signed-out visitors go straight to "/" (with ?next=) without a flash of the app.
+ * Runs on the server before anything renders, so the app never flashes:
+ * - signed out on an owner screen → "/" (Get started), with ?next= to come back after signing in
+ * - signed in on "/" or "/login" → straight into the app
  */
 export async function proxy(request: NextRequest) {
     let response = NextResponse.next({ request });
@@ -23,16 +28,32 @@ export async function proxy(request: NextRequest) {
         },
     });
 
-    const { data } = await supabase.auth.getClaims();
-    if (data?.claims?.sub) return response;
+    const {
+        data: { user },
+    } = await supabase.auth.getUser();
+    const { pathname, searchParams } = request.nextUrl;
 
-    const url = request.nextUrl.clone();
-    url.pathname = "/";
-    url.search = "";
-    url.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
-    return NextResponse.redirect(url);
+    if (PUBLIC_PATHS.includes(pathname)) {
+        if (!user) return response;
+        return redirect(request, safeNext(searchParams.get("next")) ?? "/home", response);
+    }
+
+    if (user) return response;
+
+    const back = new URLSearchParams(searchParams);
+    back.delete("_rsc");
+    const query = back.toString();
+    return redirect(request, `/?next=${encodeURIComponent(pathname + (query ? `?${query}` : ""))}`, response);
+}
+
+/** Redirect, carrying over any session cookies Supabase refreshed on the way. */
+function redirect(request: NextRequest, to: string, from: NextResponse) {
+    const res = NextResponse.redirect(new URL(to, request.url));
+    from.cookies.getAll().forEach((cookie) => res.cookies.set(cookie));
+    return res;
 }
 
 export const config = {
-    matcher: ["/home/:path*", "/customers/:path*", "/bills/:path*", "/settings/:path*", "/setup/:path*"],
+    // everything except Next's files, images and other static files, the favicon, and the public bill page /b/…
+    matcher: ["/((?!_next/static|_next/image|favicon\\.ico|b/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|webmanifest)$).*)"],
 };

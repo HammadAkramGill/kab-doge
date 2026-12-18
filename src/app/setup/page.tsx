@@ -35,7 +35,7 @@ export default function SetupPage() {
 
     useEffect(() => {
         if (loading) return;
-        if (!user) router.replace("/login");
+        if (!user) router.replace("/");
         else if (business) router.replace("/home");
     }, [loading, user, business, router]);
 
