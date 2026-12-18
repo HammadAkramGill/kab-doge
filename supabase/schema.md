@@ -134,6 +134,13 @@ One row per event, for the notifications page, the bell and Home's "Just now". O
 - Callable by `anon`. Records the parent's "I've paid" on the unpaid bill whose `token = t`: sets `claimed_at` = now, `claim_via`, `claim_ref`, `claim_note`, `claim_proof`, and clears `claim_rejected_at`. Also inserts a `claimed` row into `activity`.
 - Definition: [payment_claims.sql](payment_claims.sql), with the `proofs` bucket and its rules.
 
+### `delete_my_user(dry_run boolean default false)`
+
+- `security definer`, callable by signed-in users only. Deletes the **caller** (`auth.uid()`), never anyone else: their business's activity, bills, payment methods, customers and business row, then their `auth.users` row, in one transaction.
+- `dry_run = true` only checks that the function exists, so the app can stop before removing any files.
+- The app removes the business's storage files (QR images, payment screenshots) before calling it.
+- Definition: [delete_account.sql](delete_account.sql), with the owner delete rule for `proofs`.
+
 ## Storage
 
 ### Bucket `proofs`

@@ -1,3 +1,4 @@
+import AccountDeletedToast from "@/components/AccountDeletedToast";
 import GetStartedLink from "@/components/GetStartedLink";
 import Logo from "@/components/Logo";
 import { LegalLinks, MadeBy } from "@/components/LegalLinks";
@@ -64,6 +65,7 @@ export default function Page() {
             />
 
             <RedirectIfSignedIn />
+            <AccountDeletedToast />
         </main>
     );
 }
