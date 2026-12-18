@@ -17,10 +17,19 @@ const actions = [
     { bg: "bg-butter", Icon: Link2, label: "Share" },
 ];
 
-const activity = [
-    { initials: "ZI", name: "Zainab Iqbal", status: "paid", sub: "Easypaisa · 2 min ago", amount: "+ Rs 3,000" },
-    { initials: "SM", name: "Saad Malik", status: "paid", sub: "Cash · 1 h ago", amount: "+ Rs 3,000" },
-    { initials: "BK", name: "Bilal Khan", status: "due", sub: "Reminded · 3 h ago", amount: "Rs 3,000" },
+type Kind = "paid" | "due" | "late";
+
+const kindStyle: Record<Kind, { label: string; bg: string; text: string; sign: string }> = {
+    paid: { label: "Paid", bg: "bg-mint", text: "text-paid", sign: "+ " },
+    due: { label: "Due", bg: "bg-butter", text: "text-due", sign: "" },
+    late: { label: "Late", bg: "bg-coral", text: "text-late", sign: "" },
+};
+
+const activity: { initials: string; name: string; kind: Kind; sub: string; amount: string }[] = [
+    { initials: "ZI", name: "Zainab Iqbal", kind: "paid", sub: "Easypaisa · 2 min ago", amount: "Rs 3,000" },
+    { initials: "SM", name: "Saad Malik", kind: "paid", sub: "Cash · 1 h ago", amount: "Rs 3,000" },
+    { initials: "BK", name: "Bilal Khan", kind: "late", sub: "Reminder sent · 3 h ago", amount: "Rs 3,000" },
+    { initials: "HR", name: "Hina Raza", kind: "due", sub: "Due Fri 20 Dec", amount: "Rs 2,500" },
 ];
 
 function Dot({ color, text }: { color: string; text: string }) {
@@ -138,24 +147,25 @@ export default function HomePage() {
                 {/* Just now: right column on laptop */}
                 <section className="in mx-5 mt-5 lg:m-0 lg:col-start-2 lg:row-start-2 lg:rounded-[28px] lg:border lg:border-line lg:p-5" style={{ animationDelay: "620ms" }}>
                     <h2 className="text-[15px] font-bold">Just now</h2>
-                    {activity.map((a, i) => (
-                        <div
-                            key={a.name}
-                            className={`row -mx-3 px-3 rounded-2xl cursor-pointer flex items-center gap-3 py-2.5 ${i ? "border-t border-line" : ""}`}
-                        >
-                            <span className="size-10 shrink-0 rounded-full bg-mint flex items-center justify-center text-[13px] font-semibold">{a.initials}</span>
-                            <span className="flex-1 min-w-0">
-                                <span className="flex items-center gap-2 min-w-0">
-                                    <span className="text-base font-semibold truncate">{a.name}</span>
-                                    <span className={`h-6 px-2.5 rounded-full text-[12px] font-bold inline-flex items-center shrink-0 ${a.status === "paid" ? "bg-mint text-paid" : "bg-coral text-late"}`}>
-                                        {a.status === "paid" ? "Paid" : "Due"}
+                    {activity.map((a, i) => {
+                        const k = kindStyle[a.kind];
+                        return (
+                            <div
+                                key={a.name}
+                                className={`row -mx-3 px-3 rounded-2xl cursor-pointer flex items-center gap-3 py-2.5 ${i ? "border-t border-line" : ""}`}
+                            >
+                                <span className={`size-10 shrink-0 rounded-full ${k.bg} flex items-center justify-center text-[13px] font-semibold`}>{a.initials}</span>
+                                <span className="flex-1 min-w-0">
+                                    <span className="flex items-center gap-2 min-w-0">
+                                        <span className="text-base font-semibold truncate">{a.name}</span>
+                                        <span className={`h-6 px-2.5 rounded-full text-[12px] font-bold inline-flex items-center shrink-0 ${k.bg} ${k.text}`}>{k.label}</span>
                                     </span>
+                                    <span className="block text-[13px] text-muted truncate">{a.sub}</span>
                                 </span>
-                                <span className="block text-[13px] text-muted truncate">{a.sub}</span>
-                            </span>
-                            <span className={`text-[15px] font-bold tabular-nums whitespace-nowrap ${a.status === "paid" ? "text-paid" : "text-late"}`}>{a.amount}</span>
-                        </div>
-                    ))}
+                                <span className={`text-[15px] font-bold tabular-nums whitespace-nowrap ${k.text}`}>{k.sign}{a.amount}</span>
+                            </div>
+                        );
+                    })}
                 </section>
             </div>
         </main>
