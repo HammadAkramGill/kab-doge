@@ -1,0 +1,423 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { MessageCircle, Phone, X } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { kindStyle, pill, type Kind } from "@/lib/status";
+import { formatPhone, normalizePhone, telLink, waLink } from "@/lib/phone";
+import {
+    addMonths,
+    billStatus,
+    formatRs,
+    initials,
+    monthLabel,
+    monthStart,
+    paidViaLabel,
+    payMethods,
+    type Bill,
+    type Customer,
+} from "@/lib/bills";
+
+type Props = {
+    customer: Customer;
+    /** this month's bill, kept live by the list */
+    bill?: Bill;
+    dueDay: number;
+    onClose: () => void;
+    onMarkPaid: (bill: Bill, via: string) => Promise<void>;
+    onSaved: (customer: Customer, billAmount?: number) => void;
+    onStopped: (customerId: string) => void;
+};
+
+const field = "h-12 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-[#A3A3A0]";
+
+function StatusPill({ kind }: { kind: Kind }) {
+    const k = kindStyle[kind];
+    return <span className={`${pill} ${k.bg} ${k.text}`}>{k.label}</span>;
+}
+
+function shortDate(iso: string) {
+    return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkPaid, onSaved, onStopped }: Props) {
+    const [shown, setShown] = useState(false);
+    const [dragY, setDragY] = useState(0);
+    const [dragging, setDragging] = useState(false);
+    const dragStart = useRef<number | null>(null);
+    const [history, setHistory] = useState<Bill[] | null>(null);
+    const [via, setVia] = useState<string>("cash");
+    const [paying, setPaying] = useState(false);
+    const [mode, setMode] = useState<"view" | "edit" | "stop">("view");
+    const month = monthStart();
+    const kind = bill ? billStatus(bill, dueDay) : undefined;
+
+    // slide in on mount
+    useEffect(() => {
+        const raf = requestAnimationFrame(() => setShown(true));
+        return () => cancelAnimationFrame(raf);
+    }, []);
+
+    function close() {
+        setShown(false);
+        setTimeout(onClose, 450);
+    }
+
+    // Escape closes; the page behind doesn't scroll while open
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+        window.addEventListener("keydown", onKey);
+        const prev = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        return () => {
+            window.removeEventListener("keydown", onKey);
+            document.body.style.overflow = prev;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // last 6 months, newest first
+    useEffect(() => {
+        let live = true; // the sheet is keyed by customer, so history starts as null for each one
+        supabase
+            .from("bills")
+            .select("*")
+            .eq("customer_id", customer.id)
+            .gte("month", addMonths(month, -5))
+            .lte("month", month)
+            .order("month", { ascending: false })
+            .then(({ data }) => live && setHistory((data as Bill[]) ?? []));
+        return () => {
+            live = false;
+        };
+    }, [customer.id, month]);
+
+    // this month's row follows the live bill (mark paid / undo)
+    const rows = (history ?? []).map((h) => (bill && h.id === bill.id ? bill : h));
+
+    async function pay() {
+        if (!bill || paying) return;
+        setPaying(true);
+        try {
+            await onMarkPaid(bill, via);
+        } finally {
+            setPaying(false);
+        }
+    }
+
+    // drag the handle down to close (phone)
+    function onPointerDown(e: React.PointerEvent) {
+        dragStart.current = e.clientY;
+        setDragging(true);
+        (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    }
+    function onPointerMove(e: React.PointerEvent) {
+        if (dragStart.current === null) return;
+        setDragY(Math.max(0, e.clientY - dragStart.current));
+    }
+    function onPointerUp() {
+        if (dragStart.current === null) return;
+        dragStart.current = null;
+        setDragging(false);
+        if (dragY > 110) close();
+        setDragY(0);
+    }
+
+    const tel = telLink(customer.phone);
+    const wa = waLink(customer.phone);
+
+    return (
+        <>
+            <div
+                aria-hidden
+                onClick={close}
+                className={`fixed inset-0 z-[60] bg-black/30 transition-opacity duration-500 ease-ios ${shown ? "opacity-100" : "opacity-0"}`}
+            />
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="sheet-name"
+                className={`fixed z-[60] inset-x-0 bottom-0 max-h-[90dvh] lg:inset-x-auto lg:right-0 lg:top-0 lg:max-h-none lg:w-[420px] flex flex-col rounded-t-[30px] lg:rounded-none lg:rounded-l-[30px] bg-white shadow-[0_-20px_50px_-20px_rgba(0,0,0,.35)] ${dragging ? "" : "transition-[translate] duration-500 ease-ios"} ${shown ? "translate-y-0 lg:translate-x-0" : "translate-y-full lg:translate-y-0 lg:translate-x-full"}`}
+                style={dragY ? { transform: `translateY(${dragY}px)` } : undefined}
+            >
+                {/* handle (phone) */}
+                <div
+                    className="lg:hidden h-7 shrink-0 flex justify-center pt-2.5 touch-none cursor-grab"
+                    onPointerDown={onPointerDown}
+                    onPointerMove={onPointerMove}
+                    onPointerUp={onPointerUp}
+                    onPointerCancel={onPointerUp}
+                >
+                    <span className="w-10 h-1.5 rounded-full bg-line" />
+                </div>
+
+                <div className="overflow-y-auto overscroll-contain px-5 lg:px-7 pb-[max(env(safe-area-inset-bottom),24px)] lg:pt-7">
+                    <div className="flex items-start gap-4">
+                        <span className={`size-16 shrink-0 rounded-full ${kind ? kindStyle[kind].bg : "bg-mist"} flex items-center justify-center text-lg font-semibold`}>
+                            {initials(customer.name)}
+                        </span>
+                        <div className="flex-1 min-w-0 pt-1">
+                            <h2 id="sheet-name" className="text-[24px] leading-tight font-bold tracking-tight break-words">{customer.name}</h2>
+                            {customer.note && <p className="mt-0.5 text-[15px] text-muted">{customer.note}</p>}
+                        </div>
+                        <button onClick={close} aria-label="Close" className="press size-10 shrink-0 rounded-full bg-mist flex items-center justify-center cursor-pointer">
+                            <X size={19} strokeWidth={1.9} />
+                        </button>
+                    </div>
+
+                    {mode === "edit" ? (
+                        <EditForm
+                            customer={customer}
+                            bill={bill}
+                            onCancel={() => setMode("view")}
+                            onSaved={(c, amount) => {
+                                onSaved(c, amount);
+                                setMode("view");
+                            }}
+                        />
+                    ) : (
+                        <>
+                            {/* phone */}
+                            <div className="mt-5 flex items-center gap-2">
+                                {customer.phone ? (
+                                    <>
+                                        <span className="flex-1 text-[15px] font-semibold tabular-nums">{formatPhone(customer.phone)}</span>
+                                        {tel && (
+                                            <a href={tel} className="press h-11 px-4 rounded-full bg-mist text-[14px] font-semibold flex items-center gap-2">
+                                                <Phone size={17} strokeWidth={1.9} /> Call
+                                            </a>
+                                        )}
+                                        {wa && (
+                                            <a href={wa} target="_blank" rel="noopener noreferrer" className="press h-11 px-4 rounded-full bg-mint text-paid text-[14px] font-semibold flex items-center gap-2">
+                                                <MessageCircle size={17} strokeWidth={1.9} /> WhatsApp
+                                            </a>
+                                        )}
+                                    </>
+                                ) : (
+                                    <button onClick={() => setMode("edit")} className="text-[15px] text-muted cursor-pointer">
+                                        No phone number · <span className="font-semibold text-ink underline underline-offset-[3px]">Add one</span>
+                                    </button>
+                                )}
+                            </div>
+
+                            {/* this month */}
+                            <section className="mt-5 rounded-[26px] border border-line p-5">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-sm font-semibold text-muted">{monthLabel(month, { month: "long", year: "numeric" })}</span>
+                                    {kind && <StatusPill kind={kind} />}
+                                </div>
+                                {bill ? (
+                                    <>
+                                        <p className="mt-2 text-[36px] leading-none font-bold tracking-[-1.6px] tabular-nums">{formatRs(bill.amount)}</p>
+                                        {bill.status === "paid" ? (
+                                            <p className="mt-3 text-[15px] text-muted">
+                                                Paid{bill.paid_via ? ` via ${paidViaLabel(bill.paid_via)}` : ""}
+                                                {bill.paid_at ? ` · ${shortDate(bill.paid_at)}` : ""}
+                                            </p>
+                                        ) : (
+                                            <>
+                                                <div className="mt-5 grid grid-cols-4 gap-1.5" role="group" aria-label="Paid with">
+                                                    {payMethods.map((m) => {
+                                                        const on = via === m.value;
+                                                        return (
+                                                            <button
+                                                                key={m.value}
+                                                                type="button"
+                                                                aria-pressed={on}
+                                                                onClick={() => setVia(m.value)}
+                                                                className={`press h-10 rounded-full text-[13px] font-semibold cursor-pointer transition-colors duration-300 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`}
+                                                            >
+                                                                {m.label}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={pay}
+                                                    disabled={paying}
+                                                    className="press mt-3 h-14 w-full rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:cursor-default"
+                                                >
+                                                    {paying ? "…" : "Mark as paid"}
+                                                </button>
+                                            </>
+                                        )}
+                                    </>
+                                ) : (
+                                    <p className="mt-2 text-[15px] text-muted">No bill this month.</p>
+                                )}
+                            </section>
+
+                            {/* history */}
+                            <section className="mt-6">
+                                <h3 className="text-[15px] font-bold">History</h3>
+                                {history === null ? (
+                                    <div className="mt-2 flex flex-col gap-2">
+                                        {[0, 1, 2].map((i) => (
+                                            <div key={i} className="pulse h-12 rounded-2xl bg-mist" />
+                                        ))}
+                                    </div>
+                                ) : rows.length === 0 ? (
+                                    <p className="mt-2 text-[15px] text-muted">No bills yet.</p>
+                                ) : (
+                                    <ul className="mt-1">
+                                        {rows.map((h, i) => (
+                                            <li key={h.id} className={`flex items-center gap-3 py-3 ${i ? "border-t border-line" : ""}`}>
+                                                <span className="w-[76px] shrink-0 text-[15px] font-semibold">{monthLabel(h.month)}</span>
+                                                <span className="flex-1 text-[13px] text-muted truncate">{h.status === "paid" ? paidViaLabel(h.paid_via) : ""}</span>
+                                                <StatusPill kind={billStatus(h, dueDay)} />
+                                                <span className="w-[76px] text-right text-[15px] font-semibold tabular-nums">{formatRs(h.amount)}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </section>
+
+                            {/* edit / stop */}
+                            {mode === "stop" ? (
+                                <StopConfirm customer={customer} onCancel={() => setMode("view")} onStopped={() => onStopped(customer.id)} />
+                            ) : (
+                                <div className="mt-6 flex gap-2">
+                                    <button
+                                        onClick={() => setMode("edit")}
+                                        className="press flex-1 h-12 rounded-full bg-mist text-[15px] font-semibold cursor-pointer"
+                                    >
+                                        Edit
+                                    </button>
+                                    <button
+                                        onClick={() => setMode("stop")}
+                                        className="press flex-1 h-12 rounded-full border border-line text-[15px] font-semibold text-late cursor-pointer"
+                                    >
+                                        Stop billing
+                                    </button>
+                                </div>
+                            )}
+                        </>
+                    )}
+                </div>
+            </div>
+        </>
+    );
+}
+
+function EditForm({
+    customer,
+    bill,
+    onCancel,
+    onSaved,
+}: {
+    customer: Customer;
+    bill?: Bill;
+    onCancel: () => void;
+    onSaved: (c: Customer, billAmount?: number) => void;
+}) {
+    const [name, setName] = useState(customer.name);
+    const [phone, setPhone] = useState(customer.phone ? formatPhone(customer.phone) : "");
+    const [note, setNote] = useState(customer.note ?? "");
+    const [fee, setFee] = useState(String(customer.monthly_fee));
+    const [error, setError] = useState("");
+    const [busy, setBusy] = useState(false);
+
+    async function save(e: React.FormEvent) {
+        e.preventDefault();
+        if (busy) return;
+        setError("");
+        const amount = Number(fee);
+        if (!name.trim()) return setError("Add the customer's name.");
+        if (!Number.isInteger(amount) || amount <= 0) return setError("Enter the monthly fee.");
+        const cleanPhone = phone.trim() ? normalizePhone(phone) : null;
+        if (phone.trim() && !cleanPhone) return setError("Enter a mobile number like 0300 1234567, or leave it empty.");
+
+        setBusy(true);
+        try {
+            const patch = { name: name.trim(), phone: cleanPhone, note: note.trim() || null, monthly_fee: amount };
+            const { error } = await supabase.from("customers").update(patch).eq("id", customer.id);
+            if (error) return setError("Couldn't save. Try again.");
+            // a new fee also changes this month's bill, if it isn't paid yet
+            let billAmount: number | undefined;
+            if (bill && bill.status !== "paid" && bill.amount !== amount) {
+                const { error: billError } = await supabase.from("bills").update({ amount }).eq("id", bill.id);
+                if (!billError) billAmount = amount;
+            }
+            onSaved({ ...customer, ...patch }, billAmount);
+        } catch {
+            setError("Can't reach the server. Check your internet.");
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    return (
+        <form onSubmit={save} noValidate className="mt-6 flex flex-col gap-4">
+            <label className="flex flex-col gap-1.5">
+                <span className="text-sm font-semibold">Name</span>
+                <input value={name} onChange={(e) => setName(e.target.value)} className={field} />
+            </label>
+            <label className="flex flex-col gap-1.5">
+                <span className="text-sm font-semibold">Phone</span>
+                <input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="03xx xxxxxxx" className={`${field} tabular-nums`} />
+            </label>
+            <label className="flex flex-col gap-1.5">
+                <span className="text-sm font-semibold">Note</span>
+                <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Class 7 · Maths" className={field} />
+            </label>
+            <label className="flex flex-col gap-1.5">
+                <span className="text-sm font-semibold">Monthly fee</span>
+                <span className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-base font-semibold text-muted pointer-events-none">Rs</span>
+                    <input
+                        inputMode="numeric"
+                        value={fee}
+                        onChange={(e) => setFee(e.target.value.replace(/\D/g, "").slice(0, 7))}
+                        className={`${field} pl-11 tabular-nums`}
+                    />
+                </span>
+            </label>
+            {error && <p role="alert" className="text-sm font-medium text-late">{error}</p>}
+            <div className="mt-1 flex gap-2">
+                <button type="button" onClick={onCancel} className="press flex-1 h-12 rounded-full bg-mist text-[15px] font-semibold cursor-pointer">
+                    Cancel
+                </button>
+                <button type="submit" disabled={busy} className="press flex-1 h-12 rounded-full bg-ink text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default">
+                    {busy ? "…" : "Save"}
+                </button>
+            </div>
+        </form>
+    );
+}
+
+function StopConfirm({ customer, onCancel, onStopped }: { customer: Customer; onCancel: () => void; onStopped: () => void }) {
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    const first = customer.name.trim().split(/\s+/)[0];
+
+    async function stop() {
+        if (busy) return;
+        setBusy(true);
+        setError("");
+        try {
+            const { error } = await supabase.from("customers").update({ active: false }).eq("id", customer.id);
+            if (error) return setError("Couldn't stop billing. Try again.");
+            onStopped();
+        } catch {
+            setError("Can't reach the server. Check your internet.");
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    return (
+        <div className="mt-6 rounded-[22px] bg-coral p-4" role="alertdialog" aria-label={`Stop billing ${customer.name}?`}>
+            <p className="text-[15px] font-semibold">Stop billing {first}?</p>
+            <p className="mt-1 text-[14px] text-ink/70">No new bills from next month. Their past bills stay as they are.</p>
+            {error && <p role="alert" className="mt-2 text-sm font-medium text-late">{error}</p>}
+            <div className="mt-3 flex gap-2">
+                <button onClick={onCancel} className="press flex-1 h-11 rounded-full bg-white text-[15px] font-semibold cursor-pointer">
+                    Keep billing
+                </button>
+                <button onClick={stop} disabled={busy} className="press flex-1 h-11 rounded-full bg-late text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default">
+                    {busy ? "…" : "Stop billing"}
+                </button>
+            </div>
+        </div>
+    );
+}

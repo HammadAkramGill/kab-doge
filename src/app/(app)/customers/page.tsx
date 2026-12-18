@@ -1,8 +1,9 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, Search } from "lucide-react";
+import CustomerSheet from "@/components/CustomerSheet";
 import Toast, { type ToastData } from "@/components/Toast";
 import { useBusiness } from "@/lib/business";
 import { supabase } from "@/lib/supabase";
@@ -106,12 +107,13 @@ export default function CustomersPage() {
     const [filter, setFilter] = useState<Filter>("all");
     const [highlight, setHighlight] = useState<string | null>(null);
     const [toast, setToast] = useState<ToastData | null>(null);
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const toastCount = useRef(0);
     const month = monthStart();
     const dueDay = business?.due_day ?? 5;
 
     const load = useCallback(async () => {
         if (!business) return;
-        setError("");
         try {
             await ensureMonthBills(business);
             const [c, b] = await Promise.all([
@@ -120,6 +122,7 @@ export default function CustomersPage() {
             ]);
             if (c.error) throw c.error;
             if (b.error) throw b.error;
+            setError("");
             setCustomers(c.data as Customer[]);
             setBills(b.data as Bill[]);
         } catch {
@@ -128,6 +131,8 @@ export default function CustomersPage() {
     }, [business, month]);
 
     useEffect(() => {
+        // fetch on mount; load only sets state after the network calls return
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         load();
     }, [load]);
 
@@ -135,10 +140,13 @@ export default function CustomersPage() {
     useEffect(() => {
         const id = new URLSearchParams(window.location.search).get("added");
         if (!id) return;
-        setHighlight(id);
         router.replace("/customers", { scroll: false });
-        const t = setTimeout(() => setHighlight(null), 2600);
-        return () => clearTimeout(t);
+        const on = requestAnimationFrame(() => setHighlight(id));
+        const off = setTimeout(() => setHighlight(null), 2600);
+        return () => {
+            cancelAnimationFrame(on);
+            clearTimeout(off);
+        };
     }, [router]);
 
     const rows: Row[] = useMemo(() => {
@@ -177,6 +185,11 @@ export default function CustomersPage() {
         });
     }, [rows, filter, query]);
 
+    function showToast(message: string, action?: ToastData["action"]) {
+        toastCount.current += 1;
+        setToast({ id: toastCount.current, message, action });
+    }
+
     function patchBill(id: string, patch: Partial<Bill>) {
         setBills((bs) => bs.map((b) => (b.id === id ? { ...b, ...patch } : b)));
     }
@@ -187,22 +200,37 @@ export default function CustomersPage() {
             await markBillPending(bill.id);
         } catch {
             patchBill(bill.id, { status: "paid" });
-            setToast({ id: Date.now(), message: "Couldn't undo. Try again." });
+            showToast("Couldn't undo. Try again.");
         }
     }
 
-    async function quickPaid(bill: Bill) {
+    async function markPaid(bill: Bill, via = "cash") {
         const before = { status: bill.status, paid_at: bill.paid_at, paid_via: bill.paid_via };
-        patchBill(bill.id, { status: "paid", paid_at: new Date().toISOString(), paid_via: "cash" });
+        patchBill(bill.id, { status: "paid", paid_at: new Date().toISOString(), paid_via: via });
         try {
-            await markBillPaid(bill.id, "cash");
-            setToast({ id: Date.now(), message: "Marked paid", action: { label: "Undo", onClick: () => undoPaid(bill) } });
+            await markBillPaid(bill.id, via);
+            showToast("Marked paid", { label: "Undo", onClick: () => undoPaid(bill) });
         } catch {
             patchBill(bill.id, before);
-            setToast({ id: Date.now(), message: "Couldn't mark paid. Try again." });
+            showToast("Couldn't mark paid. Try again.");
         }
     }
 
+    function onSaved(c: Customer, billAmount?: number) {
+        setCustomers((cs) => (cs ?? []).map((x) => (x.id === c.id ? c : x)));
+        const bill = rows.find((r) => r.c.id === c.id)?.bill;
+        if (bill && billAmount !== undefined) patchBill(bill.id, { amount: billAmount });
+        showToast("Saved");
+    }
+
+    function onStopped(id: string) {
+        const name = customers?.find((c) => c.id === id)?.name;
+        setSelectedId(null);
+        setCustomers((cs) => (cs ?? []).filter((c) => c.id !== id));
+        showToast(name ? `Stopped billing ${name.split(" ")[0]}` : "Stopped billing");
+    }
+
+    const selected = rows.find((r) => r.c.id === selectedId);
     const loading = customers === null && !error;
     const empty = customers !== null && customers.length === 0;
 
@@ -218,7 +246,7 @@ export default function CustomersPage() {
             {error && (
                 <div className="mt-6 flex flex-col items-start gap-3">
                     <p role="alert" className="text-[15px] font-medium text-late">{error}</p>
-                    <button onClick={load} className="press h-11 px-5 rounded-full bg-ink text-white text-[15px] font-semibold cursor-pointer">
+                    <button onClick={() => { setError(""); load(); }} className="press h-11 px-5 rounded-full bg-ink text-white text-[15px] font-semibold cursor-pointer">
                         Try again
                     </button>
                 </div>
@@ -275,11 +303,12 @@ export default function CustomersPage() {
                     {/* phone: list */}
                     <ul className="mt-3 lg:hidden">
                         {visible.map((r, i) => (
-                            <li
-                                key={r.c.id}
-                                className={`in row -mx-3 px-3 rounded-2xl flex items-center gap-3 py-3 ${i ? "border-t border-line" : ""} ${highlight === r.c.id ? "bg-mint" : ""}`}
-                                style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
-                            >
+                            <li key={r.c.id} className="in" style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}>
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedId(r.c.id)}
+                                    className={`row press w-[calc(100%+24px)] -mx-3 px-3 rounded-2xl flex items-center gap-3 py-3 text-left cursor-pointer ${i ? "border-t border-line" : ""} ${highlight === r.c.id ? "bg-mint" : ""}`}
+                                >
                                 <Avatar name={r.c.name} kind={r.kind} />
                                 <span className="flex-1 min-w-0">
                                     <span className="flex items-center gap-2 min-w-0">
@@ -292,6 +321,7 @@ export default function CustomersPage() {
                                     <span className="text-[15px] font-bold tabular-nums whitespace-nowrap">{formatRs(r.c.monthly_fee)}</span>
                                     <MonthDots past={r.past} />
                                 </span>
+                                </button>
                             </li>
                         ))}
                     </ul>
@@ -315,7 +345,13 @@ export default function CustomersPage() {
                                     {visible.map((r) => {
                                         const unpaid = r.bill && r.bill.status !== "paid";
                                         return (
-                                            <tr key={r.c.id} className={`row group ${highlight === r.c.id ? "bg-mint" : ""}`}>
+                                            <tr
+                                                key={r.c.id}
+                                                tabIndex={0}
+                                                onClick={() => setSelectedId(r.c.id)}
+                                                onKeyDown={(e) => e.key === "Enter" && setSelectedId(r.c.id)}
+                                                className={`row group cursor-pointer outline-none focus-visible:bg-mist ${highlight === r.c.id ? "bg-mint" : ""}`}
+                                            >
                                                 <td className="h-[64px] pl-4 rounded-l-2xl border-t border-line group-first:border-transparent">
                                                     <span className="flex items-center gap-3 min-w-0">
                                                         <Avatar name={r.c.name} kind={r.kind} size="size-9" />
@@ -333,7 +369,10 @@ export default function CustomersPage() {
                                                     {unpaid && (
                                                         <button
                                                             type="button"
-                                                            onClick={() => quickPaid(r.bill!)}
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                markPaid(r.bill!);
+                                                            }}
                                                             className="press h-9 px-4 rounded-full bg-ink text-white text-[13px] font-semibold whitespace-nowrap cursor-pointer"
                                                         >
                                                             Mark paid
@@ -348,6 +387,19 @@ export default function CustomersPage() {
                         </div>
                     )}
                 </>
+            )}
+
+            {selected && (
+                <CustomerSheet
+                    key={selected.c.id}
+                    customer={selected.c}
+                    bill={selected.bill}
+                    dueDay={dueDay}
+                    onClose={() => setSelectedId(null)}
+                    onMarkPaid={markPaid}
+                    onSaved={onSaved}
+                    onStopped={onStopped}
+                />
             )}
 
             <Toast toast={toast} onDone={() => setToast(null)} />
