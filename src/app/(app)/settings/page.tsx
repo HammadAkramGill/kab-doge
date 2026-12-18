@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import BusinessSection from "@/components/settings/BusinessSection";
 import ReminderSection from "@/components/settings/ReminderSection";
 import PaymentsSection from "@/components/settings/PaymentsSection";
@@ -20,21 +20,51 @@ export default function SettingsPage() {
     const { toast, show, clear } = useToast();
     const [active, setActive] = useState(sections[0].id);
 
+    // while a clicked section scrolls into view, the scroll listener leaves the highlight alone
+    const jumping = useRef<string | null>(null);
+
     // highlight the section in view (laptop side list)
     useEffect(() => {
-        const els = [...document.querySelectorAll<HTMLElement>("[data-section]")];
-        const seen = new Map<string, number>();
-        const io = new IntersectionObserver(
-            (entries) => {
-                for (const e of entries) seen.set(e.target.id, e.isIntersecting ? e.intersectionRatio : 0);
-                const best = [...seen.entries()].sort((a, b) => b[1] - a[1])[0];
-                if (best && best[1] > 0) setActive(best[0]);
-            },
-            { threshold: [0, 0.25, 0.5, 0.75, 1], rootMargin: "-10% 0px -40% 0px" },
-        );
-        els.forEach((el) => io.observe(el));
-        return () => io.disconnect();
+        const update = () => {
+            if (jumping.current) return;
+            const els = [...document.querySelectorAll<HTMLElement>("[data-section]")];
+            if (!els.length) return;
+            const root = document.documentElement;
+            // at the bottom the last sections can't reach the top, so the last one wins
+            if (window.innerHeight + window.scrollY >= root.scrollHeight - 4) return setActive(els[els.length - 1].id);
+            // otherwise: the last section whose top has passed a third of the way down
+            const line = window.innerHeight / 3;
+            const current = els.filter((el) => el.getBoundingClientRect().top <= line).pop() ?? els[0];
+            setActive(current.id);
+        };
+        update();
+        window.addEventListener("scroll", update, { passive: true });
+        window.addEventListener("resize", update);
+        return () => {
+            window.removeEventListener("scroll", update);
+            window.removeEventListener("resize", update);
+        };
     }, [business?.id]);
+
+    function jumpTo(e: React.MouseEvent, id: string) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        e.preventDefault();
+        setActive(id);
+        jumping.current = id;
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+        history.replaceState(null, "", `#${id}`);
+        // hand the highlight back to scrolling once the page stops moving
+        let timer = window.setTimeout(done, 1200);
+        function done() {
+            window.clearTimeout(timer);
+            window.removeEventListener("scrollend", done);
+            jumping.current = null;
+        }
+        window.addEventListener("scrollend", done, { once: true });
+        if (reduce) timer = window.setTimeout(done, 50);
+    }
 
     if (!business) return null;
 
@@ -51,9 +81,11 @@ export default function SettingsPage() {
                         <a
                             key={s.id}
                             href={`#${s.id}`}
+                            onClick={(e) => jumpTo(e, s.id)}
                             aria-current={active === s.id ? "true" : undefined}
-                            className={`h-11 px-4 rounded-full text-[15px] font-semibold flex items-center transition-colors duration-300 ease-ios ${active === s.id ? "bg-ink text-white" : "row text-muted"}`}
+                            className={`side-link relative isolate h-11 px-4 rounded-full text-[15px] font-semibold flex items-center transition-colors duration-300 ease-ios ${active === s.id ? "bg-ink text-white" : "text-muted hover:text-ink"}`}
                         >
+                            {active !== s.id && <span aria-hidden className="side-hover absolute inset-0 -z-10 rounded-full bg-mist" />}
                             {s.label}
                         </a>
                     ))}
