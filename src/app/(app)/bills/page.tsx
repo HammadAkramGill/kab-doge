@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { Link2, MessageCircle, Search } from "lucide-react";
+import CollectionsReport from "@/components/CollectionsReport";
+import { usePlans } from "@/lib/plans";
 import CollectedBy from "@/components/CollectedBy";
 import { useMonthPayments } from "@/lib/useMonthPayments";
 import BillPreviewSheet from "@/components/BillPreviewSheet";
@@ -43,6 +45,7 @@ function note(bill: Bill, now: Date) {
 
 export default function BillsPage() {
     const t = useType();
+    const { plans } = usePlans();
     const plansType = t.billing === "period" || t.billing === "advance";
     const { business, current, customerById, bills, error, loading, reload, patchBill, markPaid, restore, reversePaid, confirmClaim, rejectClaim, setExtras } = useBills(6);
     const [month, setMonth] = useState(current);
@@ -77,7 +80,10 @@ export default function BillsPage() {
                 .filter((b) => b.month === month)
                 .flatMap((bill) => {
                     const customer = customerById.get(bill.customer_id);
-                    return customer ? [{ bill, customer, ...withStanding(billBadge(bill, dueDay, now), t, customer, business?.settings) }] : [];
+                    if (!customer) return [];
+                    // a paid bill stays Paid; an unpaid one shows Suspended when the customer is
+                    const badge = billBadge(bill, dueDay, now);
+                    return [{ bill, customer, ...(bill.status === "paid" ? badge : withStanding(badge, t, customer, business?.settings)) }];
                 })
                 .sort((a, b) => a.customer.name.localeCompare(b.customer.name)),
         [bills, month, customerById, dueDay, now, t, business?.settings],
@@ -391,6 +397,8 @@ export default function BillsPage() {
                     </table>
                 </div>
             )}
+
+            {!loading && rows.length > 0 && <CollectionsReport month={month} bills={monthBills} customerOf={(b) => customerById.get(b.customer_id)} money={money} t={t} plans={plans} />}
 
             {selected && business && (
                 <BillPreviewSheet
