@@ -37,6 +37,8 @@ export type Bill = {
     claim_proof: string | null;
     /** the owner answered "Not received" to the latest claim */
     claim_rejected_at: string | null;
+    /** when the claim was confirmed, rejected or settled; set by a trigger (cleanup_proofs.sql) */
+    claim_checked_at?: string | null;
     token: string;
     created_at: string;
 };
@@ -67,12 +69,15 @@ export async function ensureMonthBills(business: Pick<Business, "id">) {
 }
 
 /** The parent's claim, emptied: the owner's own Mark paid (and Reverse) settle the bill without it. */
+/**
+ * Closes a claim (Mark paid, Reverse payment). The screenshot path stays, so the
+ * daily clean-up can still find the file and delete it 30 days later.
+ */
 export const CLAIM_CLEARED = {
     claimed_at: null,
     claim_via: null,
     claim_ref: null,
     claim_note: null,
-    claim_proof: null,
     claim_rejected_at: null,
 } satisfies Partial<Bill>;
 

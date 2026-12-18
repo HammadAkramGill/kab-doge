@@ -6,6 +6,7 @@ import { supabase } from "./supabase";
 import { useBusiness } from "./business";
 import { useToast } from "./useToast";
 import { ACTIVITY_EVENT, type Activity } from "./activity";
+import { cleanupOldProofs } from "./cleanup";
 
 /** Fired after any bill is saved, so counts across the app catch up. */
 export const BILLS_EVENT = "kd:bills";
@@ -82,6 +83,11 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
             document.removeEventListener("visibilitychange", onVisible);
         };
     }, [load]);
+
+    // once a day: delete payment screenshots checked more than 30 days ago
+    useEffect(() => {
+        if (business) cleanupOldProofs(business).catch(() => {});
+    }, [business]);
 
     // new rows as they happen; a parent's claim also gets a toast and refreshes the pages
     useEffect(() => {

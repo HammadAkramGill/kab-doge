@@ -63,6 +63,7 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 | claim_note  | text        |                                                               |
 | claim_proof | text        |                                                               |
 | claim_rejected_at | timestamptz |                                                         |
+| claim_checked_at | timestamptz |                                                          |
 | token       | text        | substr(md5(random()::text \|\| clock_timestamp()::text), 1, 10) |
 | created_at  | timestamptz | now()                                                         |
 
@@ -74,7 +75,8 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
   - `paid` → **Paid**
   - `pending`, today past the due date → **Late**
   - `pending`, otherwise → **Due**
-- **Payment claims** (`claim_*`): the parent's "I've paid" on `/b/[token]`, written by `claim_payment()`. `claim_via` is `cash`, `easypaisa`, `jazzcash` or `bank`; `claim_ref` is no longer asked for (the app sends null); `claim_note` a note; `claim_proof` the screenshot's path in the `proofs` bucket (`<token>/<timestamp>.<ext>`), required by the app unless the method is cash. The owner then either confirms (`status` → `paid`, `paid_at` = `claimed_at`, `paid_via` = `claim_via`) or answers "Not received" (`claim_rejected_at` = now). A new claim clears `claim_rejected_at`.
+- **Payment claims** (`claim_*`): the parent's "I've paid" on `/b/[token]`, written by `claim_payment()`. `claim_via` is `cash`, `easypaisa`, `jazzcash` or `bank`; `claim_ref` is no longer asked for (the app sends null); `claim_note` a note; `claim_proof` the screenshot's path in the `proofs` bucket (`<token>/<timestamp>.<ext>`), required by the app unless the method is cash. The owner then either confirms (`status` → `paid`, `paid_at` = `claimed_at`, `paid_via` = `claim_via`) or answers "Not received" (`claim_rejected_at` = now). A new claim clears `claim_rejected_at`. Mark paid and Reverse payment close a claim too, but keep `claim_proof` so the file can still be cleaned up.
+- **`claim_checked_at`** is set by a trigger when an open claim with a screenshot gets confirmed, rejected or otherwise closed, and cleared if it reopens. Screenshots are deleted 30 days after it by `cleanup_old_proofs()` ([cleanup_proofs.sql](cleanup_proofs.sql)): daily through pg_cron, or once a day from the owner app if pg_cron isn't available.
 - **`reversed_at`** is set by "Reverse payment", for a payment marked by mistake after the 5-second Undo has gone. The bill goes back to `pending` with `paid_at` and `paid_via` cleared, and `reversed_at` records when. Just now shows it as "Reversed". It stays set if the bill is paid again later.
 - **`token`** is a random 10-character id used for the public parent page `/b/[token]`.
 
@@ -147,6 +149,7 @@ One row per event, for the notifications page, the bell and Home's "Just now". O
 
 - Private: payment screenshots from parents.
 - Anyone can upload into `<token>/…` while that bill is unpaid; only the business owner can read the files (the owner app uses signed URLs).
+- The owner can delete them. Each file is deleted 30 days after its claim was checked (see `claim_checked_at`).
 
 ### Bucket `qr`
 

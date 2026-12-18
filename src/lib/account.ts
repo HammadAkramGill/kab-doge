@@ -100,7 +100,8 @@ export async function deleteAccount(business: Business): Promise<DeleteResult> {
                 .from("bills")
                 .select("token")
                 .eq("business_id", business.id)
-                .not("claimed_at", "is", null)
+                // an open claim, or a closed one whose screenshot hasn't been cleaned up yet
+                .or("claimed_at.not.is.null,claim_proof.not.is.null")
                 .range(from, from + 999);
             if (error) throw error;
             tokens.push(...data.map((b) => b.token as string));
