@@ -12,7 +12,18 @@ export type ToastData = {
  * Small black pill above the tab bar (mobile) or at the bottom of the content (lg).
  * Hides itself after `duration` ms and then calls onDone.
  */
-export default function Toast({ toast, onDone, duration = 5000 }: { toast: ToastData | null; onDone: () => void; duration?: number }) {
+export default function Toast({
+    toast,
+    onDone,
+    duration = 5000,
+    plain = false,
+}: {
+    toast: ToastData | null;
+    onDone: () => void;
+    duration?: number;
+    /** pages without the tab bar and sidebar (the public bill page): centred, near the bottom */
+    plain?: boolean;
+}) {
     const [visible, setVisible] = useState(false);
 
     useEffect(() => {
@@ -37,7 +48,7 @@ export default function Toast({ toast, onDone, duration = 5000 }: { toast: Toast
         <div
             role="status"
             aria-live="polite"
-            className={`fixed z-[70] left-1/2 lg:left-[calc(50%+128px)] bottom-[calc(max(env(safe-area-inset-bottom),20px)+96px)] lg:bottom-8 -translate-x-1/2 transition-[opacity,translate] duration-400 ease-ios ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3 pointer-events-none"}`}
+            className={`fixed z-[70] left-1/2 -translate-x-1/2 print:hidden ${plain ? "bottom-[max(env(safe-area-inset-bottom),24px)]" : "lg:left-[calc(50%+128px)] bottom-[calc(max(env(safe-area-inset-bottom),20px)+96px)] lg:bottom-8"} transition-[opacity,translate] duration-400 ease-ios ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3 pointer-events-none"}`}
         >
             <div className="h-12 pl-5 pr-2 rounded-full bg-ink text-white flex items-center gap-3 shadow-[0_16px_34px_-14px_rgba(0,0,0,.55)] whitespace-nowrap">
                 <span className="text-[15px] font-semibold">{shown.message}</span>

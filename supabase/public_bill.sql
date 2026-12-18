@@ -1,0 +1,60 @@
+-- public_bill(t): everything the public parent page /b/[token] needs, and nothing more.
+-- Run this once in the Supabase SQL editor. Safe to run again.
+--
+-- Returns one JSON object, or null when no bill has that token:
+-- {
+--   "bill":     { "month", "amount", "status", "paid_at", "paid_via" },
+--   "customer": { "name" },
+--   "business": { "name", "whatsapp", "due_day", "show_qr" },
+--   "methods":  [ { "kind", "title", "number", "is_default", "qr_url" }, … ]  -- default first
+-- }
+-- No ids, and not the customer's phone number.
+
+drop function if exists public.public_bill(text);
+
+create function public.public_bill(t text)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'bill', jsonb_build_object(
+      'month', b.month,
+      'amount', b.amount,
+      'status', b.status,
+      'paid_at', b.paid_at,
+      'paid_via', b.paid_via
+    ),
+    'customer', jsonb_build_object('name', c.name),
+    'business', jsonb_build_object(
+      'name', biz.name,
+      'whatsapp', biz.whatsapp,
+      'due_day', biz.due_day,
+      'show_qr', coalesce(biz.show_qr, false)
+    ),
+    'methods', coalesce((
+      select jsonb_agg(
+        jsonb_build_object(
+          'kind', m.kind,
+          'title', m.title,
+          'number', m.number,
+          'is_default', m.is_default,
+          'qr_url', m.qr_url
+        )
+        order by m.is_default desc, m.created_at
+      )
+      from payment_methods m
+      where m.business_id = biz.id
+    ), '[]'::jsonb)
+  )
+  from bills b
+  join customers c on c.id = b.customer_id
+  join businesses biz on biz.id = b.business_id
+  where b.token = t
+  limit 1;
+$$;
+
+revoke all on function public.public_bill(text) from public;
+grant execute on function public.public_bill(text) to anon, authenticated;

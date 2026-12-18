@@ -20,7 +20,12 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 | whatsapp   | text        |                   |
 | language   | text        | 'en'              |
 | due_day    | integer     | 5                 |
+| reminder_text | text     |                   |
+| show_qr    | boolean     |                   |
 | created_at | timestamptz | now()             |
+
+- **`reminder_text`** is the owner's WhatsApp reminder, with `{name}` `{amount}` `{month}` `{link}` `{business}`. Empty means the app's default message.
+- **`show_qr`**: show the payment QR on the public bill page.
 
 ### customers
 
@@ -78,7 +83,10 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 ### `public_bill(t text)`
 
 - `security definer`, callable by `anon`.
-- Returns the bill whose `token = t`, its business, and the business's payment methods.
+- Returns one JSON object for the bill whose `token = t`, or `null`:
+  `{ bill: { month, amount, status, paid_at, paid_via }, customer: { name }, business: { name, whatsapp, due_day, show_qr }, methods: [{ kind, title, number, is_default, qr_url }] }`, default method first.
+- No ids and no customer phone numbers.
+- Definition: [public_bill.sql](public_bill.sql).
 - Used by the public parent page `/b/[token]`.
 
 ## Storage
