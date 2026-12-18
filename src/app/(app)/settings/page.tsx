@@ -4,22 +4,28 @@ import BusinessSection from "@/components/settings/BusinessSection";
 import ReminderSection from "@/components/settings/ReminderSection";
 import PaymentsSection from "@/components/settings/PaymentsSection";
 import AccountSection from "@/components/settings/AccountSection";
+import TypeSection, { typeSectionLabel } from "@/components/settings/TypeSection";
 import { LegalLinks, MadeBy } from "@/components/LegalLinks";
 import Toast from "@/components/Toast";
 import { useBusiness } from "@/lib/business";
 import { useToast } from "@/lib/useToast";
 
-const sections = [
-    { id: "business", label: "Business" },
-    { id: "payments", label: "Where customers pay" },
-    { id: "reminders", label: "Reminder message" },
-    { id: "account", label: "Account" },
-];
+function sectionsFor(type: string | null) {
+    const typeLabel = typeSectionLabel(type);
+    return [
+        { id: "business", label: "Business" },
+        ...(typeLabel ? [{ id: "type", label: typeLabel }] : []),
+        { id: "payments", label: "Where customers pay" },
+        { id: "reminders", label: "Reminder message" },
+        { id: "account", label: "Account" },
+    ];
+}
 
 export default function SettingsPage() {
     const { user, business } = useBusiness();
     const { toast, show, clear } = useToast();
-    const [active, setActive] = useState(sections[0].id);
+    const sections = sectionsFor(business?.type ?? null);
+    const [active, setActive] = useState("business");
 
     // while a clicked section scrolls into view, the scroll listener leaves the highlight alone
     const jumping = useRef<string | null>(null);
@@ -94,6 +100,7 @@ export default function SettingsPage() {
 
                 <div className="in flex flex-col gap-4 lg:gap-6 min-w-0" style={{ animationDelay: "60ms" }}>
                     <BusinessSection business={business} toast={show} />
+                    <TypeSection key={business.type ?? ""} business={business} toast={show} />
                     <PaymentsSection business={business} toast={show} />
                     <ReminderSection business={business} toast={show} />
                     <AccountSection email={user?.email} />

@@ -7,6 +7,7 @@ import CustomerSheet from "@/components/CustomerSheet";
 import StatusPill from "@/components/StatusPill";
 import Toast, { type ToastData } from "@/components/Toast";
 import { useBusiness } from "@/lib/business";
+import { useType } from "@/lib/useType";
 import { supabase } from "@/lib/supabase";
 import { useBillActions } from "@/lib/useBills";
 import { formatPhone } from "@/lib/phone";
@@ -84,6 +85,7 @@ function Avatar({ name, kind, size = "size-11" }: { name: string; kind?: Kind; s
 }
 
 function EmptyState() {
+    const t = useType();
     const tiles = ["bg-sky", "bg-mint", "bg-butter", "bg-coral", "bg-ink", "bg-mist"];
     return (
         <div className="in mt-14 lg:mt-20 flex flex-col items-center text-center">
@@ -98,13 +100,13 @@ function EmptyState() {
                     </span>
                 ))}
             </div>
-            <h2 className="mt-12 text-2xl font-bold tracking-tight">No customers yet</h2>
+            <h2 className="mt-12 text-2xl font-bold tracking-tight">No {t.people.toLowerCase()} yet</h2>
             <p className="mt-2 max-w-[300px] text-[15px] text-muted">Add the people who pay you every month. Their bill for this month is made for you.</p>
             <Link
                 href="/customers/new"
                 className="press mt-7 h-14 px-8 rounded-full bg-ink text-white text-base font-semibold flex items-center gap-2"
             >
-                <Plus size={18} strokeWidth={2.2} /> Add your first customer
+                <Plus size={18} strokeWidth={2.2} /> Add your first {t.person.toLowerCase()}
             </Link>
         </div>
     );
@@ -113,6 +115,7 @@ function EmptyState() {
 export default function CustomersPage() {
     const router = useRouter();
     const { business } = useBusiness();
+    const t = useType();
     const [customers, setCustomers] = useState<Customer[] | null>(null);
     const [bills, setBills] = useState<Bill[]>([]);
     const [error, setError] = useState("");
@@ -139,7 +142,7 @@ export default function CustomersPage() {
             setCustomers(c.data as Customer[]);
             setBills(b.data as Bill[]);
         } catch {
-            setError("Couldn't load your customers. Check your internet and try again.");
+            setError(`Couldn't load your ${t.people.toLowerCase()}. Check your internet and try again.`);
         }
     }, [business, month]);
 
@@ -283,7 +286,7 @@ export default function CustomersPage() {
     return (
         <main className="px-5 pt-[calc(env(safe-area-inset-top)+16px)] lg:pt-10">
             <header className="in flex items-baseline gap-3">
-                <h1 className="text-[34px] lg:text-[40px] font-bold tracking-[-1.6px]">Customers</h1>
+                <h1 className="text-[34px] lg:text-[40px] font-bold tracking-[-1.6px]">{t.people}</h1>
                 {customers && customers.length > 0 && (
                     <span className="text-[17px] font-semibold text-muted tabular-nums">{customers.length}</span>
                 )}

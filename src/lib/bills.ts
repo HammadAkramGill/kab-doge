@@ -15,7 +15,46 @@ export type Customer = {
     /** first month to bill ("YYYY-MM-01"); null = every month */
     bill_from: string | null;
     created_at: string;
+    /** gym, ISP: the plan or package */
+    plan_id?: string | null;
+    /** the type's extra fields (business-types.ts) */
+    details?: CustomerDetails | null;
+    /** gym, ISP: paid up to and including this day */
+    paid_until?: string | null;
+    /** milk: usual daily quantity and price per unit (null = the business rate) */
+    daily_qty?: number | null;
+    rate?: number | null;
+    /** rupees off every new bill */
+    discount?: number | null;
+    /** advance paid; new bills use it first */
+    credit?: number | null;
+    /** gym, ISP: suspended by hand */
+    suspended?: boolean | null;
 };
+
+export type CustomerDetails = Record<string, string | string[] | { name: string; price: number }[] | undefined> & {
+    addons?: { name: string; price: number }[];
+};
+
+/** How a bill's total was made (bills.breakdown). */
+export type Breakdown = {
+    base?: number;
+    plan?: string;
+    period_months?: number;
+    credit_used?: number;
+    vacation?: "half";
+    opening_balance?: number;
+    /** milk */
+    qty_total?: number;
+    unit?: string;
+    rate?: number;
+    days?: number;
+    skipped_days?: number;
+    /** milk: false while the month is still running */
+    final?: boolean;
+};
+
+export type Extra = { label: string; amount: number };
 
 export type Bill = {
     id: string;
@@ -39,6 +78,13 @@ export type Bill = {
     claim_rejected_at: string | null;
     /** when the claim was confirmed, rejected or settled; set by a trigger (cleanup_proofs.sql) */
     claim_checked_at?: string | null;
+    /** gym, ISP: the last day this bill pays for */
+    period_end?: string | null;
+    breakdown?: Breakdown | null;
+    /** sum of payments that aren't reversed */
+    paid_amount?: number | null;
+    discount?: number | null;
+    extras?: Extra[] | null;
     token: string;
     created_at: string;
 };

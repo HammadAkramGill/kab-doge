@@ -233,7 +233,7 @@ All three are created in [business_types_and_extras.sql](business_types_and_extr
 
 ### `delete_my_user(dry_run boolean default false)`
 
-- `security definer`, callable by signed-in users only. Deletes the **caller** (`auth.uid()`), never anyone else: their business's activity, bills, payment methods, customers and business row, then their `auth.users` row, in one transaction.
+- `security definer`, callable by signed-in users only. Deletes the **caller** (`auth.uid()`), never anyone else: their business's activity, payments, deliveries, bills, payment methods, customers, plans and business row, then their `auth.users` row, in one transaction.
 - `dry_run = true` only checks that the function exists, so the app can stop before removing any files.
 - The app removes the business's storage files (QR images, payment screenshots) before calling it.
 - Definition: [delete_account.sql](delete_account.sql), with the owner delete rule for `proofs`.

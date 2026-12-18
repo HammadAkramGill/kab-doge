@@ -8,7 +8,9 @@ import Splash from "@/components/Splash";
 import { supabase } from "@/lib/supabase";
 import { useBusiness } from "@/lib/business";
 import { normalizePhone } from "@/lib/phone";
-import { businessTypes as types, ordinal } from "@/lib/business-types";
+import { businessTypes as types, ordinal, typeConfig, type BusinessSettings, type PlanPreset } from "@/lib/business-types";
+import { insertPlans } from "@/lib/plans";
+import { AdmissionSettings, MilkSettings, PlanPresetsEditor, VacationSettings, defaultSettings } from "@/components/TypeSetup";
 
 const field = "h-14 rounded-[18px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-muted";
 
@@ -19,6 +21,18 @@ export default function SetupPage() {
     const [type, setType] = useState("");
     const [whatsapp, setWhatsapp] = useState("");
     const [dueDay, setDueDay] = useState(5);
+    // step 2: the type's presets, editable
+    const [step, setStep] = useState<1 | 2>(1);
+    const [plans, setPlans] = useState<PlanPreset[]>([]);
+    const [settings, setSettings] = useState<BusinessSettings>({});
+    const t = typeConfig(type || "other");
+
+    function pickType(value: string) {
+        setType(value);
+        const c = typeConfig(value);
+        setPlans(c.planPresets.map((p) => ({ ...p, meta: { ...p.meta } })));
+        setSettings(defaultSettings(c));
+    }
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
 
@@ -37,14 +51,33 @@ export default function SetupPage() {
         const phone = normalizePhone(whatsapp);
         if (!phone) return setError("Enter a mobile number like 0300 1234567.");
 
+        // types with presets get one more step first
+        if (step === 1 && t.extra) {
+            setStep(2);
+            window.scrollTo({ top: 0 });
+            return;
+        }
+        const goodPlans = plans.filter((p) => p.name.trim() && p.price > 0).map((p) => ({ ...p, name: p.name.trim() }));
+        if (t.plans && !goodPlans.length) return setError(`Add at least one ${t.plans.one.toLowerCase()} with a price.`);
+        if (t.key === "milk" && !settings.milk_rate) return setError("Add your rate.");
+
         setBusy(true);
         try {
-            const { error } = await supabase
+            const { data, error } = await supabase
                 .from("businesses")
-                .insert({ name: name.trim(), type, whatsapp: phone, due_day: dueDay });
-            if (error) {
+                .insert({ name: name.trim(), type, whatsapp: phone, due_day: dueDay, settings })
+                .select("id")
+                .single();
+            if (error || !data) {
                 setError("Couldn't save your business. Try again.");
                 return;
+            }
+            if (t.plans) {
+                try {
+                    await insertPlans(data.id, goodPlans);
+                } catch {
+                    // the business is saved; plans can be added in Settings
+                }
             }
             await refresh();
             router.replace("/home");
@@ -66,10 +99,12 @@ export default function SetupPage() {
                 Set up your business
             </h1>
             <p className="in mt-2 text-[17px] text-muted" style={{ animationDelay: "100ms" }}>
-                Takes a minute. You can change it later.
+                {step === 2 ? "Last step. You can change all of this later in Settings." : "Takes a minute. You can change it later."}
             </p>
 
             <form onSubmit={submit} noValidate className="in mt-8 flex flex-col gap-6" style={{ animationDelay: "160ms" }}>
+                {step === 1 && (
+                    <>
                 <label className="flex flex-col gap-1.5">
                     <span className="text-sm font-semibold">Business name</span>
                     <input
@@ -91,7 +126,7 @@ export default function SetupPage() {
                                     key={t.value}
                                     type="button"
                                     aria-pressed={on}
-                                    onClick={() => setType(t.value)}
+                                    onClick={() => pickType(t.value)}
                                     className={`press h-11 px-4 rounded-full text-[15px] font-semibold cursor-pointer transition-colors duration-300 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`}
                                 >
                                     {t.label}
@@ -141,6 +176,30 @@ export default function SetupPage() {
                     </div>
                 </div>
 
+                    </>
+                )}
+
+                {step === 2 && (
+                    <div className="flex flex-col gap-5">
+                        <div className="flex items-center gap-3">
+                            <span className="size-12 rounded-[16px] bg-mint text-paid flex items-center justify-center"><t.Icon size={22} strokeWidth={1.9} /></span>
+                            <div>
+                                <p className="text-[17px] font-bold">
+                                    {t.plans ? `Your ${t.plans.many.toLowerCase()}` : t.extra === "milk" ? "Your milk rate" : t.extra === "vacations" ? "Vacations" : "Admission fee"}
+                                </p>
+                                <p className="text-[14px] text-muted">We filled in the usual ones. Change anything.</p>
+                            </div>
+                        </div>
+                        {t.plans && <PlanPresetsEditor t={t} plans={plans} onChange={setPlans} />}
+                        {t.extra === "milk" && <MilkSettings value={settings} onChange={setSettings} />}
+                        {t.extra === "vacations" && <VacationSettings value={settings} onChange={setSettings} />}
+                        {t.extra === "admission" && <AdmissionSettings value={settings} onChange={setSettings} />}
+                        <button type="button" onClick={() => setStep(1)} className="press -mt-1 self-start h-10 px-1 text-[15px] font-semibold text-muted cursor-pointer">
+                            ← Back
+                        </button>
+                    </div>
+                )}
+
                 {error && (
                     <p role="alert" className="-mt-2 text-sm font-medium text-late">
                         {error}
@@ -152,7 +211,7 @@ export default function SetupPage() {
                     disabled={busy}
                     className="press h-14 rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:cursor-default"
                 >
-                    {busy ? "…" : "Start collecting"}
+                    {busy ? "…" : step === 1 && t.extra ? "Next" : "Start collecting"}
                 </button>
             </form>
             <LegalLinks className="mt-8 text-center" />

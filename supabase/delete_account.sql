@@ -3,7 +3,8 @@
 --
 -- The app first removes the business's files from storage (QR images and
 -- payment screenshots), then calls delete_my_user(). That function deletes
--- every row of the caller's business and then the caller's own sign-in, all
+-- every row of the caller's business (payments, milk deliveries and plans
+-- included) and then the caller's own sign-in, all
 -- in one transaction: if anything fails, nothing is deleted.
 
 -- Owners may delete the payment screenshots sent for their bills
@@ -39,9 +40,12 @@ begin
   end if;
 
   delete from activity        where business_id in (select id from businesses where owner_id = uid);
+  delete from payments        where business_id in (select id from businesses where owner_id = uid);
+  delete from deliveries      where business_id in (select id from businesses where owner_id = uid);
   delete from bills           where business_id in (select id from businesses where owner_id = uid);
   delete from payment_methods where business_id in (select id from businesses where owner_id = uid);
   delete from customers       where business_id in (select id from businesses where owner_id = uid);
+  delete from plans           where business_id in (select id from businesses where owner_id = uid);
   delete from businesses      where owner_id = uid;
 
   -- files the app couldn't remove must not block deleting the user

@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
+import type { BusinessSettings } from "./business-types";
 
 export type Business = {
     id: string;
@@ -15,6 +16,8 @@ export type Business = {
     reminder_text: string | null;
     /** show the payment QR on the public bill page */
     show_qr: boolean | null;
+    /** per-type options: milk unit and rate, van vacations, collectors, grace days */
+    settings?: BusinessSettings | null;
     created_at: string;
 };
 

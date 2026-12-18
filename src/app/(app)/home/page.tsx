@@ -12,6 +12,7 @@ import ReminderRun, { type ReminderItem } from "@/components/ReminderRun";
 import Toast from "@/components/Toast";
 import { useBills } from "@/lib/useBills";
 import { useLive } from "@/lib/live";
+import { useType } from "@/lib/useType";
 import type { Activity } from "@/lib/activity";
 import { useToast } from "@/lib/useToast";
 import { type Kind } from "@/lib/status";
@@ -52,13 +53,13 @@ function justNow(a: Activity, bill: Bill | undefined, dueDay: number, now: Date)
             // the bill as it stands now: still due, late, or paid since
             return { ...(bill ? billBadge(bill, dueDay, now) : { kind: "due" as Kind }), sub: line("Reminder sent", when) };
         case "customer_added":
-            return { sub: line("Customer added", when) };
+            return { sub: line("Added", when) };
         case "customer_edited":
             return { sub: line("Details changed", when) };
         case "customer_stopped":
             return { sub: line("Billing stopped", when) };
         case "customer_deleted":
-            return { sub: line("Customer deleted", when) };
+            return { sub: line("Deleted", when) };
     }
 }
 
@@ -103,6 +104,7 @@ export default function HomePage() {
     }, [bills, month, dueDay, now]);
 
     const { latest } = useLive();
+    const t = useType();
     // "Paid today" across every loaded month
     const paidToday = useMemo(
         () => bills.filter((b) => b.status === "paid" && isToday(b.paid_at, now)).sort((a, b) => b.paid_at!.localeCompare(a.paid_at!)),
@@ -293,7 +295,7 @@ export default function HomePage() {
                             </p>
                             {empty ? (
                                 <div className="mt-2 flex items-center justify-between gap-3">
-                                    <p className="text-[15px] text-[#A3A3A0]">Add customers to start collecting</p>
+                                    <p className="text-[15px] text-[#A3A3A0]">Add {t.people.toLowerCase()} to start collecting</p>
                                     <Link href="/customers/new" className="press shrink-0 h-9 px-4 rounded-full bg-white text-ink text-[14px] font-semibold flex items-center gap-1.5">
                                         <Plus size={16} strokeWidth={2.2} /> Add customer
                                     </Link>

@@ -4,8 +4,9 @@ import { usePathname } from "next/navigation";
 import { House, Users, ReceiptText, ShieldCheck, SlidersHorizontal, Plus } from "lucide-react";
 import Logo from "./Logo";
 import { useLive } from "@/lib/live";
+import { useType } from "@/lib/useType";
 
-const links = [
+const baseLinks = [
     { href: "/home", label: "Home", icon: House },
     { href: "/customers", label: "Customers", icon: Users },
     { href: "/bills", label: "Bills", icon: ReceiptText },
@@ -18,6 +19,8 @@ const STEP = 52;
 
 export default function Sidebar() {
     const path = usePathname();
+    const t = useType();
+    const links = baseLinks.map((l) => (l.href === "/customers" ? { ...l, label: t.people } : l));
     const active = links.findIndex((l) => path.startsWith(l.href));
     const { claims } = useLive();
 
@@ -65,7 +68,7 @@ export default function Sidebar() {
                 href="/customers/new"
                 className="side-add press mt-auto flex items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-[15px] font-semibold text-white"
             >
-                <Plus size={18} strokeWidth={2.2} className="side-plus" /> Add customer
+                <Plus size={18} strokeWidth={2.2} className="side-plus" /> Add {t.person.toLowerCase()}
             </Link>
         </aside>
     );

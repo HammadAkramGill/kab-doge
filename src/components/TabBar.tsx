@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { House, Users, ReceiptText, SlidersHorizontal, Plus } from "lucide-react";
 import { useLive } from "@/lib/live";
+import { useType } from "@/lib/useType";
 
 const tabs = [
     { href: "/home", label: "Home", icon: House },
@@ -17,6 +18,7 @@ export default function TabBar() {
     const at = path.startsWith("/verify") ? "/bills" : path;
     const active = Math.max(0, tabs.findIndex((t) => at.startsWith(t.href)));
     const { claims } = useLive();
+    const t = useType();
 
     return (
         <div
@@ -30,18 +32,18 @@ export default function TabBar() {
                         className="absolute top-1.5 left-1.5 size-14 rounded-full bg-white transition-transform duration-500 ease-ios"
                         style={{ transform: `translateX(${active * 60}px)` }}
                     />
-                    {tabs.map((t, i) => {
-                        const Icon = t.icon;
+                    {tabs.map((tab, i) => {
+                        const Icon = tab.icon;
                         return (
                             <Link
-                                key={t.href}
-                                href={t.href}
-                                aria-label={t.href === "/bills" && claims > 0 ? `${t.label}, ${claims} to verify` : t.label}
+                                key={tab.href}
+                                href={tab.href}
+                                aria-label={tab.href === "/bills" && claims > 0 ? `${tab.label}, ${claims} to verify` : tab.href === "/customers" ? t.people : tab.label}
                                 aria-current={i === active ? "page" : undefined}
                                 className={`press relative z-10 size-14 rounded-full flex items-center justify-center transition-colors duration-300 ${i === active ? "text-ink" : "text-white"}`}
                             >
                                 <Icon size={22} strokeWidth={1.8} />
-                                {t.href === "/bills" && claims > 0 && (
+                                {tab.href === "/bills" && claims > 0 && (
                                     <span aria-hidden className={`absolute top-3 right-3 size-2.5 rounded-full bg-[#5AA9E6] ring-2 ${i === active ? "ring-white" : "ring-ink"}`} />
                                 )}
                             </Link>
@@ -50,7 +52,7 @@ export default function TabBar() {
                 </nav>
                 <Link
                     href="/customers/new"
-                    aria-label="Add customer"
+                    aria-label={`Add ${t.person.toLowerCase()}`}
                     className="press size-[68px] rounded-full bg-ink text-white flex items-center justify-center shadow-[0_12px_30px_-10px_rgba(0,0,0,.45)]"
                 >
                     <Plus size={26} strokeWidth={2} />

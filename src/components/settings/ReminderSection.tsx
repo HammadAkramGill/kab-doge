@@ -5,10 +5,14 @@ import Section, { SaveBar } from "./Section";
 import { supabase } from "@/lib/supabase";
 import { useBusiness, type Business } from "@/lib/business";
 import { monthLabel, monthStart } from "@/lib/bills-format";
-import { DEFAULT_REMINDER, PLACEHOLDERS, billLink, fillTemplate } from "@/lib/reminder";
+import { billLink, fillTemplate, placeholdersFor } from "@/lib/reminder";
+import { defaultReminder, typeConfig } from "@/lib/business-types";
 
 export default function ReminderSection({ business, toast }: { business: Business; toast: (m: string) => void }) {
     const { refresh } = useBusiness();
+    const DEFAULT_REMINDER = defaultReminder(business.type);
+    const PLACEHOLDERS = placeholdersFor(business.type);
+    const t = typeConfig(business.type);
     const [saved, setSaved] = useState(() => business.reminder_text?.trim() || DEFAULT_REMINDER);
     const [text, setText] = useState(saved);
     const [busy, setBusy] = useState(false);
@@ -17,11 +21,13 @@ export default function ReminderSection({ business, toast }: { business: Busines
     const box = useRef<HTMLTextAreaElement>(null);
 
     const preview = fillTemplate(text, {
-        name: "Zainab Iqbal",
+        name: t.namePlaceholder,
         amount: "Rs 3,000",
         month,
         link: billLink("a1b2c3d4e5"),
         business: business.name,
+        package: t.planPresets[1]?.name ?? "",
+        date: "31 Jan",
     });
 
     /** Puts the placeholder where the cursor is, or at the end if the box isn't focused. */
