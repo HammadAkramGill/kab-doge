@@ -1,5 +1,6 @@
 import type { Customer } from "./bills";
 import { typeConfig, unitLabel, type BusinessSettings, type FieldDef, type TypeConfig } from "./business-types";
+import type { Kind } from "./status";
 import type { Plan } from "./plans";
 import { expiryText } from "./billing";
 
@@ -80,6 +81,25 @@ export function detailRows(t: TypeConfig, c: Customer, plans: Plan[] | null, set
     for (const x of c.details?.first_charges ?? []) rows.push({ label: x.label, value: `Rs ${x.amount.toLocaleString("en-US")} · on the first ${t.charge}` });
     if (c.credit) rows.push({ label: "Advance", value: `Rs ${c.credit.toLocaleString("en-US")} · used on the next ${t.charge}` });
     return rows;
+}
+
+/**
+ * Gym and ISP: suspended by hand, or expired for longer than the grace days (default 3).
+ * This is only how Kab Doge shows them; nothing is switched off anywhere.
+ */
+export function isSuspended(t: TypeConfig, c: Pick<Customer, "suspended" | "paid_until" | "active">, settings?: BusinessSettings | null, today: Date = new Date()) {
+    if (t.billing !== "period" && t.billing !== "advance") return false;
+    if (c.suspended) return true;
+    if (!c.paid_until || c.active === false) return false;
+    const end = new Date(`${c.paid_until}T00:00:00`);
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const daysOver = Math.round((start.getTime() - end.getTime()) / 86400000);
+    return daysOver > (settings?.grace_days ?? 3);
+}
+
+/** A bill's badge, or Suspended when the customer is. */
+export function withStanding<B extends { kind: Kind; label: string }>(badge: B, t: TypeConfig, c: Customer, settings?: BusinessSettings | null): B | { kind: Kind; label: string } {
+    return isSuspended(t, c, settings) ? { kind: "suspended", label: "Suspended" } : badge;
 }
 
 /** Fields the parent or customer may see on their bill (no addresses or serial numbers). */

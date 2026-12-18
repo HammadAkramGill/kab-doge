@@ -14,7 +14,8 @@ import { useBills } from "@/lib/useBills";
 import { leftToPay, paidSoFar, type Payment } from "@/lib/payments";
 import { useType } from "@/lib/useType";
 import { useToast } from "@/lib/useToast";
-import { kindStyle, type Kind } from "@/lib/status";
+import { avatarTone, kindStyle, type Kind } from "@/lib/status";
+import { withStanding } from "@/lib/customer-info";
 import { billLink } from "@/lib/reminder";
 import { copyText } from "@/lib/share";
 import { billBadge, formatRs, hasOpenClaim, initials, paidViaLabel, timeAgo, type Bill, type Customer } from "@/lib/bills";
@@ -29,6 +30,7 @@ const filters: { value: Filter; label: string }[] = [
     { value: "partial", label: "Partial" },
     { value: "due", label: "Due" },
     { value: "late", label: "Late" },
+    { value: "suspended", label: "Suspended" },
 ];
 
 /** "Paid via Cash · 3 Dec", "Says paid · Easypaisa · 15 min ago" or "Reminded 2 days ago" */
@@ -75,22 +77,22 @@ export default function BillsPage() {
                 .filter((b) => b.month === month)
                 .flatMap((bill) => {
                     const customer = customerById.get(bill.customer_id);
-                    return customer ? [{ bill, customer, ...billBadge(bill, dueDay, now) }] : [];
+                    return customer ? [{ bill, customer, ...withStanding(billBadge(bill, dueDay, now), t, customer, business?.settings) }] : [];
                 })
                 .sort((a, b) => a.customer.name.localeCompare(b.customer.name)),
-        [bills, month, customerById, dueDay, now],
+        [bills, month, customerById, dueDay, now, t, business?.settings],
     );
 
     const summary = useMemo(() => {
         // sums are money still to come, except Paid: everything collected, part payments included
-        const s: Record<Kind, { n: number; sum: number }> = { paid: { n: 0, sum: 0 }, verify: { n: 0, sum: 0 }, partial: { n: 0, sum: 0 }, due: { n: 0, sum: 0 }, late: { n: 0, sum: 0 } };
+        const s: Record<Kind, { n: number; sum: number }> = { paid: { n: 0, sum: 0 }, verify: { n: 0, sum: 0 }, partial: { n: 0, sum: 0 }, due: { n: 0, sum: 0 }, late: { n: 0, sum: 0 }, suspended: { n: 0, sum: 0 } };
         let partPaid = 0;
         for (const r of rows) {
             s[r.kind].n++;
             s[r.kind].sum += r.kind === "paid" ? r.bill.amount : leftToPay(r.bill);
             if (r.kind !== "paid") partPaid += paidSoFar(r.bill);
         }
-        return { ...s, collected: s.paid.sum + partPaid, pending: { n: s.due.n + s.verify.n + s.partial.n, sum: s.due.sum + s.verify.sum + s.partial.sum } };
+        return { ...s, collected: s.paid.sum + partPaid, pending: { n: s.due.n + s.verify.n + s.partial.n, sum: s.due.sum + s.verify.sum + s.partial.sum }, overdue: { n: s.late.n + s.suspended.n, sum: s.late.sum + s.suspended.sum } };
     }, [rows]);
 
     const monthBills = useMemo(() => rows.map((r) => r.bill), [rows]);
@@ -199,9 +201,9 @@ export default function BillsPage() {
                             <span className="pulse mt-1.5 block h-6 w-16 rounded-full bg-white/60" />
                         ) : (
                             <>
-                                <span className="mt-0.5 block text-[17px] lg:text-[26px] font-bold tracking-tight tabular-nums truncate">{formatRs(t.key === "paid" ? summary.collected : t.key === "due" ? summary.pending.sum : summary.late.sum)}</span>
+                                <span className="mt-0.5 block text-[17px] lg:text-[26px] font-bold tracking-tight tabular-nums truncate">{formatRs(t.key === "paid" ? summary.collected : t.key === "due" ? summary.pending.sum : summary.overdue.sum)}</span>
                                 <span className="block text-[12px] lg:text-[14px] text-ink/60 tabular-nums">
-                                    {(n => `${n} ${n === 1 ? "bill" : "bills"}`)(t.key === "due" ? summary.pending.n : summary[t.key].n)}
+                                    {(n => `${n} ${n === 1 ? "bill" : "bills"}`)(t.key === "due" ? summary.pending.n : t.key === "late" ? summary.overdue.n : summary[t.key].n)}
                                     {t.key === "due" && summary.verify.n > 0 && <span className="hidden sm:inline"> · {summary.verify.n} to verify</span>}
                                 </span>
                             </>
@@ -214,7 +216,7 @@ export default function BillsPage() {
 
             {/* chips + search */}
             <div className="in mt-4 flex flex-col lg:flex-row-reverse lg:items-center gap-3" style={{ animationDelay: "100ms" }}>
-                <label className="relative lg:ml-auto lg:w-[320px]">
+                <label className="relative lg:ml-auto lg:w-[220px] xl:w-[260px] shrink-0">
                     <span className="sr-only">Search bills</span>
                     <Search size={18} strokeWidth={1.9} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                     <input
@@ -229,7 +231,9 @@ export default function BillsPage() {
                     {filters.map((f) => {
                         const on = filter === f.value;
                         // Partial only shows up once someone has paid part
-                        if (f.value === "partial" && filter !== "partial" && !summary.partial.n) return null;
+                        // Partial, Verify and Suspended only show up when there's something in them
+                    if ((f.value === "partial" || f.value === "verify" || f.value === "suspended") && filter !== f.value && !summary[f.value].n) return null;
+                    if (f.value === "suspended" && !plansType) return null;
                         const n = f.value === "all" ? rows.length : summary[f.value].n;
                         const tone = on ? (f.value === "all" ? "bg-ink text-white border-ink" : `${kindStyle[f.value].bg} ${kindStyle[f.value].text} border-transparent`) : "bg-white text-ink border-line";
                         return (
@@ -272,7 +276,7 @@ export default function BillsPage() {
                             onClick={() => setSelectedId(r.bill.id)}
                             className="press well w-full rounded-[22px] border border-line p-4 flex items-center gap-3 text-left cursor-pointer"
                         >
-                            <span className={`size-11 shrink-0 rounded-full ${kindStyle[r.kind].bg} flex items-center justify-center text-[13px] font-semibold`}>
+                            <span className={`size-11 shrink-0 rounded-full ${avatarTone(r.kind)} flex items-center justify-center text-[13px] font-semibold`}>
                                 {initials(r.customer.name)}
                             </span>
                             <span className="flex-1 min-w-0">
@@ -316,7 +320,7 @@ export default function BillsPage() {
                                     >
                                         <td className={`h-[64px] pl-4 rounded-l-2xl ${cell}`}>
                                             <span className="flex items-center gap-3 min-w-0">
-                                                <span className={`size-9 shrink-0 rounded-full ${kindStyle[r.kind].bg} flex items-center justify-center text-[12px] font-semibold`}>
+                                                <span className={`size-9 shrink-0 rounded-full ${avatarTone(r.kind)} flex items-center justify-center text-[12px] font-semibold`}>
                                                     {initials(r.customer.name)}
                                                 </span>
                                                 <span className="min-w-0">

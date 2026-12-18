@@ -9,12 +9,12 @@ import Toast, { type ToastData } from "@/components/Toast";
 import { useBusiness } from "@/lib/business";
 import { useType } from "@/lib/useType";
 import { usePlans } from "@/lib/plans";
-import { detailLine } from "@/lib/customer-info";
+import { detailLine, isSuspended } from "@/lib/customer-info";
 import { leftToPay, type Payment } from "@/lib/payments";
 import { supabase } from "@/lib/supabase";
 import { useBillActions } from "@/lib/useBills";
 import { formatPhone } from "@/lib/phone";
-import { kindStyle, pill, type Kind } from "@/lib/status";
+import { avatarTone, kindStyle, pill, type Kind } from "@/lib/status";
 import {
     addMonths,
     billBadge,
@@ -47,6 +47,7 @@ const filters: { value: Filter; label: string }[] = [
     { value: "partial", label: "Partial" },
     { value: "due", label: "Due" },
     { value: "late", label: "Late" },
+    { value: "suspended", label: "Suspended" },
 ];
 
 // stronger than the pastel pills, so the small dots read on white
@@ -56,6 +57,7 @@ const dotColor: Record<Kind | "none", string> = {
     partial: "bg-[#E5B83B]",
     due: "bg-[#E5B83B]",
     late: "bg-[#E4572E]",
+    suspended: "bg-ink",
     none: "bg-[#E8E8E4]",
 };
 
@@ -83,7 +85,7 @@ function RowPill({ r, month }: { r: Row; month: string }) {
 
 function Avatar({ name, kind, size = "size-11" }: { name: string; kind?: Kind; size?: string }) {
     return (
-        <span className={`${size} shrink-0 rounded-full ${kind ? kindStyle[kind].bg : "bg-mist"} flex items-center justify-center text-[13px] font-semibold`}>
+        <span className={`${size} shrink-0 rounded-full ${kind ? avatarTone(kind) : "bg-mist"} flex items-center justify-center text-[13px] font-semibold`}>
             {initials(name)}
         </span>
     );
@@ -202,7 +204,7 @@ export default function CustomersPage() {
             // gym: the open renewal may be from an earlier month; ISP: the oldest unpaid month first
             const open = t.billing === "period" || t.billing === "advance" ? [...(mine?.values() ?? [])].filter((b) => b.status !== "paid").sort((a, b) => a.month.localeCompare(b.month))[0] : undefined;
             const bill = open ?? mine?.get(month);
-            const badge = bill ? billBadge(bill, dueDay) : undefined;
+            const badge = isSuspended(t, c, business?.settings) ? { kind: "suspended" as const, label: "Suspended" } : bill ? billBadge(bill, dueDay) : undefined;
             return {
                 c,
                 bill,
@@ -211,10 +213,10 @@ export default function CustomersPage() {
                 past: pastMonths.map((m) => ({ month: m, bill: mine?.get(m) })),
             };
         });
-    }, [customers, bills, month, dueDay, t.billing]);
+    }, [customers, bills, month, dueDay, t, business?.settings]);
 
     const counts = useMemo(() => {
-        const n: Record<Filter, number> = { all: rows.length, paid: 0, verify: 0, partial: 0, due: 0, late: 0 };
+        const n: Record<Filter, number> = { all: rows.length, paid: 0, verify: 0, partial: 0, due: 0, late: 0, suspended: 0 };
         for (const r of rows) if (r.kind) n[r.kind]++;
         return n;
     }, [rows]);
@@ -329,7 +331,7 @@ export default function CustomersPage() {
             {customers && customers.length > 0 && (
                 <>
                     <div className="in mt-4 flex flex-col lg:flex-row-reverse lg:items-center gap-3" style={{ animationDelay: "60ms" }}>
-                        <label className="relative lg:ml-auto lg:w-[320px]">
+                        <label className="relative lg:ml-auto lg:w-[220px] xl:w-[260px] shrink-0">
                             <span className="sr-only">Search customers</span>
                             <Search size={18} strokeWidth={1.9} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                             <input
@@ -344,7 +346,10 @@ export default function CustomersPage() {
                             {filters.map((f) => {
                                 const on = filter === f.value;
                                 // Partial only shows up once someone has paid part
-                                if (f.value === "partial" && filter !== "partial" && !counts.partial) return null;
+                                // Partial, Verify and Suspended only show up when there's something in them
+                                if ((f.value === "partial" || f.value === "verify" || f.value === "suspended") && filter !== f.value && !counts[f.value]) return null;
+                                // Suspended is for gyms and ISPs
+                                if (f.value === "suspended" && t.billing !== "period" && t.billing !== "advance") return null;
                                 const tone = on ? (f.value === "all" ? "bg-ink text-white border-ink" : `${kindStyle[f.value].bg} ${kindStyle[f.value].text} border-transparent`) : "bg-white text-ink border-line";
                                 return (
                                     <button

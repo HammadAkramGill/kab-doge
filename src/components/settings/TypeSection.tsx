@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Pencil, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, Minus, Pencil, Plus } from "lucide-react";
 import Section, { SaveBar } from "./Section";
 import { AdmissionSettings, MilkSettings, PlanPresetsEditor, VacationSettings } from "../TypeSetup";
 import { supabase } from "@/lib/supabase";
@@ -175,6 +175,53 @@ function SettingsEditor({ business, t, toast }: { business: Business; t: TypeCon
     );
 }
 
+/** Gym and ISP: how many days after expiry before someone shows as Suspended. */
+function GraceDays({ business, t, toast }: { business: Business; t: TypeConfig; toast: (m: string) => void }) {
+    const { refresh } = useBusiness();
+    const saved = business.settings?.grace_days ?? 3;
+    const [days, setDays] = useState(saved);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+
+    async function save(e: React.FormEvent) {
+        e.preventDefault();
+        if (busy) return;
+        setBusy(true);
+        setError("");
+        const err = await saveSettings(business.id, { grace_days: days });
+        setBusy(false);
+        if (err) return setError("Couldn't save. Try again.");
+        await refresh();
+        toast("Saved");
+    }
+
+    return (
+        <form onSubmit={save} className="mt-6 pt-6 border-t border-line">
+            <div className="flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-6">
+                <div className="flex-1">
+                    <p id="grace-label" className="text-sm font-semibold">Grace days after expiry</p>
+                    <p className="mt-0.5 text-[13px] text-muted">
+                        {days === 0 ? "Suspended as soon as it expires" : `Shown as Expired for ${days} ${days === 1 ? "day" : "days"}, then Suspended`}. Only inside Kab Doge: your {t.key === "isp" ? "router" : "gym"} isn&apos;t touched.
+                    </p>
+                </div>
+                <div className="h-13 lg:w-[220px] rounded-[16px] bg-mist px-1.5 flex items-center justify-between" role="group" aria-labelledby="grace-label">
+                    <button type="button" aria-label="Fewer days" disabled={days <= 0} onClick={() => setDays((d) => Math.max(0, d - 1))} className="press size-10 rounded-full bg-white flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-default">
+                        <Minus size={18} strokeWidth={2} />
+                    </button>
+                    <span className="text-base font-semibold tabular-nums" aria-live="polite">
+                        {days} <span className="font-normal text-muted">{days === 1 ? "day" : "days"}</span>
+                    </span>
+                    <button type="button" aria-label="More days" disabled={days >= 30} onClick={() => setDays((d) => Math.min(30, d + 1))} className="press size-10 rounded-full bg-white flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-default">
+                        <Plus size={18} strokeWidth={2} />
+                    </button>
+                </div>
+            </div>
+            {error && <p role="alert" className="mt-3 text-sm font-medium text-late">{error}</p>}
+            {days !== saved && <SaveBar busy={busy} onCancel={() => setDays(saved)} />}
+        </form>
+    );
+}
+
 export default function TypeSection({ business, toast }: { business: Business; toast: (m: string) => void }) {
     const t = typeConfig(business.type);
     const title = typeSectionLabel(business.type);
@@ -189,6 +236,7 @@ export default function TypeSection({ business, toast }: { business: Business; t
     return (
         <Section id="type" title={title} subtitle={subtitle}>
             {t.plans ? <PlansManager business={business} t={t} toast={toast} /> : <SettingsEditor business={business} t={t} toast={toast} />}
+            {(t.billing === "period" || t.billing === "advance") && <GraceDays business={business} t={t} toast={toast} />}
         </Section>
     );
 }

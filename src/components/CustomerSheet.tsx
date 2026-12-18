@@ -9,12 +9,12 @@ import ClaimCard from "./ClaimCard";
 import { logActivity } from "@/lib/activity";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import StartBillingChoice, { billFrom, type StartChoice } from "./StartBillingChoice";
-import { kindStyle } from "@/lib/status";
+import { avatarTone } from "@/lib/status";
 import { formatPhone, telLink, waLink } from "@/lib/phone";
 import { useBusiness } from "@/lib/business";
 import { useType } from "@/lib/useType";
 import { usePlans, type Plan } from "@/lib/plans";
-import { detailLine, detailRows } from "@/lib/customer-info";
+import { detailLine, detailRows, isSuspended } from "@/lib/customer-info";
 import type { BusinessSettings, TypeConfig } from "@/lib/business-types";
 import KhataCalendar from "./KhataCalendar";
 import CollectForm from "./CollectForm";
@@ -77,8 +77,23 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
     const [history, setHistory] = useState<Bill[] | null>(null);
     const [mode, setMode] = useState<"view" | "edit" | "stop">("view");
     const month = monthStart();
-    const badge = bill ? billBadge(bill, dueDay) : undefined;
+    const periodType = t.billing === "period" || t.billing === "advance";
+    const suspended = isSuspended(t, customer, settings);
+    const badge = suspended ? { kind: "suspended" as const, label: "Suspended" } : bill ? billBadge(bill, dueDay) : undefined;
     const kind = badge?.kind;
+    const [standingBusy, setStandingBusy] = useState(false);
+
+    /** Suspend or reconnect by hand (only inside Kab Doge). */
+    async function setSuspended(next: boolean) {
+        if (standingBusy) return;
+        setStandingBusy(true);
+        const { error } = await supabase.from("customers").update({ suspended: next }).eq("id", customer.id);
+        setStandingBusy(false);
+        if (error) return;
+        const updated = { ...customer, suspended: next };
+        onSaved(updated);
+        logActivity("customer_edited", { customer: updated, meta: { suspended: next } });
+    }
 
     // slide in on mount
     useEffect(() => {
@@ -195,7 +210,7 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
 
                 <div className="overflow-y-auto overscroll-contain px-5 lg:px-7 pb-[max(env(safe-area-inset-bottom),24px)] lg:pt-7">
                     <div className="flex items-start gap-4">
-                        <span className={`size-16 shrink-0 rounded-full ${kind ? kindStyle[kind].bg : "bg-mist"} flex items-center justify-center text-lg font-semibold`}>
+                        <span className={`size-16 shrink-0 rounded-full ${kind ? avatarTone(kind) : "bg-mist"} flex items-center justify-center text-lg font-semibold`}>
                             {initials(customer.name)}
                         </span>
                         <div className="flex-1 min-w-0 pt-1">
@@ -352,6 +367,36 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                                     </ul>
                                 )}
                             </section>
+
+                            {/* gym, ISP: suspend / reconnect */}
+                            {periodType && (
+                                <div className={`mt-6 rounded-[22px] p-4 flex items-center gap-3 ${suspended ? "bg-ink text-white" : "bg-mist"}`}>
+                                    <p className="flex-1 text-[14px] leading-snug">
+                                        {customer.suspended ? (
+                                            <>
+                                                <span className="font-semibold">Suspended by you.</span> <span className="opacity-70">Reconnect when they&apos;re back.</span>
+                                            </>
+                                        ) : suspended ? (
+                                            <>
+                                                <span className="font-semibold">Suspended.</span>{" "}
+                                                <span className="opacity-70">Expired more than {settings?.grace_days ?? 3} days ago. Collect to make them active again.</span>
+                                            </>
+                                        ) : (
+                                            <span className="text-muted">Suspend shows them as Suspended here. Nothing is switched off.</span>
+                                        )}
+                                    </p>
+                                    {(customer.suspended || !suspended) && (
+                                        <button
+                                            type="button"
+                                            disabled={standingBusy}
+                                            onClick={() => setSuspended(!customer.suspended)}
+                                            className={`press shrink-0 h-10 px-4 rounded-full text-[14px] font-semibold cursor-pointer disabled:cursor-default ${customer.suspended ? "bg-white text-ink" : "bg-ink text-white"}`}
+                                        >
+                                            {standingBusy ? "…" : customer.suspended ? "Reconnect" : "Suspend"}
+                                        </button>
+                                    )}
+                                </div>
+                            )}
 
                             {/* edit / stop */}
                             {mode === "stop" ? (

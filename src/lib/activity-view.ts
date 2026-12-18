@@ -44,6 +44,8 @@ export function activityView(a: Activity): View {
         case "customer_added":
             return { Icon: UserPlus, tile: tiles.mist, sentence: `You added ${name}`, href: customer };
         case "customer_edited":
+            if (a.meta?.suspended === true) return { Icon: Pencil, tile: tiles.mist, sentence: `You suspended ${name}`, href: customer };
+            if (a.meta?.suspended === false) return { Icon: Pencil, tile: tiles.mist, sentence: `You reconnected ${name}`, href: customer };
             return { Icon: Pencil, tile: tiles.mist, sentence: `You edited ${name}`, href: customer };
         case "customer_stopped":
             return { Icon: UserMinus, tile: tiles.mist, sentence: `You stopped billing ${name}`, href: null }; // stopped customers aren't in the list
@@ -83,6 +85,8 @@ export function eventLook(a: Activity): EventLook {
         case "customer_added":
             return { label: "Added", bg: "bg-mist", text: "text-ink", amount: null, amountCls: "" };
         case "customer_edited":
+            if (a.meta?.suspended === true) return { label: "Suspended", bg: "bg-ink", text: "text-white", amount: null, amountCls: "" };
+            if (a.meta?.suspended === false) return { label: "Reconnected", bg: "bg-mist", text: "text-ink", amount: null, amountCls: "" };
             return { label: "Edited", bg: "bg-mist", text: "text-ink", amount: null, amountCls: "" };
         case "customer_stopped":
             return { label: "Stopped", bg: "bg-mist", text: "text-ink", amount: null, amountCls: "" };
