@@ -27,6 +27,9 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 - **`reminder_text`** is the owner's WhatsApp reminder, with `{name}` `{amount}` `{month}` `{link}` `{business}`. Empty means the app's default message.
 - **`show_qr`**: show the payment QR on the public bill page.
 
+- **`settings`** (jsonb, default `{}`): per-type options. `unit` (`litre`/`kg`), `milk_rate`, `delivery` (`morning`/`evening`/`both`) for milk; `vacations` `{ months: [6, 7], mode: "none" | "half" }` for school vans; `admission_fee` for tuition; `collectors` (names) and `grace_days` (default 3, gym and ISP) for everyone.
+- **`type`** is `tuition`, `gym`, `school_van`, `milk`, `isp` or `other`. Labels, fields and billing per type live in `src/lib/business-types.ts`.
+
 ### customers
 
 | column      | type        | default           |
@@ -42,6 +45,26 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 | created_at  | timestamptz | now()             |
 
 - **`bill_from`** is the first month to bill (first day of the month). Monthly bills are only made for months on or after it; `null` = every month. "Start billing: Next month" sets it to next month.
+
+New columns (business_types_and_extras.sql):
+
+| column     | type         | default |
+|------------|--------------|---------|
+| plan_id    | uuid → plans |         |
+| details    | jsonb        | `{}`    |
+| paid_until | date         |         |
+| daily_qty  | numeric(6,2) |         |
+| rate       | integer      |         |
+| discount   | integer      | 0       |
+| credit     | integer      | 0       |
+| suspended  | boolean      | false   |
+
+- **`name`** is the student, member, household or subscriber. **`phone`** stays the WhatsApp number (the parent's for tuition and vans).
+- **`details`**: the type's extra fields, e.g. `parent`, `grade`, `subjects`, `batch` (tuition); `join_date`, `addons: [{ name, price }]` (gym); `school`, `route`, `pickup_point`, `pickup_time`, `shift`, `trip` (van); `address`, `delivery` (milk); `connection_id`, `area`, `address`, `onu`, `connection_date` (ISP).
+- **`plan_id`** (gym, ISP): the plan or package. **`paid_until`**: last day the membership or connection is paid for.
+- **`daily_qty`** and **`rate`** (milk): the usual daily quantity and the price per unit (empty = the business rate).
+- **`discount`**: rupees off every new bill. **`credit`**: advance paid; new bills use it first. **`suspended`**: set by hand (gym, ISP).
+- **`monthly_fee`** is the usual amount of one bill: the fee (tuition, van), the plan price plus add-ons (gym, ISP), or an estimate (milk).
 
 ### bills
 
@@ -79,6 +102,22 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 - **`claim_checked_at`** is set by a trigger when an open claim with a screenshot gets confirmed, rejected or otherwise closed, and cleared if it reopens. Screenshots are deleted 30 days after it by `cleanup_old_proofs()` ([cleanup_proofs.sql](cleanup_proofs.sql)): daily through pg_cron, or once a day from the owner app if pg_cron isn't available.
 - **`reversed_at`** is set by "Reverse payment", for a payment marked by mistake after the 5-second Undo has gone. The bill goes back to `pending` with `paid_at` and `paid_via` cleared, and `reversed_at` records when. Just now shows it as "Reversed". It stays set if the bill is paid again later.
 - **`token`** is a random 10-character id used for the public parent page `/b/[token]`.
+
+New columns (business_types_and_extras.sql):
+
+| column      | type  | default |
+|-------------|-------|---------|
+| period_end  | date  |         |
+| breakdown   | jsonb |         |
+| paid_amount | integer | 0     |
+| discount    | integer | 0     |
+| extras      | jsonb |         |
+
+- **`amount` is the bill's total due**: `breakdown.base` + extras − `discount` − credit used, never below 0. Totals everywhere add up `amount`.
+- **`breakdown`**: how the total was made: `base`, `credit_used`, `plan`, `period_months`, `vacation` (`"half"`), `opening_balance`, and for milk `qty_total`, `unit`, `rate`, `days`, `skipped_days`, `final` (false while the month is still running).
+- **`extras`**: one-time charges, `[{ label, amount }]` (Installation, Admission fee, Late fee).
+- **`paid_amount`**: the sum of the bill's payments that aren't reversed. `status` is `paid` once `paid_amount >= amount`; between 0 and `amount` the app shows **Partial**. Old paid bills without payment rows count as fully paid.
+- **`period_end`** (gym, ISP): the last day this bill pays for.
 
 ### payment_methods
 
@@ -119,6 +158,62 @@ One row per event, for the notifications page, the bell and Home's "Just now". O
 - **Who writes it:** `claimed` rows come from `claim_payment` itself. Every other kind is written by the owner app, right after the action succeeds (`logActivity` in `src/lib/activity.ts`). `bill_id` and `customer_id` are null for `customer_deleted`.
 - **`read_at`** is null until the owner opens or clears it; the bell counts unread rows.
 - Definition: [activity.sql](activity.sql).
+
+### plans
+
+Gym memberships, ISP packages. Owner-only RLS.
+
+| column        | type        | default           |
+|---------------|-------------|-------------------|
+| id            | uuid        | gen_random_uuid() |
+| business_id   | uuid        |                   |
+| name          | text        |                   |
+| price         | integer     |                   |
+| period_months | integer     | 1                 |
+| meta          | jsonb       | `{}`              |
+| active        | boolean     | true              |
+| sort          | integer     | 0                 |
+| created_at    | timestamptz | now()             |
+
+- **`price`** is for one period of `period_months` months. **`meta`**: e.g. `{ "speed_mbps": 10 }` (ISP). Inactive plans stay on existing customers but can't be picked for new ones.
+
+### deliveries
+
+The milk khata: only days that differ from a household's usual `daily_qty`. Owner-only RLS; unique (`customer_id`, `day`).
+
+| column      | type         | default           |
+|-------------|--------------|-------------------|
+| id          | uuid         | gen_random_uuid() |
+| business_id | uuid         |                   |
+| customer_id | uuid         |                   |
+| day         | date         |                   |
+| qty         | numeric(6,2) |                   |
+| note        | text         |                   |
+| created_at  | timestamptz  | now()             |
+
+- **`qty` 0** means no delivery that day.
+
+### payments
+
+Every collection, so a bill can be paid in parts and each part reversed. Owner-only RLS.
+
+| column       | type        | default           |
+|--------------|-------------|-------------------|
+| id           | uuid        | gen_random_uuid() |
+| business_id  | uuid        |                   |
+| bill_id      | uuid        |                   |
+| customer_id  | uuid        |                   |
+| amount       | integer     | (> 0)             |
+| via          | text        |                   |
+| collected_by | text        |                   |
+| note         | text        |                   |
+| reversed_at  | timestamptz |                   |
+| created_at   | timestamptz | now()             |
+
+- **`via`**: `cash`, `easypaisa`, `jazzcash` or `bank`. **`collected_by`**: a collector's name, or empty for the owner.
+- The part of a payment above what the bill still needed goes to `customers.credit` (the row keeps the full amount, `note` says how much went to credit).
+
+All three are created in [business_types_and_extras.sql](business_types_and_extras.sql).
 
 ## Functions
 
