@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 export type ToastData = {
     /** Change the id to show a new toast, even with the same text. */
@@ -9,7 +10,8 @@ export type ToastData = {
 };
 
 /**
- * Small black pill above the tab bar (mobile) or at the bottom of the content (lg).
+ * Small black pill, centred above the tab bar (mobile) or over the content area beside the 256px
+ * sidebar (lg). Rendered into <body>, so a transformed parent can't shift it.
  * Hides itself after `duration` ms and then calls onDone.
  */
 export default function Toast({
@@ -44,7 +46,7 @@ export default function Toast({
     if (!toast) return null;
     const shown = toast;
 
-    return (
+    return createPortal(
         <div
             role="status"
             aria-live="polite"
@@ -65,6 +67,7 @@ export default function Toast({
                     </button>
                 )}
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 }

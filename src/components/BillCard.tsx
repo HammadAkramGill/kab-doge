@@ -83,7 +83,7 @@ export default function BillCard({ view, onCopied }: { view: BillView; onCopied?
                     {qr && (
                         <div className="mt-3 rounded-[24px] bg-mist p-4 flex flex-col items-center">
                             {/* eslint-disable-next-line @next/next/no-img-element -- owner-uploaded image from storage */}
-                            <img src={qr} alt="Payment QR code" className="w-full max-w-[260px] aspect-square object-contain rounded-[16px] bg-white" />
+                            <img src={qr} alt="Payment QR code" className="w-full max-w-[260px] aspect-square object-contain p-2 rounded-[16px] bg-white" />
                             <p className="mt-3 text-[14px] font-semibold flex items-center gap-1.5">
                                 <QrCode size={16} strokeWidth={2} /> Scan to pay
                             </p>
