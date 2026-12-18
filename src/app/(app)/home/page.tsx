@@ -14,9 +14,10 @@ import { useBills } from "@/lib/useBills";
 import { useLive } from "@/lib/live";
 import { useType } from "@/lib/useType";
 import type { Activity } from "@/lib/activity";
+import { eventLook } from "@/lib/activity-view";
 import { useToast } from "@/lib/useToast";
 import { type Kind } from "@/lib/status";
-import { billBadge, billStatus, formatRs, hasOpenClaim, initials, isToday, monthLabel, paidViaLabel, recentMonths, timeAgo, type Bill, type Customer } from "@/lib/bills";
+import { billStatus, formatRs, hasOpenClaim, initials, isToday, monthLabel, paidViaLabel, recentMonths, timeAgo, type Bill, type Customer } from "@/lib/bills";
 
 function Dot({ color, text }: { color: string; text: string }) {
     return (
@@ -33,34 +34,23 @@ function shortRs(n: number) {
     return `Rs ${Number((n / 1000).toFixed(1)).toLocaleString("en-US")}k`;
 }
 
-/** How one activity row looks in Just now: the pill and the line under the name. */
-function justNow(a: Activity, bill: Bill | undefined, dueDay: number, now: Date): { kind?: Kind; label?: string; sub: string; reversed?: boolean } {
+/** The line under the name in Just now: how and when. */
+function justNowSub(a: Activity, now: Date) {
     const via = paidViaLabel(typeof a.meta?.via === "string" ? a.meta.via : null);
     const when = timeAgo(a.created_at, now);
-    const line = (...parts: string[]) => parts.filter(Boolean).join(" · ");
-    switch (a.kind) {
-        case "claimed":
-            return { kind: "verify", sub: line("Says paid", via, when) };
-        case "paid":
-            return { kind: "paid", sub: line(via, when) };
-        case "verified":
-            return { kind: "paid", sub: line("Confirmed", via, when) };
-        case "rejected":
-            return { kind: "late", label: "Not received", sub: line("Payment not found", when) };
-        case "reversed":
-            return { reversed: true, sub: line("Payment reversed", when) };
-        case "reminded":
-            // the bill as it stands now: still due, late, or paid since
-            return { ...(bill ? billBadge(bill, dueDay, now) : { kind: "due" as Kind }), sub: line("Reminder sent", when) };
-        case "customer_added":
-            return { sub: line("Added", when) };
-        case "customer_edited":
-            return { sub: line("Details changed", when) };
-        case "customer_stopped":
-            return { sub: line("Billing stopped", when) };
-        case "customer_deleted":
-            return { sub: line("Deleted", when) };
-    }
+    const what: Record<Activity["kind"], string> = {
+        claimed: "Says paid",
+        paid: "",
+        verified: "",
+        rejected: "Payment not found",
+        reversed: "Payment taken back",
+        reminded: "Reminder sent",
+        customer_added: "",
+        customer_edited: "Details changed",
+        customer_stopped: "Billing stopped",
+        customer_deleted: "",
+    };
+    return [what[a.kind], a.kind === "paid" || a.kind === "verified" || a.kind === "claimed" ? via : "", when].filter(Boolean).join(" · ");
 }
 
 export default function HomePage() {
@@ -420,17 +410,14 @@ export default function HomePage() {
                     ) : (
                         <div className="mt-0.5">
                             {activity.map((a, i) => {
-                                const look = justNow(a, bills.find((b) => b.id === a.bill_id), dueDay, now);
                                 const customer = a.customer_id ? customerById.get(a.customer_id) : undefined;
-                                const billEvent = !a.kind.startsWith("customer_");
                                 return (
                                     <PersonRow
                                         key={a.id}
                                         first={i === 0}
                                         name={a.title}
-                                        {...look}
-                                        amount={billEvent && a.amount != null ? formatRs(a.amount) : undefined}
-                                        tintAmount
+                                        event={eventLook(a)}
+                                        sub={justNowSub(a, now)}
                                         // a stopped or deleted customer has no sheet to open
                                         onClick={customer?.active ? () => setSelectedId(customer.id) : undefined}
                                     />

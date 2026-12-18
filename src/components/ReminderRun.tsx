@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, MessageCircle, PhoneOff } from "lucide-react";
 import Sheet from "./Sheet";
 import StatusPill from "./StatusPill";
@@ -33,8 +33,12 @@ export default function ReminderRun({ items, business, title = "Send reminders",
     const done = index >= queue.length;
     const message = item ? reminderMessage(business, item.customer, item.bill) : "";
 
+    // a double tap must not send twice or skip the next person
+    const lastSent = useRef<string | null>(null);
+
     function send() {
-        if (!item) return;
+        if (!item || lastSent.current === item.bill.id) return;
+        lastSent.current = item.bill.id;
         const url = waMessageLink(item.customer.phone, message);
         if (!url) return;
         // open straight from the tap, so the browser doesn't block it

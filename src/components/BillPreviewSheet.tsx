@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Download, ExternalLink, Link2, MessageCircle } from "lucide-react";
 import Sheet from "./Sheet";
 import BillCard, { type BillMethod } from "./BillCard";
@@ -50,8 +50,12 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
     const [paying, setPaying] = useState(false);
     const wa = waMessageLink(customer.phone, reminderMessage(business, customer, bill));
 
+    const reminding = useRef(false);
+
     function remind() {
-        if (!wa) return;
+        if (!wa || reminding.current) return;
+        reminding.current = true;
+        window.setTimeout(() => (reminding.current = false), 2000);
         window.open(wa, "_blank", "noopener,noreferrer");
         markReminded(bill.id)
             .then((at) => {

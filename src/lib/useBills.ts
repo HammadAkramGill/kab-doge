@@ -119,13 +119,23 @@ export function useBillActions(patchBill: (id: string, patch: Partial<Bill>) => 
         [patchBill],
     );
 
+    // a second tap on the same action while the first is saving gets the first one's result
+    const running = useRef(new Map<string, Promise<boolean>>());
+
     /** a change that goes in the activity log once saved */
     const logged = useCallback(
-        async (bill: Bill, patch: Partial<Bill>, kind: Parameters<typeof logActivity>[0], meta?: Record<string, unknown>) => {
-            const ok = await change(bill, patch);
-            const customer = customerOf(bill);
-            if (ok && customer) logActivity(kind, { bill, customer, meta });
-            return ok;
+        (bill: Bill, patch: Partial<Bill>, kind: Parameters<typeof logActivity>[0], meta?: Record<string, unknown>) => {
+            const key = `${kind}:${bill.id}`;
+            const busy = running.current.get(key);
+            if (busy) return busy;
+            const job = (async () => {
+                const ok = await change(bill, patch);
+                const customer = customerOf(bill);
+                if (ok && customer) await logActivity(kind, { bill, customer, meta });
+                return ok;
+            })().finally(() => running.current.delete(key));
+            running.current.set(key, job);
+            return job;
         },
         [change, customerOf],
     );

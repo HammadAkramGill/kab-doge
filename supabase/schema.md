@@ -158,6 +158,7 @@ One row per event, for the notifications page, the bell and Home's "Just now". O
 - **Who writes it:** `claimed` rows come from `claim_payment` itself. Every other kind is written by the owner app, right after the action succeeds (`logActivity` in `src/lib/activity.ts`). `bill_id` and `customer_id` are null for `customer_deleted`.
 - **`read_at`** is null until the owner opens or clears it; the bell counts unread rows.
 - Definition: [activity.sql](activity.sql).
+- The app logs each event once: a second identical kind for the same bill within 10 seconds is skipped. [dedupe_activity.sql](dedupe_activity.sql) removes such duplicates logged before that.
 
 ### plans
 

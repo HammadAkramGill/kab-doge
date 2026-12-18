@@ -40,14 +40,53 @@ export function activityView(a: Activity): View {
         case "reminded":
             return { Icon: MessageCircle, tile: tiles.butter, sentence: `Reminder sent to ${name}`, href: customer };
         case "reversed":
-            return { Icon: Undo2, tile: tiles.coral, sentence: `You reversed ${name}'s payment${amount ? ` of ${amount}` : ""}`, href: customer };
+            return { Icon: Undo2, tile: tiles.mist, sentence: `You reversed ${name}'s payment${amount ? ` of ${amount}` : ""}`, href: customer };
         case "customer_added":
-            return { Icon: UserPlus, tile: tiles.mist, sentence: `You added ${name}${amount ? ` · ${amount} a month` : ""}`, href: customer };
+            return { Icon: UserPlus, tile: tiles.mist, sentence: `You added ${name}`, href: customer };
         case "customer_edited":
             return { Icon: Pencil, tile: tiles.mist, sentence: `You edited ${name}`, href: customer };
         case "customer_stopped":
             return { Icon: UserMinus, tile: tiles.mist, sentence: `You stopped billing ${name}`, href: null }; // stopped customers aren't in the list
         case "customer_deleted":
             return { Icon: Trash2, tile: tiles.coral, sentence: `You deleted ${name}`, href: null };
+    }
+}
+
+/** The pill and amount for one event: what happened then, not the bill as it stands now. */
+export type EventLook = {
+    label: string;
+    /** pill and avatar colours */
+    bg: string;
+    text: string;
+    dot?: boolean;
+    /** "+ Rs 3,000", "Rs 3,000", or nothing for customer events */
+    amount: string | null;
+    amountCls: string;
+    struck?: boolean;
+};
+
+export function eventLook(a: Activity): EventLook {
+    const rs = a.amount != null ? formatRs(a.amount) : null;
+    switch (a.kind) {
+        case "paid":
+            return { label: "Paid", bg: "bg-mint", text: "text-paid", amount: rs && `+ ${rs}`, amountCls: "text-paid" };
+        case "verified":
+            return { label: "Confirmed", bg: "bg-mint", text: "text-paid", amount: rs && `+ ${rs}`, amountCls: "text-paid" };
+        case "claimed":
+            return { label: "Verify", bg: "bg-sky", text: "text-ink", dot: true, amount: rs, amountCls: "text-ink" };
+        case "reminded":
+            return { label: "Reminded", bg: "bg-butter", text: "text-due", amount: rs, amountCls: "text-muted" };
+        case "rejected":
+            return { label: "Not received", bg: "bg-coral", text: "text-late", amount: rs, amountCls: "text-late" };
+        case "reversed":
+            return { label: "Reversed", bg: "bg-mist", text: "text-ink", amount: rs, amountCls: "text-muted", struck: true };
+        case "customer_added":
+            return { label: "Added", bg: "bg-mist", text: "text-ink", amount: null, amountCls: "" };
+        case "customer_edited":
+            return { label: "Edited", bg: "bg-mist", text: "text-ink", amount: null, amountCls: "" };
+        case "customer_stopped":
+            return { label: "Stopped", bg: "bg-mist", text: "text-ink", amount: null, amountCls: "" };
+        case "customer_deleted":
+            return { label: "Deleted", bg: "bg-coral", text: "text-late", amount: null, amountCls: "" };
     }
 }

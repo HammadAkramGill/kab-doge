@@ -147,7 +147,7 @@ export default function CustomersPage() {
             setCustomers(c.data as Customer[]);
             setBills(b.data as Bill[]);
         } catch {
-            setError(`Couldn't load your ${t.people.toLowerCase()}. Check your internet and try again.`);
+            setError("Couldn't load this list. Check your internet and try again.");
         }
     }, [business, month]);
 
