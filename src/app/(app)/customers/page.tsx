@@ -1,3 +1,355 @@
-export default function Page() {
-    return <main className="px-5 pt-16"><h1 className="text-[40px] font-bold tracking-[-1.9px]">Customers</h1></main>;
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Plus, Search } from "lucide-react";
+import Toast, { type ToastData } from "@/components/Toast";
+import { useBusiness } from "@/lib/business";
+import { supabase } from "@/lib/supabase";
+import { kindStyle, pill, type Kind } from "@/lib/status";
+import {
+    addMonths,
+    billStatus,
+    ensureMonthBills,
+    formatRs,
+    initials,
+    markBillPaid,
+    markBillPending,
+    monthLabel,
+    monthStart,
+    type Bill,
+    type Customer,
+} from "@/lib/bills";
+
+type Filter = "all" | Kind;
+
+type Row = {
+    c: Customer;
+    bill?: Bill;
+    kind?: Kind;
+    /** the 4 months before this one, oldest first */
+    past: { month: string; bill?: Bill }[];
+};
+
+const filters: { value: Filter; label: string }[] = [
+    { value: "all", label: "All" },
+    { value: "paid", label: "Paid" },
+    { value: "due", label: "Due" },
+    { value: "late", label: "Late" },
+];
+
+function MonthDots({ past }: { past: Row["past"] }) {
+    const label = past
+        .map(({ month, bill }) => `${monthLabel(month, { month: "short" })} ${!bill ? "no bill" : bill.status === "paid" ? "paid" : "unpaid"}`)
+        .join(", ");
+    return (
+        <span className="flex gap-1" role="img" aria-label={`Last 4 months: ${label}`} title={label}>
+            {past.map(({ month, bill }) => (
+                <span
+                    key={month}
+                    className={`size-2.5 rounded-full ring-1 ring-inset ring-black/10 ${!bill ? "bg-mist" : bill.status === "paid" ? "bg-mint" : "bg-coral"}`}
+                />
+            ))}
+        </span>
+    );
+}
+
+function StatusPill({ kind }: { kind?: Kind }) {
+    if (!kind) return null;
+    const k = kindStyle[kind];
+    return <span className={`${pill} ${k.bg} ${k.text}`}>{k.label}</span>;
+}
+
+function Avatar({ name, kind, size = "size-11" }: { name: string; kind?: Kind; size?: string }) {
+    return (
+        <span className={`${size} shrink-0 rounded-full ${kind ? kindStyle[kind].bg : "bg-mist"} flex items-center justify-center text-[13px] font-semibold`}>
+            {initials(name)}
+        </span>
+    );
+}
+
+function EmptyState() {
+    const tiles = ["bg-sky", "bg-mint", "bg-butter", "bg-coral", "bg-ink", "bg-mist"];
+    return (
+        <div className="in mt-14 lg:mt-20 flex flex-col items-center text-center">
+            <div className="grid grid-cols-3 gap-2.5 -rotate-6" aria-hidden>
+                {tiles.map((t, i) => (
+                    <span
+                        key={t}
+                        className={`in size-16 rounded-[20px] ${t} flex items-center justify-center ${i === 1 ? "translate-y-3" : ""} ${i === 4 ? "-translate-y-3" : ""}`}
+                        style={{ animationDelay: `${80 + i * 50}ms` }}
+                    >
+                        {t === "bg-ink" && <Plus size={26} strokeWidth={2} className="text-white" />}
+                    </span>
+                ))}
+            </div>
+            <h2 className="mt-12 text-2xl font-bold tracking-tight">No customers yet</h2>
+            <p className="mt-2 max-w-[300px] text-[15px] text-muted">Add the people who pay you every month. Their bill for this month is made for you.</p>
+            <Link
+                href="/customers/new"
+                className="press mt-7 h-14 px-8 rounded-full bg-ink text-white text-base font-semibold flex items-center gap-2"
+            >
+                <Plus size={18} strokeWidth={2.2} /> Add your first customer
+            </Link>
+        </div>
+    );
+}
+
+export default function CustomersPage() {
+    const router = useRouter();
+    const { business } = useBusiness();
+    const [customers, setCustomers] = useState<Customer[] | null>(null);
+    const [bills, setBills] = useState<Bill[]>([]);
+    const [error, setError] = useState("");
+    const [query, setQuery] = useState("");
+    const [filter, setFilter] = useState<Filter>("all");
+    const [highlight, setHighlight] = useState<string | null>(null);
+    const [toast, setToast] = useState<ToastData | null>(null);
+    const month = monthStart();
+    const dueDay = business?.due_day ?? 5;
+
+    const load = useCallback(async () => {
+        if (!business) return;
+        setError("");
+        try {
+            await ensureMonthBills(business);
+            const [c, b] = await Promise.all([
+                supabase.from("customers").select("*").eq("business_id", business.id).eq("active", true).order("name"),
+                supabase.from("bills").select("*").eq("business_id", business.id).gte("month", addMonths(month, -4)).lte("month", month),
+            ]);
+            if (c.error) throw c.error;
+            if (b.error) throw b.error;
+            setCustomers(c.data as Customer[]);
+            setBills(b.data as Bill[]);
+        } catch {
+            setError("Couldn't load your customers. Check your internet and try again.");
+        }
+    }, [business, month]);
+
+    useEffect(() => {
+        load();
+    }, [load]);
+
+    // /customers?added=<id> after saving a new customer: highlight that row for a moment
+    useEffect(() => {
+        const id = new URLSearchParams(window.location.search).get("added");
+        if (!id) return;
+        setHighlight(id);
+        router.replace("/customers", { scroll: false });
+        const t = setTimeout(() => setHighlight(null), 2600);
+        return () => clearTimeout(t);
+    }, [router]);
+
+    const rows: Row[] = useMemo(() => {
+        const byCustomer = new Map<string, Map<string, Bill>>();
+        for (const b of bills) {
+            if (!byCustomer.has(b.customer_id)) byCustomer.set(b.customer_id, new Map());
+            byCustomer.get(b.customer_id)!.set(b.month, b);
+        }
+        const pastMonths = [4, 3, 2, 1].map((n) => addMonths(month, -n));
+        return (customers ?? []).map((c) => {
+            const mine = byCustomer.get(c.id);
+            const bill = mine?.get(month);
+            return {
+                c,
+                bill,
+                kind: bill ? billStatus(bill, dueDay) : undefined,
+                past: pastMonths.map((m) => ({ month: m, bill: mine?.get(m) })),
+            };
+        });
+    }, [customers, bills, month, dueDay]);
+
+    const counts = useMemo(() => {
+        const n: Record<Filter, number> = { all: rows.length, paid: 0, due: 0, late: 0 };
+        for (const r of rows) if (r.kind) n[r.kind]++;
+        return n;
+    }, [rows]);
+
+    const visible = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        const qDigits = q.replace(/\D/g, "");
+        return rows.filter((r) => {
+            if (filter !== "all" && r.kind !== filter) return false;
+            if (!q) return true;
+            if (r.c.name.toLowerCase().includes(q)) return true;
+            return qDigits.length > 0 && (r.c.phone ?? "").replace(/\D/g, "").includes(qDigits);
+        });
+    }, [rows, filter, query]);
+
+    function patchBill(id: string, patch: Partial<Bill>) {
+        setBills((bs) => bs.map((b) => (b.id === id ? { ...b, ...patch } : b)));
+    }
+
+    async function undoPaid(bill: Bill) {
+        patchBill(bill.id, { status: "pending", paid_at: null, paid_via: null });
+        try {
+            await markBillPending(bill.id);
+        } catch {
+            patchBill(bill.id, { status: "paid" });
+            setToast({ id: Date.now(), message: "Couldn't undo. Try again." });
+        }
+    }
+
+    async function quickPaid(bill: Bill) {
+        const before = { status: bill.status, paid_at: bill.paid_at, paid_via: bill.paid_via };
+        patchBill(bill.id, { status: "paid", paid_at: new Date().toISOString(), paid_via: "cash" });
+        try {
+            await markBillPaid(bill.id, "cash");
+            setToast({ id: Date.now(), message: "Marked paid", action: { label: "Undo", onClick: () => undoPaid(bill) } });
+        } catch {
+            patchBill(bill.id, before);
+            setToast({ id: Date.now(), message: "Couldn't mark paid. Try again." });
+        }
+    }
+
+    const loading = customers === null && !error;
+    const empty = customers !== null && customers.length === 0;
+
+    return (
+        <main className="px-5 pt-[calc(env(safe-area-inset-top)+16px)] lg:pt-10">
+            <header className="in flex items-baseline gap-3">
+                <h1 className="text-[34px] lg:text-[40px] font-bold tracking-[-1.6px]">Customers</h1>
+                {customers && customers.length > 0 && (
+                    <span className="text-[17px] font-semibold text-muted tabular-nums">{customers.length}</span>
+                )}
+            </header>
+
+            {error && (
+                <div className="mt-6 flex flex-col items-start gap-3">
+                    <p role="alert" className="text-[15px] font-medium text-late">{error}</p>
+                    <button onClick={load} className="press h-11 px-5 rounded-full bg-ink text-white text-[15px] font-semibold cursor-pointer">
+                        Try again
+                    </button>
+                </div>
+            )}
+
+            {loading && (
+                <div className="mt-6 flex flex-col gap-3" aria-label="Loading customers" role="status">
+                    {[0, 1, 2, 3, 4].map((i) => (
+                        <div key={i} className="pulse h-16 rounded-[22px] bg-mist" style={{ animationDelay: `${i * 120}ms` }} />
+                    ))}
+                </div>
+            )}
+
+            {empty && <EmptyState />}
+
+            {customers && customers.length > 0 && (
+                <>
+                    <div className="in mt-4 flex flex-col lg:flex-row-reverse lg:items-center gap-3" style={{ animationDelay: "60ms" }}>
+                        <label className="relative lg:ml-auto lg:w-[320px]">
+                            <span className="sr-only">Search customers</span>
+                            <Search size={18} strokeWidth={1.9} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+                            <input
+                                type="search"
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                placeholder="Search name or phone"
+                                className="h-12 w-full rounded-full bg-mist pl-11 pr-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-[#A3A3A0]"
+                            />
+                        </label>
+                        <div className="no-scrollbar -mx-5 px-5 lg:mx-0 lg:px-0 flex gap-2 overflow-x-auto" role="group" aria-label="Filter by this month's status">
+                            {filters.map((f) => {
+                                const on = filter === f.value;
+                                const tone = on ? (f.value === "all" ? "bg-ink text-white border-ink" : `${kindStyle[f.value].bg} ${kindStyle[f.value].text} border-transparent`) : "bg-white text-ink border-line";
+                                return (
+                                    <button
+                                        key={f.value}
+                                        type="button"
+                                        aria-pressed={on}
+                                        onClick={() => setFilter(f.value)}
+                                        className={`press h-10 shrink-0 px-4 rounded-full border text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors duration-300 ease-ios ${tone}`}
+                                    >
+                                        {f.label}
+                                        <span className={`tabular-nums ${on ? "opacity-70" : "text-muted"}`}>{counts[f.value]}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {visible.length === 0 && (
+                        <p className="mt-10 text-center text-[15px] text-muted">No one matches. Try another name or filter.</p>
+                    )}
+
+                    {/* phone: list */}
+                    <ul className="mt-3 lg:hidden">
+                        {visible.map((r, i) => (
+                            <li
+                                key={r.c.id}
+                                className={`in row -mx-3 px-3 rounded-2xl flex items-center gap-3 py-3 ${i ? "border-t border-line" : ""} ${highlight === r.c.id ? "bg-mint" : ""}`}
+                                style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
+                            >
+                                <Avatar name={r.c.name} kind={r.kind} />
+                                <span className="flex-1 min-w-0">
+                                    <span className="flex items-center gap-2 min-w-0">
+                                        <span className="text-base font-semibold truncate">{r.c.name}</span>
+                                        <StatusPill kind={r.kind} />
+                                    </span>
+                                    {r.c.note && <span className="block text-[13px] text-muted truncate">{r.c.note}</span>}
+                                </span>
+                                <span className="flex flex-col items-end gap-1.5">
+                                    <span className="text-[15px] font-bold tabular-nums whitespace-nowrap">{formatRs(r.c.monthly_fee)}</span>
+                                    <MonthDots past={r.past} />
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+
+                    {/* laptop: table */}
+                    {visible.length > 0 && (
+                        <div className="in hidden lg:block mt-5 rounded-[28px] border border-line p-2" style={{ animationDelay: "120ms" }}>
+                            <table className="w-full text-left border-separate border-spacing-0">
+                                <thead>
+                                    <tr className="text-[13px] text-muted">
+                                        <th className="font-semibold h-10 pl-4">Name</th>
+                                        <th className="font-semibold">Note</th>
+                                        <th className="font-semibold">Phone</th>
+                                        <th className="font-semibold text-right pr-6">Fee</th>
+                                        <th className="font-semibold">This month</th>
+                                        <th className="font-semibold">Last 4 months</th>
+                                        <th className="w-[120px]"><span className="sr-only">Actions</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {visible.map((r) => {
+                                        const unpaid = r.bill && r.bill.status !== "paid";
+                                        return (
+                                            <tr key={r.c.id} className={`row group ${highlight === r.c.id ? "bg-mint" : ""}`}>
+                                                <td className="h-[64px] pl-4 rounded-l-2xl border-t border-line group-first:border-transparent">
+                                                    <span className="flex items-center gap-3 min-w-0">
+                                                        <Avatar name={r.c.name} kind={r.kind} size="size-9" />
+                                                        <span className="text-[15px] font-semibold truncate max-w-[200px]">{r.c.name}</span>
+                                                    </span>
+                                                </td>
+                                                <td className="border-t border-line group-first:border-transparent text-[14px] text-muted">
+                                                    <span className="block truncate max-w-[180px]">{r.c.note || "—"}</span>
+                                                </td>
+                                                <td className="border-t border-line group-first:border-transparent text-[14px] text-muted tabular-nums whitespace-nowrap">{r.c.phone || "—"}</td>
+                                                <td className="border-t border-line group-first:border-transparent text-[15px] font-semibold tabular-nums text-right pr-6 whitespace-nowrap">{formatRs(r.c.monthly_fee)}</td>
+                                                <td className="border-t border-line group-first:border-transparent"><StatusPill kind={r.kind} /></td>
+                                                <td className="border-t border-line group-first:border-transparent"><MonthDots past={r.past} /></td>
+                                                <td className="pr-3 rounded-r-2xl border-t border-line group-first:border-transparent text-right">
+                                                    {unpaid && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => quickPaid(r.bill!)}
+                                                            className="press h-9 px-4 rounded-full bg-ink text-white text-[13px] font-semibold whitespace-nowrap cursor-pointer"
+                                                        >
+                                                            Mark paid
+                                                        </button>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </>
+            )}
+
+            <Toast toast={toast} onDone={() => setToast(null)} />
+        </main>
+    );
 }
