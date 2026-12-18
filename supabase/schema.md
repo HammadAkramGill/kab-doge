@@ -78,6 +78,9 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 | qr_url      | text        |                   |
 | created_at  | timestamptz | now()             |
 
+- **`kind`** is `easypaisa`, `jazzcash`, `bank` or `cash`. `qr` marks a row that only holds an uploaded QR (made when a QR is uploaded before any method exists); it isn't listed as a method.
+- **One default per business.** The payment QR is stored in the default method's `qr_url`, at `qr/<business_id>/<timestamp>.<ext>` in storage.
+
 ## Functions
 
 ### `public_bill(t text)`

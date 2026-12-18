@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import BusinessSection from "@/components/settings/BusinessSection";
 import ReminderSection from "@/components/settings/ReminderSection";
+import PaymentsSection from "@/components/settings/PaymentsSection";
 import AccountSection from "@/components/settings/AccountSection";
 import Toast from "@/components/Toast";
 import { useBusiness } from "@/lib/business";
@@ -9,6 +10,7 @@ import { useToast } from "@/lib/useToast";
 
 const sections = [
     { id: "business", label: "Business" },
+    { id: "payments", label: "Where customers pay" },
     { id: "reminders", label: "Reminder message" },
     { id: "account", label: "Account" },
 ];
@@ -59,6 +61,7 @@ export default function SettingsPage() {
 
                 <div className="in flex flex-col gap-4 lg:gap-6 min-w-0" style={{ animationDelay: "60ms" }}>
                     <BusinessSection business={business} toast={show} />
+                    <PaymentsSection business={business} toast={show} />
                     <ReminderSection business={business} toast={show} />
                     <AccountSection email={user?.email} />
                     <p className="py-2 text-center text-[13px] text-muted">Kab Doge? v1 · built for Banao Express</p>
