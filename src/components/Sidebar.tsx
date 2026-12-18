@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House, Users, ReceiptText, ShieldCheck, SlidersHorizontal, Plus } from "lucide-react";
+import { House, Users, ReceiptText, ShieldCheck, SlidersHorizontal, Plus, Route } from "lucide-react";
 import Logo from "./Logo";
 import { useLive } from "@/lib/live";
 import { useType } from "@/lib/useType";
@@ -20,7 +20,9 @@ const STEP = 52;
 export default function Sidebar() {
     const path = usePathname();
     const t = useType();
-    const links = baseLinks.map((l) => (l.href === "/customers" ? { ...l, label: t.people } : l));
+    const named = baseLinks.map((l) => (l.href === "/customers" ? { ...l, label: t.people } : l));
+    // milk: Today's round after Bills
+    const links = t.billing === "khata" ? [...named.slice(0, 3), { href: "/round", label: "Today's round", icon: Route }, ...named.slice(3)] : named;
     const active = links.findIndex((l) => path.startsWith(l.href));
     const { claims } = useLive();
 

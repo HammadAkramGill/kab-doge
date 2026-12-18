@@ -16,6 +16,7 @@ import { useType } from "@/lib/useType";
 import { usePlans, type Plan } from "@/lib/plans";
 import { detailLine, detailRows } from "@/lib/customer-info";
 import type { BusinessSettings, TypeConfig } from "@/lib/business-types";
+import KhataCalendar from "./KhataCalendar";
 import CustomerFields, { draftFrom, draftToPatch, type Draft } from "./CustomerFields";
 import {
     addMonths,
@@ -60,7 +61,8 @@ function shortDate(iso: string) {
 export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkPaid, onSaved, onStopped, onReload, onDeleted, onReverse, onConfirmClaim, onRejectClaim }: Props) {
     const t = useType();
     const { plans } = usePlans();
-    const settings = useBusiness().business?.settings;
+    const business = useBusiness().business;
+    const settings = business?.settings;
     const line = detailLine(t, customer, plans, settings);
     const facts = detailRows(t, customer, plans, settings);
     const [deleting, setDeleting] = useState(false);
@@ -253,6 +255,8 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                                     ))}
                                 </dl>
                             )}
+
+                            {t.billing === "khata" && business && <KhataCalendar business={business} customer={customer} onChanged={() => onReload?.()} />}
 
                             {/* this month */}
                             <section className="mt-5 rounded-[26px] border border-line p-5">

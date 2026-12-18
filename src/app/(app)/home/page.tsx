@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { TriangleAlert, Clock, Check, Plus, MessageCircle, Link2, type LucideIcon } from "lucide-react";
+import { TriangleAlert, Clock, Check, Plus, MessageCircle, Link2, Route, type LucideIcon } from "lucide-react";
 import Logo from "@/components/Logo";
 import BellButton from "@/components/BellButton";
 import CustomerSheet from "@/components/CustomerSheet";
@@ -228,11 +228,12 @@ export default function HomePage() {
         },
     ];
 
-    const actions = [
+    const actions: { bg: string; Icon: LucideIcon; label: string; href?: string; onClick?: () => void }[] = [
         { bg: "bg-sky", Icon: Plus, label: "Add", href: "/customers/new" },
         { bg: "bg-mist", Icon: MessageCircle, label: "Remind", onClick: () => setRun({ title: "Send reminders", items: remindItems }) },
         { bg: "bg-mint", Icon: Check, label: "Mark paid", onClick: () => setPick("pay") },
-        { bg: "bg-butter", Icon: Link2, label: "Share", onClick: () => setPick("share") },
+        // milk: today's deliveries matter more than sharing a link
+        t.billing === "khata" ? { bg: "bg-butter", Icon: Route, label: "Round", href: "/round" } : { bg: "bg-butter", Icon: Link2, label: "Share", onClick: () => setPick("share") },
     ];
 
     return (
