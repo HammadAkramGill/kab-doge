@@ -1,0 +1,15 @@
+# Kab Doge?: only the landing page, privacy and terms are for search engines.
+# Bill pages (/b/...) are private links for one customer each.
+User-agent: *
+Allow: /$
+Allow: /privacy
+Allow: /terms
+Disallow: /b/
+Disallow: /home
+Disallow: /customers
+Disallow: /bills
+Disallow: /verify
+Disallow: /notifications
+Disallow: /settings
+Disallow: /setup
+Disallow: /login

@@ -15,7 +15,7 @@ const getBill = cache(fetchPublicBill);
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { token } = await params;
     const view = await getBill(token);
-    if (!view) return { title: "Bill not found · Kab Doge?", robots: { index: false } };
+    if (!view) return { title: "Bill not found · Kab Doge?", robots: { index: false, follow: false } };
 
     const title = `Fee bill – ${view.business.name}`;
     const month = monthLabel(view.month, { month: "long", year: "numeric" });
@@ -28,6 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         metadataBase: new URL(SITE_URL),
         title,
         description,
+        // a private link for one customer: never in search results
         robots: { index: false, follow: false },
         openGraph: { title, description, siteName: "Kab Doge?", type: "website", images: [image] },
         twitter: { card: "summary_large_image", title, description, images: [image.url] },
