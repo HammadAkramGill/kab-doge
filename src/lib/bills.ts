@@ -139,3 +139,27 @@ export function isToday(iso: string | null, now: Date = new Date()) {
 export function recentMonths(n = 6, from: string = monthStart()) {
     return Array.from({ length: n }, (_, i) => addMonths(from, -i));
 }
+
+/**
+ * Deletes a customer and all their bills: bills first, then the customer (no reliance on cascade).
+ * If the customer can't be deleted, their bills are put back, so nothing is half-deleted.
+ * "denied" = the database's rules (RLS) don't allow the delete: see supabase/delete_policies.sql.
+ */
+export async function deleteCustomer(customerId: string): Promise<"ok" | "denied" | "failed"> {
+    const denied = (e: { code?: string; message?: string } | null) => !!e && (e.code === "42501" || /permission|policy/i.test(e.message ?? ""));
+
+    const { data: saved, error: readError } = await supabase.from("bills").select("*").eq("customer_id", customerId);
+    if (readError) return "failed";
+
+    const { data: gone, error: billsError } = await supabase.from("bills").delete().eq("customer_id", customerId).select("id");
+    if (billsError) return denied(billsError) ? "denied" : "failed";
+    // RLS without a delete policy doesn't error, it just deletes nothing
+    if ((gone?.length ?? 0) < (saved?.length ?? 0)) return "denied";
+
+    const { data: removed, error: customerError } = await supabase.from("customers").delete().eq("id", customerId).select("id");
+    if (customerError || !removed?.length) {
+        if (saved?.length) await supabase.from("bills").insert(saved);
+        return !customerError || denied(customerError) ? "denied" : "failed";
+    }
+    return "ok";
+}

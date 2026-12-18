@@ -56,6 +56,12 @@ export function useBills(months = 6) {
         setCustomers((cs) => (cs ?? []).map((x) => (x.id === c.id ? c : x)));
     }, []);
 
+    /** Drops a deleted customer and their bills. */
+    const removeCustomer = useCallback((id: string) => {
+        setCustomers((cs) => (cs ?? []).filter((c) => c.id !== id));
+        setBills((bs) => bs.filter((b) => b.customer_id !== id));
+    }, []);
+
     /** Marks paid now. Resolves false (and puts it back) if it couldn't be saved. */
     const markPaid = useCallback(
         async (bill: Bill, via: string) => {
@@ -98,6 +104,7 @@ export function useBills(months = 6) {
         reload: load,
         patchBill,
         patchCustomer,
+        removeCustomer,
         markPaid,
         markPending,
     };

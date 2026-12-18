@@ -252,6 +252,13 @@ export default function CustomersPage() {
         showToast(name ? `Stopped billing ${name.split(" ")[0]}` : "Stopped billing");
     }
 
+    function onDeleted(id: string) {
+        setSelectedId(null);
+        setCustomers((cs) => (cs ?? []).filter((c) => c.id !== id));
+        setBills((bs) => bs.filter((b) => b.customer_id !== id));
+        showToast("Customer deleted");
+    }
+
     const selected = rows.find((r) => r.c.id === selectedId);
     const loading = customers === null && !error;
     const empty = customers !== null && customers.length === 0;
@@ -422,6 +429,7 @@ export default function CustomersPage() {
                     onSaved={onSaved}
                     onStopped={onStopped}
                     onReload={load}
+                    onDeleted={onDeleted}
                 />
             )}
 

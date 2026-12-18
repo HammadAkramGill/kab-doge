@@ -33,7 +33,7 @@ function shortRs(n: number) {
 type Activity = { key: string; at: string; bill: Bill; kind: Kind; label?: string; sub: string };
 
 export default function HomePage() {
-    const { business, current, customers, customerById, bills, error, loading, reload, patchBill, patchCustomer, markPaid, markPending } = useBills(6);
+    const { business, current, customers, customerById, bills, error, loading, reload, patchBill, patchCustomer, removeCustomer, markPaid, markPending } = useBills(6);
     const [month, setMonth] = useState(current);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [run, setRun] = useState<{ title: string; items: ReminderItem[] } | null>(null);
@@ -363,6 +363,11 @@ export default function HomePage() {
                     onSaved={onSaved}
                     onStopped={onStopped}
                     onReload={reload}
+                    onDeleted={(id) => {
+                        setSelectedId(null);
+                        removeCustomer(id);
+                        show("Customer deleted");
+                    }}
                 />
             )}
 

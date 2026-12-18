@@ -3,11 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { MessageCircle, Phone, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import StatusPill from "./StatusPill";
+import Sheet from "./Sheet";
 import StartBillingChoice, { billFrom, type StartChoice } from "./StartBillingChoice";
 import { kindStyle } from "@/lib/status";
 import { formatPhone, normalizePhone, telLink, waLink } from "@/lib/phone";
 import {
     addMonths,
+    deleteCustomer,
     billBadge,
     formatRs,
     initials,
@@ -30,6 +32,8 @@ type Props = {
     onStopped: (customerId: string) => void;
     /** bills were added or removed (start month changed): reload the page's data */
     onReload?: () => void;
+    /** the customer and their bills are gone */
+    onDeleted: (customerId: string) => void;
 };
 
 const field = "h-12 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-[#A3A3A0]";
@@ -38,7 +42,8 @@ function shortDate(iso: string) {
     return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkPaid, onSaved, onStopped, onReload }: Props) {
+export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkPaid, onSaved, onStopped, onReload, onDeleted }: Props) {
+    const [deleting, setDeleting] = useState(false);
     const [shown, setShown] = useState(false);
     const [dragY, setDragY] = useState(0);
     const [dragging, setDragging] = useState(false);
@@ -295,11 +300,68 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                                     </button>
                                 </div>
                             )}
+                            <button
+                                onClick={() => setDeleting(true)}
+                                className="press mt-3 mx-auto h-10 px-4 rounded-full text-[14px] font-semibold text-late flex items-center cursor-pointer"
+                            >
+                                Delete customer
+                            </button>
                         </>
                     )}
                 </div>
             </div>
+            {deleting && <DeleteConfirm customer={customer} onCancel={() => setDeleting(false)} onDeleted={() => onDeleted(customer.id)} />}
         </>
+    );
+}
+
+function DeleteConfirm({ customer, onCancel, onDeleted }: { customer: Customer; onCancel: () => void; onDeleted: () => void }) {
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+
+    async function remove(close: () => void) {
+        if (busy) return;
+        setBusy(true);
+        setError("");
+        try {
+            const result = await deleteCustomer(customer.id);
+            if (result === "ok") {
+                close();
+                setTimeout(onDeleted, 460);
+            } else if (result === "denied") setError("Your database doesn't allow deleting yet, so nothing was deleted.");
+            else setError("Couldn't delete. Check your internet and try again.");
+        } catch {
+            setError("Can't reach the server. Check your internet.");
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    return (
+        <Sheet title={`Delete ${customer.name}?`} lg="dialog" onClose={onCancel}>
+            {(close) => (
+                <div role="alertdialog" aria-label={`Delete ${customer.name}?`}>
+                    <p className="text-[16px]">This removes the customer and all their bills. This can&apos;t be undone.</p>
+                    <p className="mt-3 rounded-[18px] bg-mist px-4 py-3 text-[14px] text-muted">
+                        Want to keep their history? Use <span className="font-semibold text-ink">Stop billing</span> instead.
+                    </p>
+                    {error && <p role="alert" className="mt-3 text-sm font-medium text-late">{error}</p>}
+                    <div className="mt-5 grid grid-cols-2 gap-2">
+                        <button type="button" onClick={close} className="press h-13 rounded-full bg-mist text-[15px] font-semibold cursor-pointer">
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => remove(close)}
+                            disabled={busy}
+                            className="press h-13 rounded-full bg-late text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default"
+                        >
+                            {busy ? "…" : "Delete"}
+                        </button>
+                    </div>
+                </div>
+            )}
+        </Sheet>
     );
 }
 
