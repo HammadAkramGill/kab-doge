@@ -30,12 +30,16 @@ export default function Page() {
                 <span className="in size-13 rounded-full bg-mist flex items-center justify-center">
                     <Logo />
                 </span>
-                <h1 className="in mt-14 lg:mt-12 text-[44px] lg:text-[56px] leading-[1.04] font-bold tracking-[-2px] lg:tracking-[-2.6px]" style={{ animationDelay: "70ms" }}>
-                    Monthly fees,
+                <h1 className="in mt-14 lg:mt-12 text-[44px] lg:text-[56px] leading-[1.1] font-bold tracking-[-2px] lg:tracking-[-2.6px]" style={{ animationDelay: "70ms" }}>
+                    <span className="relative z-10">Monthly fees,</span>
                     <br />
-                    <span className="bg-mint rounded-2xl px-2 -ml-1">collected.</span>
+                    {/* the highlight sits behind the text, so descenders from the line above stay visible */}
+                    <span className="relative inline-block -ml-1 px-2">
+                        <span aria-hidden className="absolute inset-x-0 top-[.06em] bottom-[.02em] rounded-2xl bg-mint" />
+                        <span className="relative z-10">collected.</span>
+                    </span>
                     <br />
-                    <span className="text-[#8A8A86]">No register.</span>
+                    <span className="relative z-10 text-[#8A8A86]">No register.</span>
                 </h1>
                 <p className="in mt-6 text-[17px] leading-relaxed text-muted" style={{ animationDelay: "140ms" }}>
                     Bills, WhatsApp reminders and a payment page for every customer.
