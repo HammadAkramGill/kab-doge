@@ -1,9 +1,10 @@
+import AuthGate from "@/components/AuthGate";
 import Sidebar from "@/components/Sidebar";
 import TabBar from "@/components/TabBar";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
     return (
-        <>
+        <AuthGate>
             <Sidebar />
             <div className="lg:pl-64">
                 <div className="mx-auto w-full max-w-md lg:max-w-5xl min-h-dvh lg:px-5 pb-40 lg:pb-12">
@@ -11,6 +12,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 </div>
             </div>
             <TabBar />
-        </>
+        </AuthGate>
     );
 }

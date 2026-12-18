@@ -1,4 +1,5 @@
 import Logo from "@/components/Logo";
+import BusinessName from "@/components/BusinessName";
 import { Bell, ChevronDown, TriangleAlert, Clock, Check, Plus, MessageCircle, Link2 } from "lucide-react";
 
 const months = [["Jul", 78], ["Aug", 84], ["Sep", 81], ["Oct", 87], ["Nov", 90], ["Dec", 66]] as const;
@@ -46,9 +47,9 @@ export default function HomePage() {
         <main className="pt-[calc(env(safe-area-inset-top)+16px)] lg:pt-10">
             <header className="in px-5 flex items-center gap-3">
                 <span className="lg:hidden size-13 rounded-full bg-mist flex items-center justify-center"><Logo /></span>
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
                     <p className="text-sm text-muted">Salam,</p>
-                    <p className="text-[19px] lg:text-3xl font-bold tracking-tight">Ali Tuition Academy</p>
+                    <p className="text-[19px] lg:text-3xl font-bold tracking-tight truncate"><BusinessName /></p>
                 </div>
                 <button
                     aria-label="Notifications, 3 new"
