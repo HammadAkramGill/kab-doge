@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { ExternalLink, Link2, MessageCircle } from "lucide-react";
+import { Download, ExternalLink, Link2, MessageCircle } from "lucide-react";
 import Sheet from "./Sheet";
 import BillCard, { type BillMethod } from "./BillCard";
 import ReverseConfirm from "./ReverseConfirm";
@@ -8,6 +8,7 @@ import ClaimCard from "./ClaimCard";
 import { hasOpenClaim, payMethods, type Bill, type Customer } from "@/lib/bills";
 import { billLink, markReminded, reminderMessage, waMessageLink } from "@/lib/reminder";
 import { copyText } from "@/lib/share";
+import { billImageName, fetchBillImage, saveBillImage } from "@/lib/bill-image";
 import type { Business } from "@/lib/business";
 
 type Props = {
@@ -31,6 +32,20 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
     const claim = hasOpenClaim(bill);
     const [via, setVia] = useState("cash");
     const [reversing, setReversing] = useState(false);
+    const [saving, setSaving] = useState(false);
+
+    async function saveImage() {
+        if (saving) return;
+        setSaving(true);
+        try {
+            const result = await saveBillImage(await fetchBillImage(bill.token), billImageName(customer.name, bill.month));
+            if (result !== "cancelled") toast("Bill saved");
+        } catch {
+            toast("Couldn't save the image. Try again.");
+        } finally {
+            setSaving(false);
+        }
+    }
     const [paying, setPaying] = useState(false);
     const wa = waMessageLink(customer.phone, reminderMessage(business, customer, bill));
 
@@ -133,6 +148,14 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
                             >
                                 <ExternalLink size={17} strokeWidth={1.9} /> Open as customer
                             </a>
+                            <button
+                                type="button"
+                                onClick={saveImage}
+                                disabled={saving}
+                                className="press col-span-2 h-12 rounded-full border border-line text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:cursor-default"
+                            >
+                                <Download size={17} strokeWidth={1.9} /> {saving ? "Saving…" : "Save as image"}
+                            </button>
                         </div>
                     </div>
 

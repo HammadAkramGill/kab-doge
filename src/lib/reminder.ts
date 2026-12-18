@@ -1,10 +1,11 @@
 import { supabase } from "./supabase";
 import { formatRs, monthLabel, type Bill, type Customer } from "./bills";
 import { normalizePhone } from "./phone";
+import { SITE_URL } from "./site";
 import type { Business } from "./business";
 
 /** Where the public bill pages live. */
-export const SITE_URL = "https://kabdoge.vercel.app";
+export { SITE_URL };
 
 export function billLink(token: string) {
     return `${SITE_URL}/b/${token}`;

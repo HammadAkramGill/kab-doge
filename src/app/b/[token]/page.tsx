@@ -5,6 +5,7 @@ import Logo from "@/components/Logo";
 import PublicBill from "@/components/PublicBill";
 import { fetchPublicBill } from "@/lib/public-bill";
 import { formatRs, monthLabel } from "@/lib/bills-format";
+import { SITE_URL } from "@/lib/site";
 
 type Props = { params: Promise<{ token: string }> };
 
@@ -21,12 +22,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const description = [view.customerName, `${month} fee`, formatRs(view.amount), view.status === "paid" ? "Paid" : "Tap to see how to pay"]
         .filter(Boolean)
         .join(" · ");
+    // the bill itself as the preview picture (WhatsApp, iMessage)
+    const image = { url: `/b/${token}/image`, width: 1080, height: 1350, alt: `${title}: ${description}` };
     return {
+        metadataBase: new URL(SITE_URL),
         title,
         description,
         robots: { index: false, follow: false },
-        openGraph: { title, description, siteName: "Kab Doge?", type: "website" },
-        twitter: { card: "summary", title, description },
+        openGraph: { title, description, siteName: "Kab Doge?", type: "website", images: [image] },
+        twitter: { card: "summary_large_image", title, description, images: [image.url] },
     };
 }
 

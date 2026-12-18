@@ -1,3 +1,4 @@
+import { kindStyle, type Kind } from "./status";
 /** Pure date and money helpers. No Supabase here, so server components can use them. */
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -42,4 +43,44 @@ export function billDueDate(bill: { month: string; created_at?: string | null },
 /** "25 Dec" */
 export function shortDate(d: Date | string) {
     return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+export const payMethods = [
+    { value: "cash", label: "Cash" },
+    { value: "easypaisa", label: "Easypaisa" },
+    { value: "jazzcash", label: "JazzCash" },
+    { value: "bank", label: "Bank" },
+] as const;
+
+export function paidViaLabel(v: string | null) {
+    return payMethods.find((m) => m.value === v)?.label ?? v ?? "";
+}
+
+type StatusInput = { status: "pending" | "paid"; month: string } & {
+    created_at?: string | null;
+    claimed_at?: string | null;
+    claim_rejected_at?: string | null;
+};
+
+/** A pending bill the parent says they've paid, waiting for the owner. */
+export function hasOpenClaim(bill: Pick<StatusInput, "status" | "claimed_at" | "claim_rejected_at">) {
+    return bill.status === "pending" && !!bill.claimed_at && !bill.claim_rejected_at;
+}
+
+/**
+ * Paid; Verify while the parent's claim is open; otherwise for a pending bill:
+ * late once today is past its due date (see billDueDate), else due.
+ */
+export function billStatus(bill: StatusInput, dueDay: number, today: Date = new Date()): Kind {
+    if (bill.status === "paid") return "paid";
+    if (hasOpenClaim(bill)) return "verify";
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    return todayStart > billDueDate(bill, dueDay) ? "late" : "due";
+}
+
+/** Status plus the pill's text: "Paid", "Late", or "Due 25 Dec". */
+export function billBadge(bill: StatusInput, dueDay: number, today: Date = new Date()) {
+    const kind = billStatus(bill, dueDay, today);
+    const label = kind === "due" ? `Due ${shortDate(billDueDate(bill, dueDay))}` : kindStyle[kind].label;
+    return { kind, label };
 }

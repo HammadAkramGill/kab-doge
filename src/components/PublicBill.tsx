@@ -1,7 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { BadgeCheck, MessageCircle, Phone, Printer } from "lucide-react";
+import { BadgeCheck, Download, MessageCircle, Phone } from "lucide-react";
 import BillCard, { type BillView } from "./BillCard";
 import ClaimSheet, { type SentClaim } from "./ClaimSheet";
 import Toast from "./Toast";
@@ -9,6 +9,7 @@ import { formatRs, hasOpenClaim, monthLabel, paidViaLabel } from "@/lib/bills";
 import { telLink } from "@/lib/phone";
 import { waMessageLink } from "@/lib/reminder";
 import { useToast } from "@/lib/useToast";
+import { billImageName, fetchBillImage, saveBillImage } from "@/lib/bill-image";
 
 /** The parent's page: the bill, how to pay, and "I've paid" (sent to the owner to check). */
 export default function PublicBill({ view: initial, token }: { view: BillView; token: string }) {
@@ -17,6 +18,32 @@ export default function PublicBill({ view: initial, token }: { view: BillView; t
     const [claiming, setClaiming] = useState(false);
     // only known right after sending: public_bill doesn't return the transaction id
     const [sentRef, setSentRef] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+    // the bill's PNG, fetched ahead so "Save bill" can open the share sheet straight from the tap
+    const image = useRef<Promise<Blob> | null>(null);
+
+    useEffect(() => {
+        const t = setTimeout(() => {
+            image.current = fetchBillImage(token);
+            image.current.catch(() => (image.current = null));
+        }, 800);
+        return () => clearTimeout(t);
+    }, [token, view.claimedAt]);
+
+    async function saveBill() {
+        if (saving) return;
+        setSaving(true);
+        try {
+            const blob = await (image.current ?? fetchBillImage(token));
+            const result = await saveBillImage(blob, billImageName(view.customerName, view.month));
+            if (result !== "cancelled") show("Bill saved");
+        } catch {
+            image.current = null;
+            show("Couldn't save the bill. Try again.");
+        } finally {
+            setSaving(false);
+        }
+    }
     const unpaid = view.status !== "paid";
     const checking = hasOpenClaim({ status: view.status, claimed_at: view.claimedAt, claim_rejected_at: view.claimRejectedAt });
     const who = view.customerName || "my child";
@@ -80,10 +107,11 @@ export default function PublicBill({ view: initial, token }: { view: BillView; t
                     )}
                     <button
                         type="button"
-                        onClick={() => window.print()}
-                        className={`press h-12 rounded-full border border-line text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer ${tel ? "" : "col-start-1 col-span-2"}`}
+                        onClick={saveBill}
+                        disabled={saving}
+                        className={`press h-12 rounded-full border border-line text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:cursor-default ${tel ? "" : "col-start-1 col-span-2"}`}
                     >
-                        <Printer size={17} strokeWidth={1.9} /> Save bill
+                        <Download size={17} strokeWidth={1.9} /> {saving ? "Saving…" : "Save bill"}
                     </button>
                 </div>
             </div>
