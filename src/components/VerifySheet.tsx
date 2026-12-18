@@ -15,13 +15,15 @@ type Props = {
     onConfirm: (bill: Bill) => Promise<boolean>;
     onReject: (bill: Bill) => Promise<boolean>;
     onClose: () => void;
+    /** the claim to show first */
+    start?: number;
 };
 
 /** Parents' "I've paid" claims, one at a time: Confirm paid or Not received, then the next. */
-export default function VerifySheet({ items: initial, billById, onConfirm, onReject, onClose }: Props) {
+export default function VerifySheet({ items: initial, billById, onConfirm, onReject, onClose, start = 0 }: Props) {
     // fixed for the whole run, so answering one doesn't reshuffle the rest
     const [items] = useState(initial);
-    const [index, setIndex] = useState(0);
+    const [index, setIndex] = useState(start);
     const [answered, setAnswered] = useState(0);
     const done = index >= items.length;
     const item = done ? null : items[index];

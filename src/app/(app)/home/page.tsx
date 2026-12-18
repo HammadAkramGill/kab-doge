@@ -10,7 +10,6 @@ import PersonRow from "@/components/PersonRow";
 import PickSheet from "@/components/PickSheet";
 import ReminderRun, { type ReminderItem } from "@/components/ReminderRun";
 import Toast from "@/components/Toast";
-import VerifySheet from "@/components/VerifySheet";
 import { useBills } from "@/lib/useBills";
 import { useToast } from "@/lib/useToast";
 import { type Kind } from "@/lib/status";
@@ -35,7 +34,6 @@ type Activity = { key: string; at: string; bill: Bill; kind: Kind; label?: strin
 
 export default function HomePage() {
     const { business, current, customers, customerById, bills, error, loading, reload, patchBill, patchCustomer, removeCustomer, markPaid, restore, reversePaid, confirmClaim, rejectClaim } = useBills(6);
-    const [verifying, setVerifying] = useState(false);
     const [month, setMonth] = useState(current);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [run, setRun] = useState<{ title: string; items: ReminderItem[] } | null>(null);
@@ -240,9 +238,9 @@ export default function HomePage() {
                             {claimItems.map((c) => c.customer.name.split(" ")[0]).join(", ")} {claimItems.length === 1 ? "says they've" : "say they've"} paid
                         </span>
                     </p>
-                    <button type="button" onClick={() => setVerifying(true)} className="press shrink-0 h-11 px-4 lg:px-5 rounded-full bg-ink text-white text-[15px] font-semibold cursor-pointer">
+                    <Link href="/verify" className="press shrink-0 h-11 px-4 lg:px-5 rounded-full bg-ink text-white text-[15px] font-semibold flex items-center">
                         Review
-                    </button>
+                    </Link>
                 </div>
             )}
 
@@ -461,16 +459,6 @@ export default function HomePage() {
                     onClose={() => setPick(null)}
                     onPay={onMarkPaid}
                     onShared={(r) => show(r === "copied" ? "Link copied" : "Couldn't copy the link")}
-                />
-            )}
-
-            {verifying && (
-                <VerifySheet
-                    items={claimItems}
-                    billById={(id) => bills.find((b) => b.id === id)}
-                    onConfirm={onConfirmClaim}
-                    onReject={onRejectClaim}
-                    onClose={() => setVerifying(false)}
                 />
             )}
 

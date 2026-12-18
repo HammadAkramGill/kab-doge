@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { useBusiness } from "./business";
 import { logActivity } from "./activity";
+import { BILLS_EVENT } from "./live";
 import {
     addMonths,
     billState,
@@ -107,6 +108,7 @@ export function useBillActions(patchBill: (id: string, patch: Partial<Bill>) => 
             try {
                 await saveBill(bill.id, patch);
                 lastSaved.current.set(bill.id, patch);
+                window.dispatchEvent(new Event(BILLS_EVENT));
                 return true;
             } catch {
                 patchBill(bill.id, rollback);

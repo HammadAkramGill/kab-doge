@@ -1,13 +1,15 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House, Users, ReceiptText, SlidersHorizontal, Plus } from "lucide-react";
+import { House, Users, ReceiptText, ShieldCheck, SlidersHorizontal, Plus } from "lucide-react";
 import Logo from "./Logo";
+import { useLive } from "@/lib/live";
 
 const links = [
     { href: "/home", label: "Home", icon: House },
     { href: "/customers", label: "Customers", icon: Users },
     { href: "/bills", label: "Bills", icon: ReceiptText },
+    { href: "/verify", label: "To verify", icon: ShieldCheck },
     { href: "/settings", label: "Settings", icon: SlidersHorizontal },
 ];
 
@@ -17,6 +19,7 @@ const STEP = 52;
 export default function Sidebar() {
     const path = usePathname();
     const active = links.findIndex((l) => path.startsWith(l.href));
+    const { claims } = useLive();
 
     return (
         <aside className="hidden lg:flex fixed inset-y-0 left-0 z-40 w-64 flex-col border-r border-line bg-white px-5 py-7">
@@ -48,6 +51,11 @@ export default function Sidebar() {
                             {!on && <span aria-hidden className="side-hover absolute inset-0 -z-10 rounded-full bg-mist" />}
                             <Icon size={19} strokeWidth={1.8} className="side-icon" />
                             {label}
+                            {href === "/verify" && claims > 0 && (
+                                <span className="ml-auto min-w-6 h-6 px-2 rounded-full bg-sky text-ink text-[12px] font-bold tabular-nums flex items-center justify-center">
+                                    {claims}
+                                </span>
+                            )}
                         </Link>
                     );
                 })}

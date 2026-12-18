@@ -15,7 +15,7 @@ type Props = {
 };
 
 /** A signed link to the parent's screenshot in the private "proofs" bucket (owner only). */
-function useProofUrl(path: string | null) {
+export function useProofUrl(path: string | null) {
     const [url, setUrl] = useState<{ path: string; url: string | null } | null>(null);
     useEffect(() => {
         if (!path) return;
@@ -69,7 +69,7 @@ export default function ClaimCard({ bill, onConfirm, onReject, bigProof }: Props
                     onClick={() => proof.url && setFull(true)}
                     disabled={!proof.url}
                     aria-label="View the screenshot full size"
-                    className={`press mt-2 w-full ${bigProof ? "h-[min(56dvh,520px)]" : "h-56"} rounded-[18px] bg-white overflow-hidden flex items-center justify-center cursor-zoom-in disabled:cursor-default`}
+                    className={`press mt-2 w-full ${bigProof ? "h-[clamp(240px,calc(100dvh-560px),520px)]" : "h-56"} rounded-[18px] bg-white overflow-hidden flex items-center justify-center cursor-zoom-in disabled:cursor-default`}
                 >
                     {proof.url ? (
                         // eslint-disable-next-line @next/next/no-img-element -- signed URL from private storage

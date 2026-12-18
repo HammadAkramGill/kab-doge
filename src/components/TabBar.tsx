@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { House, Users, ReceiptText, SlidersHorizontal, Plus } from "lucide-react";
+import { useLive } from "@/lib/live";
 
 const tabs = [
     { href: "/home", label: "Home", icon: House },
@@ -12,7 +13,10 @@ const tabs = [
 
 export default function TabBar() {
     const path = usePathname();
-    const active = Math.max(0, tabs.findIndex((t) => path.startsWith(t.href)));
+    // To verify has no tab of its own on the phone: it sits with Bills
+    const at = path.startsWith("/verify") ? "/bills" : path;
+    const active = Math.max(0, tabs.findIndex((t) => at.startsWith(t.href)));
+    const { claims } = useLive();
 
     return (
         <div
@@ -32,11 +36,14 @@ export default function TabBar() {
                             <Link
                                 key={t.href}
                                 href={t.href}
-                                aria-label={t.label}
+                                aria-label={t.href === "/bills" && claims > 0 ? `${t.label}, ${claims} to verify` : t.label}
                                 aria-current={i === active ? "page" : undefined}
                                 className={`press relative z-10 size-14 rounded-full flex items-center justify-center transition-colors duration-300 ${i === active ? "text-ink" : "text-white"}`}
                             >
                                 <Icon size={22} strokeWidth={1.8} />
+                                {t.href === "/bills" && claims > 0 && (
+                                    <span aria-hidden className={`absolute top-3 right-3 size-2.5 rounded-full bg-[#5AA9E6] ring-2 ${i === active ? "ring-white" : "ring-ink"}`} />
+                                )}
                             </Link>
                         );
                     })}
