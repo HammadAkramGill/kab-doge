@@ -9,6 +9,7 @@ import ReminderRun, { type ReminderItem } from "@/components/ReminderRun";
 import Toast from "@/components/Toast";
 import { supabase } from "@/lib/supabase";
 import { useBills } from "@/lib/useBills";
+import { useType } from "@/lib/useType";
 import { useToast } from "@/lib/useToast";
 import { kindStyle, type Kind } from "@/lib/status";
 import { billLink } from "@/lib/reminder";
@@ -35,6 +36,8 @@ function note(bill: Bill, now: Date) {
 }
 
 export default function BillsPage() {
+    const t = useType();
+    const plansType = t.billing === "period" || t.billing === "advance";
     const { business, current, customerById, bills, error, loading, reload, patchBill, markPaid, restore, reversePaid, confirmClaim, rejectClaim } = useBills(6);
     const [month, setMonth] = useState(current);
     const [filter, setFilter] = useState<Filter>("all");
@@ -171,7 +174,7 @@ export default function BillsPage() {
                     [
                         { key: "paid", label: "Collected", bg: "bg-mint", text: "text-paid" },
                         { key: "due", label: "Pending", bg: "bg-butter", text: "text-due" }, // due + to verify
-                        { key: "late", label: "Late", bg: "bg-coral", text: "text-late" },
+                        { key: "late", label: plansType ? "Expired" : "Late", bg: "bg-coral", text: "text-late" },
                     ] as const
                 ).map((t) => (
                     <button
@@ -223,7 +226,7 @@ export default function BillsPage() {
                                 onClick={() => setFilter(f.value)}
                                 className={`press h-10 shrink-0 px-4 rounded-full border text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors duration-300 ease-ios ${tone}`}
                             >
-                                {f.label}
+                                {f.value === "late" && plansType ? "Expired" : f.label}
                                 <span className={`tabular-nums ${on ? "opacity-70" : "text-muted"}`}>{n}</span>
                             </button>
                         );

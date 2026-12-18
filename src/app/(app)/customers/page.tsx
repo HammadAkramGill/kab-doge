@@ -349,7 +349,7 @@ export default function CustomersPage() {
                                         onClick={() => setFilter(f.value)}
                                         className={`press h-10 shrink-0 px-4 rounded-full border text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors duration-300 ease-ios ${tone}`}
                                     >
-                                        {f.label}
+                                        {f.value === "late" && (t.billing === "period" || t.billing === "advance") ? "Expired" : f.label}
                                         <span className={`tabular-nums ${on ? "opacity-70" : "text-muted"}`}>{counts[f.value]}</span>
                                     </button>
                                 );
