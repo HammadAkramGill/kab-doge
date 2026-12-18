@@ -40,17 +40,23 @@ const filters: { value: Filter; label: string }[] = [
     { value: "late", label: "Late" },
 ];
 
-function MonthDots({ past }: { past: Row["past"] }) {
-    const label = past
-        .map(({ month, bill }) => `${monthLabel(month, { month: "short" })} ${!bill ? "no bill" : bill.status === "paid" ? "paid" : "unpaid"}`)
+// stronger than the pastel pills, so the small dots read on white
+const dotColor: Record<Kind | "none", string> = {
+    paid: "bg-[#34C76F]",
+    due: "bg-[#E5B83B]",
+    late: "bg-[#E4572E]",
+    none: "bg-[#E8E8E4]",
+};
+
+function MonthDots({ past, dueDay }: { past: Row["past"]; dueDay: number }) {
+    const dots = past.map(({ month, bill }) => ({ month, kind: bill ? billStatus(bill, dueDay) : ("none" as const) }));
+    const label = dots
+        .map(({ month, kind }) => `${monthLabel(month, { month: "short" })} ${kind === "none" ? "no bill" : kindStyle[kind].label.toLowerCase()}`)
         .join(", ");
     return (
         <span className="flex gap-1" role="img" aria-label={`Last 4 months: ${label}`} title={label}>
-            {past.map(({ month, bill }) => (
-                <span
-                    key={month}
-                    className={`size-2.5 rounded-full ring-1 ring-inset ring-black/10 ${!bill ? "bg-mist" : bill.status === "paid" ? "bg-mint" : "bg-coral"}`}
-                />
+            {dots.map(({ month, kind }) => (
+                <span key={month} className={`size-2.5 rounded-full ${dotColor[kind]}`} />
             ))}
         </span>
     );
@@ -319,7 +325,7 @@ export default function CustomersPage() {
                                 </span>
                                 <span className="flex flex-col items-end gap-1.5">
                                     <span className="text-[15px] font-bold tabular-nums whitespace-nowrap">{formatRs(r.c.monthly_fee)}</span>
-                                    <MonthDots past={r.past} />
+                                    <MonthDots past={r.past} dueDay={dueDay} />
                                 </span>
                                 </button>
                             </li>
@@ -364,7 +370,7 @@ export default function CustomersPage() {
                                                 <td className="border-t border-line group-first:border-transparent text-[14px] text-muted tabular-nums whitespace-nowrap">{formatPhone(r.c.phone) || "—"}</td>
                                                 <td className="border-t border-line group-first:border-transparent text-[15px] font-semibold tabular-nums text-right pr-6 whitespace-nowrap">{formatRs(r.c.monthly_fee)}</td>
                                                 <td className="border-t border-line group-first:border-transparent"><StatusPill kind={r.kind} /></td>
-                                                <td className="border-t border-line group-first:border-transparent"><MonthDots past={r.past} /></td>
+                                                <td className="border-t border-line group-first:border-transparent"><MonthDots past={r.past} dueDay={dueDay} /></td>
                                                 <td className="pr-3 rounded-r-2xl border-t border-line group-first:border-transparent text-right">
                                                     {unpaid && (
                                                         <button
