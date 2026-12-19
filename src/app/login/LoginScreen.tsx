@@ -54,7 +54,7 @@ const STRENGTH = [
 
 const COPY: Record<Mode, { title: string; line: string; button: string; busy: string }> = {
     signin: { title: "Welcome back", line: "Sign in to see who's paid this month.", button: "Sign in", busy: "Signing in" },
-    signup: { title: "Start collecting in 2 minutes", line: "Free for up to 15 customers. No card needed.", button: "Create account", busy: "Creating account" },
+    signup: { title: "Start collecting in 2 minutes", line: "Free while in beta. No card needed.", button: "Create account", busy: "Creating account" },
     reset: { title: "Set a new password", line: "Pick a new password for your account.", button: "Save password", busy: "Saving" },
 };
 
