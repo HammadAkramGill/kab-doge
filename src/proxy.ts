@@ -32,6 +32,7 @@ export async function proxy(request: NextRequest) {
 
     const {
         data: { user },
+        error,
     } = await supabase.auth.getUser();
     const { pathname, searchParams } = request.nextUrl;
 
@@ -43,6 +44,12 @@ export async function proxy(request: NextRequest) {
     }
 
     if (user) return response;
+
+    // Supabase couldn't be reached (network, timeout, 5xx), which isn't the same as signed out: an owner with a
+    // session cookie isn't thrown out over it. The page's own check (AuthGate) still runs in the browser.
+    const unreachable = !!error && (error.name === "AuthRetryableFetchError" || !error.status || error.status >= 500);
+    const hasSession = request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("auth-token"));
+    if (unreachable && hasSession) return response;
 
     const back = new URLSearchParams(searchParams);
     back.delete("_rsc");
