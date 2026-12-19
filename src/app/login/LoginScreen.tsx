@@ -1,4 +1,5 @@
 "use client";
+import TryDemoLink from "@/components/TryDemoLink";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -279,6 +280,7 @@ export default function LoginScreen({ initialMode }: { initialMode: Mode }) {
                         </button>
                     </p>
                 )}
+                {mode !== "reset" && <TryDemoLink className="mt-4" />}
                 <LegalLinks className="mt-auto lg:mt-10 pt-8 text-center" />
             </div>
 

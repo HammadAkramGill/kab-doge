@@ -5,7 +5,7 @@ import { safeNext } from "@/lib/next-path";
 /** Pages anyone can open. Every other matched path is an owner screen and needs a signed-in user. */
 const PUBLIC_PATHS = ["/", "/login"];
 /** Open to everyone, signed in or not. */
-const OPEN_PATHS = ["/privacy", "/terms"];
+const OPEN_PATHS = ["/privacy", "/terms", "/demo"];
 
 /**
  * Runs on the server before anything renders, so the app never flashes:

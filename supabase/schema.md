@@ -23,7 +23,10 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 | reminder_text | text     |                   |
 | show_qr    | boolean     |                   |
 | created_at | timestamptz | now()             |
+| is_demo         | boolean     | false             |
+| demo_created_at | timestamptz |                   |
 
+- **`is_demo`** marks a business made from `/demo`: an anonymous sign-in with sample customers, bills, payments and activity (see `src/lib/demo-seed.ts` and [demo.sql](demo.sql)). `demo_created_at` is when it was made; [demo_cleanup.sql](demo_cleanup.sql) deletes demos older than 24 hours.
 - **`reminder_text`** is no longer used: an old reminder is moved to `settings.templates.due` the first time Settings opens, and this column is set to null.
 - **`show_qr`**: show the payment QR on the public bill page.
 

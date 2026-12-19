@@ -2,6 +2,7 @@
 import { LegalLinks } from "@/components/LegalLinks";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import Logo from "@/components/Logo";
 import Splash from "@/components/Splash";
 import { supabase } from "@/lib/supabase";
@@ -217,7 +218,13 @@ export default function SetupPage() {
                     </p>
                 )}
             </form>
-            <LegalLinks className="mt-8 text-center" />
+            <p className="mt-6 text-center text-[15px] text-muted">
+                Just looking?{" "}
+                <Link href="/demo" className="font-semibold text-ink underline underline-offset-[3px]">
+                    Try the demo
+                </Link>
+            </p>
+            <LegalLinks className="mt-4 text-center" />
         </main>
     );
 }

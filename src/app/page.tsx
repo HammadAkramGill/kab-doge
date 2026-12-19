@@ -1,5 +1,6 @@
 import AccountDeletedToast from "@/components/AccountDeletedToast";
 import GetStartedLink from "@/components/GetStartedLink";
+import TryDemoLink from "@/components/TryDemoLink";
 import Logo from "@/components/Logo";
 import { LegalLinks, MadeBy } from "@/components/LegalLinks";
 import PreviewPanel from "@/components/PreviewPanel";
@@ -49,7 +50,10 @@ export default function Page() {
                     {SITE_LINE}
                 </p>
                 <TypeChips className="in mt-4" />
-                <GetStartedLink />
+                <div className="in mt-auto lg:mt-10 pt-8 lg:pt-0 flex flex-col lg:flex-row gap-3" style={{ animationDelay: "210ms" }}>
+                    <GetStartedLink />
+                    <TryDemoLink />
+                </div>
                 <footer className="in mt-6 lg:mt-12 flex flex-col gap-1 text-center lg:text-left" style={{ animationDelay: "260ms" }}>
                     <MadeBy />
                     <LegalLinks />

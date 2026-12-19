@@ -18,6 +18,9 @@ export type Business = {
     show_qr: boolean | null;
     /** per-type options: milk unit and rate, van vacations, collectors, grace days */
     settings?: BusinessSettings | null;
+    /** a demo made from /demo for someone trying the app (removed after 24 hours) */
+    is_demo?: boolean | null;
+    demo_created_at?: string | null;
     created_at: string;
 };
 

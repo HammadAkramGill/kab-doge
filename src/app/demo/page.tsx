@@ -1,0 +1,96 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import Logo from "@/components/Logo";
+import Splash from "@/components/Splash";
+import { LegalLinks } from "@/components/LegalLinks";
+import { useBusiness } from "@/lib/business";
+import { typeConfig, type TypeKey } from "@/lib/business-types";
+import { DEMO_TYPES } from "@/lib/demo-seed";
+import { DEMO_WORD, startDemo } from "@/lib/demo";
+
+const TONE: Record<string, string> = { tuition: "bg-sky", gym: "bg-coral", school_van: "bg-butter", milk: "bg-mint", isp: "bg-mist" };
+
+export default function DemoPage() {
+    const { user } = useBusiness();
+    const [making, setMaking] = useState<TypeKey | null>(null);
+    const [error, setError] = useState("");
+    // someone signed in with a real account: trying the demo signs them out here first
+    const real = user && !user.is_anonymous;
+
+    async function pick(type: TypeKey) {
+        if (making) return;
+        setMaking(type);
+        setError("");
+        const err = await startDemo(type);
+        if (!err) {
+            // a full load, so the server sees the new session straight away
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- the proxy has to see the new cookie
+            window.location.assign("/home");
+            return;
+        }
+        setMaking(null);
+        setError(err === "disabled" ? "The demo isn't switched on right now. Please try again later." : "Couldn't set up the demo. Check your internet and try again.");
+    }
+
+    if (making) return <Splash cover message={`Setting up your demo ${DEMO_WORD[making]}…`} />;
+
+    return (
+        <main className="min-h-dvh w-full max-w-md lg:max-w-4xl mx-auto flex flex-col px-5 pt-[calc(env(safe-area-inset-top)+16px)] pb-[max(env(safe-area-inset-bottom),40px)] lg:justify-center lg:py-12">
+            <Link href="/" aria-label="Kab Doge? home" className="in press self-start size-13 rounded-full bg-mist flex items-center justify-center">
+                <Logo />
+            </Link>
+            <h1 className="in mt-8 text-[34px] lg:text-[44px] leading-[1.05] font-bold tracking-[-1.6px]" style={{ animationDelay: "60ms" }}>
+                Try Kab Doge? as…
+            </h1>
+            <p className="in mt-3 max-w-xl text-[17px] leading-relaxed text-muted" style={{ animationDelay: "100ms" }}>
+                Pick a business. You get your own copy with sample customers and bills. No sign-up, and nothing you do here reaches anyone.
+            </p>
+            {real && (
+                <p className="in mt-3 text-[15px] font-medium" style={{ animationDelay: "120ms" }}>
+                    You&apos;re signed in{user.email ? ` as ${user.email}` : ""}. Trying the demo signs you out here; your account isn&apos;t changed.
+                </p>
+            )}
+
+            <ul className="mt-8 grid grid-cols-1 lg:grid-cols-6 gap-3">
+                {DEMO_TYPES.map((d, i) => {
+                    const t = typeConfig(d.type);
+                    return (
+                        <li key={d.type} className={`in lg:col-span-2 ${i === 3 ? "lg:col-start-2" : ""}`} style={{ animationDelay: `${140 + i * 50}ms` }}>
+                            <button
+                                type="button"
+                                onClick={() => pick(d.type)}
+                                className={`well press w-full h-full min-h-[104px] lg:min-h-[176px] rounded-[26px] ${TONE[d.type]} p-5 flex lg:flex-col items-center lg:items-start gap-4 text-left cursor-pointer`}
+                            >
+                                <span className="size-13 shrink-0 rounded-[18px] bg-white flex items-center justify-center">
+                                    <t.Icon size={24} strokeWidth={1.9} />
+                                </span>
+                                <span className="flex-1 min-w-0">
+                                    <span className="block text-[20px] font-bold tracking-[-.4px]">{d.title}</span>
+                                    <span className="block mt-0.5 text-[15px] text-ink/70">{d.line}</span>
+                                </span>
+                                <span aria-hidden className="size-10 shrink-0 rounded-full bg-ink text-white flex items-center justify-center lg:self-end">
+                                    <ArrowRight size={18} strokeWidth={2} />
+                                </span>
+                            </button>
+                        </li>
+                    );
+                })}
+            </ul>
+
+            {error && (
+                <p role="alert" className="mt-4 text-sm font-medium text-late">
+                    {error}
+                </p>
+            )}
+            <p className="in mt-6 text-[14px] text-muted" style={{ animationDelay: "420ms" }}>
+                Your demo is private and removed after 24 hours. Ready for the real thing?{" "}
+                <Link href="/login?mode=signup" className="font-semibold text-ink underline underline-offset-[3px]">
+                    Create an account
+                </Link>
+            </p>
+            <LegalLinks className="mt-8 text-center lg:text-left" />
+        </main>
+    );
+}

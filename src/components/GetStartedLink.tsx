@@ -4,12 +4,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { safeNext } from "@/lib/next-path";
 
-const className =
-    "in press mt-auto lg:mt-10 h-14 lg:w-fit lg:px-8 rounded-full bg-ink text-white text-base font-semibold flex items-center justify-center";
+const className = "press h-14 lg:w-fit lg:px-8 rounded-full bg-ink text-white text-base font-semibold flex items-center justify-center";
 
 function StartLink({ next }: { next: string | null }) {
     return (
-        <Link href={next ? `/login?mode=signup&next=${encodeURIComponent(next)}` : "/login?mode=signup"} className={className} style={{ animationDelay: "210ms" }}>
+        <Link href={next ? `/login?mode=signup&next=${encodeURIComponent(next)}` : "/login?mode=signup"} className={className}>
             Get started
         </Link>
     );
