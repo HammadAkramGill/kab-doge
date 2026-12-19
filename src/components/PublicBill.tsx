@@ -158,9 +158,12 @@ export default function PublicBill({ view: initial, token }: { view: BillView; t
             </div>
 
             <footer className="mt-auto pt-10 text-center print:hidden">
-                <Link href="/" className="press inline-flex items-center gap-1 text-[13px] font-semibold text-muted">
-                    Sent with <span className="text-ink">Kab Doge?</span>
-                </Link>
+                <p className="text-[13px] text-muted">
+                    Sent by <span className="font-semibold text-ink">{view.business.name}</span> ·{" "}
+                    <Link href="/" className="press">
+                        via Kab Doge?
+                    </Link>
+                </p>
                 <LegalLinks className="mt-1" />
             </footer>
 

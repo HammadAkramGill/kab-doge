@@ -1,8 +1,7 @@
 "use client";
 import { Check, Copy, Hourglass, QrCode } from "lucide-react";
-import Logo from "./Logo";
 import StatusPill from "./StatusPill";
-import { billBadge, billDueDate, formatRs, hasOpenClaim, paidViaLabel, shortDate, timeAgo } from "@/lib/bills";
+import { billBadge, billDueDate, formatRs, hasOpenClaim, initials, paidViaLabel, shortDate, timeAgo } from "@/lib/bills";
 import { copyableNumber, displayNumber, kindInfo } from "@/lib/methods";
 import { copyText } from "@/lib/share";
 import type { Breakdown, Extra } from "@/lib/bills";
@@ -81,11 +80,12 @@ export default function BillCard({ view, onCopied, claimExtra, justConfirmed }: 
     return (
         <article className="rounded-[30px] bg-white border border-line shadow-[0_24px_50px_-30px_rgba(0,0,0,.35)] print:shadow-none overflow-hidden">
             <div className="p-5 lg:p-6">
-                <div className="flex items-center gap-2.5">
-                    <span className="size-9 shrink-0 rounded-full bg-mist flex items-center justify-center">
-                        <Logo size={20} />
+                {/* the business is the brand on its own bills */}
+                <div className="flex items-center gap-3">
+                    <span className="size-11 shrink-0 rounded-full bg-ink text-white text-[15px] font-bold flex items-center justify-center" aria-hidden>
+                        {initials(view.business.name)}
                     </span>
-                    <span className="text-[15px] font-bold truncate">{view.business.name}</span>
+                    <span className="text-[20px] leading-tight font-bold tracking-tight break-words min-w-0">{view.business.name}</span>
                 </div>
 
                 <p className="mt-6 text-[14px] font-semibold text-muted">{billTitle(view)}</p>

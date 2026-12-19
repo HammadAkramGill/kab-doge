@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         description,
         // a private link for one customer: never in search results
         robots: { index: false, follow: false },
-        openGraph: { title, description, siteName: "Kab Doge?", type: "website", images: [image] },
+        openGraph: { title, description, siteName: view.business.name, type: "website", images: [image] },
         twitter: { card: "summary_large_image", title, description, images: [image.url] },
     };
 }

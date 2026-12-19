@@ -69,15 +69,10 @@ async function qrData(view: BillView) {
     }
 }
 
-function Logo({ size }: { size: number }) {
-    return (
-        <svg width={size} height={size} viewBox="0 0 64 64">
-            <path d="M14 10v44" stroke={c.ink} strokeWidth="7" strokeLinecap="square" fill="none" />
-            <path d="M15 38L33 22M22 32l12 22" stroke={c.ink} strokeWidth="7" strokeLinecap="square" fill="none" />
-            <path d="M38 20a8 8 0 1 1 12 7c-2.6 1.5-4 3-4 6" stroke={c.paid} strokeWidth="5.5" strokeLinecap="square" fill="none" />
-            <path d="M42.5 46h7v7h-7z" fill={c.paid} />
-        </svg>
-    );
+/** The business's initials: "Ali Tuition Academy" → "AA". */
+function monogram(name: string) {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
 }
 
 function day(iso: string) {
@@ -125,10 +120,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
             <div style={{ display: "flex", flexDirection: "column", background: "white", borderRadius: 56, border: `2px solid ${c.line}`, overflow: "hidden" }}>
                 <div style={{ display: "flex", flexDirection: "column", padding: "56px 64px 56px" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-                        <div style={{ width: 76, height: 76, borderRadius: 38, background: c.mist, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            <Logo size={44} />
+                        <div style={{ width: 84, height: 84, borderRadius: 42, background: c.ink, color: "white", fontSize: 32, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                            {monogram(view.business.name)}
                         </div>
-                        <div style={{ fontSize: 34, fontWeight: 700, maxWidth: 760, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{view.business.name}</div>
+                        <div style={{ fontSize: 46, fontWeight: 700, letterSpacing: -1, maxWidth: 780, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{view.business.name}</div>
                     </div>
 
                     <div style={{ marginTop: 56, fontSize: 30, fontWeight: 500, color: c.muted }}>{billTitle(view)}</div>
@@ -196,8 +191,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
             </div>
 
             <div style={{ marginTop: 36, display: "flex", justifyContent: "space-between", fontSize: 26, fontWeight: 500, color: c.muted }}>
-                <div style={{ display: "flex" }}>
-                    Sent with&nbsp;<span style={{ color: c.ink, fontWeight: 700 }}>Kab Doge?</span>
+                <div style={{ display: "flex", maxWidth: 760, overflow: "hidden", whiteSpace: "nowrap" }}>
+                    Sent by&nbsp;<span style={{ color: c.ink, fontWeight: 700 }}>{view.business.name}</span>&nbsp;· via Kab Doge?
                 </div>
                 <div style={{ display: "flex" }}>kabdoge.vercel.app</div>
             </div>
