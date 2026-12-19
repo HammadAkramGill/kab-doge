@@ -130,6 +130,9 @@ export default function CustomersPage() {
     const { plans } = usePlans();
     const settings = business?.settings;
     const lineOf = useCallback((c: Customer) => detailLine(t, c, plans, settings), [t, plans, settings]);
+    const khata = t.billing === "khata";
+    /** the regular fee; milk has none, so this month's running khata */
+    const amountOf = (r: Row) => (khata ? (r.bill?.amount ?? 0) : r.c.monthly_fee);
     const [customers, setCustomers] = useState<Customer[] | null>(null);
     const [bills, setBills] = useState<Bill[]>([]);
     const [error, setError] = useState("");
@@ -413,7 +416,7 @@ export default function CustomersPage() {
                                     {lineOf(r.c) && <span className="block text-[13px] text-muted truncate">{lineOf(r.c)}</span>}
                                 </span>
                                 <span className="flex flex-col items-end gap-1.5">
-                                    <span className="text-[15px] font-bold tabular-nums whitespace-nowrap">{formatRs(r.c.monthly_fee)}</span>
+                                    <span className="text-[15px] font-bold tabular-nums whitespace-nowrap">{formatRs(amountOf(r))}</span>
                                     <MonthDots past={r.past} dueDay={dueDay} />
                                 </span>
                                 </button>
@@ -430,7 +433,7 @@ export default function CustomersPage() {
                                         <th className="font-semibold h-10 pl-4">Name</th>
                                         <th className="font-semibold">{t.key === "other" ? "Note" : "Details"}</th>
                                         <th className="font-semibold">Phone</th>
-                                        <th className="font-semibold text-right pr-6">{t.charge === "fee" ? "Fee" : "Bill"}</th>
+                                        <th className="font-semibold text-right pr-6">{khata ? "Bill so far" : t.charge === "fee" ? "Fee" : "Bill"}</th>
                                         <th className="font-semibold">This month</th>
                                         <th className="font-semibold">Last 4 months</th>
                                         <th className="w-[120px]"><span className="sr-only">Actions</span></th>
@@ -457,7 +460,7 @@ export default function CustomersPage() {
                                                     <span className="block truncate max-w-[220px]">{lineOf(r.c) || "—"}</span>
                                                 </td>
                                                 <td className="border-t border-line group-first:border-transparent text-[14px] text-muted tabular-nums whitespace-nowrap">{formatPhone(r.c.phone) || "—"}</td>
-                                                <td className="border-t border-line group-first:border-transparent text-[15px] font-semibold tabular-nums text-right pr-6 whitespace-nowrap">{formatRs(r.c.monthly_fee)}</td>
+                                                <td className="border-t border-line group-first:border-transparent text-[15px] font-semibold tabular-nums text-right pr-6 whitespace-nowrap">{formatRs(amountOf(r))}</td>
                                                 <td className="border-t border-line group-first:border-transparent"><RowPill r={r} month={month} /></td>
                                                 <td className="border-t border-line group-first:border-transparent"><MonthDots past={r.past} dueDay={dueDay} /></td>
                                                 <td className="pr-3 rounded-r-2xl border-t border-line group-first:border-transparent text-right">

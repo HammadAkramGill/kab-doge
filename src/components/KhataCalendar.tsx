@@ -43,10 +43,17 @@ export default function KhataCalendar({ business, customer, onChanged }: { busin
     const first = new Date(month + "T00:00:00");
     const lead = (first.getDay() + 6) % 7;
     const count = Number(monthEnd(month).slice(8, 10));
-    const joined = customer.created_at ? isoDay(new Date(customer.created_at)) : month;
+    // the same first day the bill uses: when they were added, or when billing starts if that's later
+    const added = customer.created_at ? isoDay(new Date(customer.created_at)) : month;
+    const joined = customer.bill_from && customer.bill_from > added ? customer.bill_from : added;
     const days = Array.from({ length: count }, (_, i) => `${month.slice(0, 8)}${String(i + 1).padStart(2, "0")}`);
     const counted = days.filter((d) => d <= today && d >= joined);
     const total = counted.reduce((s, d) => s + (logged?.get(d) ?? usual), 0);
+
+    function go(by: number) {
+        setLogged(null);
+        setMonth((m) => addMonths(m, by));
+    }
 
     async function save(day: string, q: number) {
         const before = logged;
@@ -63,21 +70,28 @@ export default function KhataCalendar({ business, customer, onChanged }: { busin
     return (
         <section className="mt-5 rounded-[26px] border border-line p-4">
             <div className="flex items-center justify-between">
-                <button type="button" aria-label="Previous month" onClick={() => setMonth((m) => addMonths(m, -1))} className="press size-9 rounded-full bg-mist flex items-center justify-center cursor-pointer">
+                <button type="button" aria-label="Previous month" onClick={() => go(-1)} className="press size-9 rounded-full bg-mist flex items-center justify-center cursor-pointer">
                     <ChevronLeft size={18} />
                 </button>
                 <div className="text-center">
                     <p className="text-[15px] font-semibold">Khata · {monthLabel(month, { month: "long", year: "numeric" })}</p>
                     <p className="text-[13px] text-muted tabular-nums">
-                        {fmt(total)} {unit} × Rs {rate.toLocaleString("en-US")} = <span className="font-semibold text-ink">{formatRs(total * rate)}</span>
-                        {month === monthStart() ? " so far" : ""}
+                        {/* no total until the skipped and extra days are in: it would be the wrong one */}
+                        {logged ? (
+                            <>
+                                {fmt(total)} {unit} × Rs {rate.toLocaleString("en-US")} = <span className="font-semibold text-ink">{formatRs(Math.round(total * rate))}</span>
+                                {month === monthStart() ? " so far" : ""}
+                            </>
+                        ) : (
+                            "Adding up…"
+                        )}
                     </p>
                 </div>
                 <button
                     type="button"
                     aria-label="Next month"
                     disabled={month >= monthStart()}
-                    onClick={() => setMonth((m) => addMonths(m, 1))}
+                    onClick={() => go(1)}
                     className="press size-9 rounded-full bg-mist flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
                 >
                     <ChevronRight size={18} />

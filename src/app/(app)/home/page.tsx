@@ -11,7 +11,7 @@ import PickSheet from "@/components/PickSheet";
 import ReminderRun, { type ReminderItem } from "@/components/ReminderRun";
 import Toast from "@/components/Toast";
 import { useBills } from "@/lib/useBills";
-import { leftToPay, type Payment } from "@/lib/payments";
+import { leftToPay, paidSoFar, type Payment } from "@/lib/payments";
 import { useLive } from "@/lib/live";
 import { useType } from "@/lib/useType";
 import type { Activity } from "@/lib/activity";
@@ -69,7 +69,8 @@ export default function HomePage() {
     const view = useMemo(() => {
         const inMonth = bills.filter((b) => b.month === month);
         const total = inMonth.reduce((s, b) => s + b.amount, 0);
-        const collected = inMonth.filter((b) => b.status === "paid").reduce((s, b) => s + b.amount, 0);
+        // part payments count as collected too
+        const collected = inMonth.reduce((s, b) => s + paidSoFar(b), 0);
         const by = (k: Kind) => inMonth.filter((b) => billStatus(b, dueDay, now) === k);
         const late = by("late");
         const due = by("due");
@@ -81,7 +82,7 @@ export default function HomePage() {
                 return {
                     month: m,
                     total: mb.reduce((s, b) => s + b.amount, 0),
-                    collected: mb.filter((b) => b.status === "paid").reduce((s, b) => s + b.amount, 0),
+                    collected: mb.reduce((s, b) => s + paidSoFar(b), 0),
                 };
             });
         return {
@@ -135,6 +136,7 @@ export default function HomePage() {
     const pct = view.total ? Math.round((view.collected / view.total) * 100) : 0;
     const toGo = Math.max(0, view.total - view.collected);
     const sum = (bs: Bill[]) => bs.reduce((s, b) => s + b.amount, 0);
+    const owed = (bs: Bill[]) => bs.reduce((s, b) => s + leftToPay(b), 0);
 
     // the sheet shows this month's bill for the customer
     const selected = selectedId ? customerById.get(selectedId) : undefined;
@@ -206,7 +208,7 @@ export default function HomePage() {
             Icon: TriangleAlert,
             color: "text-late",
             title: `${view.late.length} ${plansType ? "expired" : "late"}`,
-            sub: view.late.length ? `${formatRs(sum(view.late))} overdue` : "Nothing overdue",
+            sub: view.late.length ? `${formatRs(owed(view.late))} overdue` : "Nothing overdue",
             cta: "Remind all",
             onClick: () => setRun({ title: "Remind late", items: withCustomer(view.late) }),
         },
@@ -222,7 +224,7 @@ export default function HomePage() {
                   }
                 : {
                       title: `${view.due.length} due this week`,
-                      sub: view.due.length ? `${formatRs(sum(view.due))} coming` : "Nothing waiting",
+                      sub: view.due.length ? `${formatRs(owed(view.due))} coming` : "Nothing waiting",
                   }),
             cta: "View list",
             href: "/customers?filter=due",

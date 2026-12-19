@@ -2,7 +2,7 @@ import { billDueDate, billStatus, formatRs, monthLabel, monthStart, shortDate, t
 import { typeConfig, unitLabel, type BusinessSettings, type TypeKey } from "./business-types";
 import { expiryText } from "./billing";
 import { milkRate, qty as qtyText } from "./customer-info";
-import { paidSoFar } from "./payments";
+import { leftToPay, paidSoFar } from "./payments";
 import { billLink } from "./reminder";
 
 /**
@@ -243,7 +243,16 @@ export function reminderFor(business: Biz, customer: CustomerLike, bill: BillLik
 
 /** The finished message for a purpose. */
 export function messageFor(business: Biz, purpose: Purpose, customer: CustomerLike, bill?: BillLike | null, opts?: MessageOpts) {
-    return fill(templateFor(business, purpose), messageVars(business, customer, bill, opts));
+    const template = templateFor(business, purpose);
+    const vars = messageVars(business, customer, bill, opts);
+    // "37 L × Rs 220 = …": the sum has to be the milk itself; what's left after payments, advance or discount follows it
+    const bd = bill?.breakdown;
+    if (bill && bd?.qty_total != null && bd.rate != null && /\{rate\}\s*=\s*\{amount\}/.test(template)) {
+        const milk = Math.round(bd.qty_total * bd.rate);
+        const left = leftToPay({ status: bill.status, amount: bill.amount, paid_amount: bill.paid_amount ?? null });
+        vars.amount = left && left !== milk ? `${formatRs(milk)} (${formatRs(left)} to pay)` : formatRs(milk);
+    }
+    return fill(template, vars);
 }
 
 /** The receipt after collecting `collected` on a bill (it may now be fully paid). */

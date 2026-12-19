@@ -6,6 +6,7 @@ import Sheet from "./Sheet";
 import PersonRow from "./PersonRow";
 import StatusPill from "./StatusPill";
 import { billBadge, formatRs, monthLabel, type Bill, type Customer } from "@/lib/bills";
+import { leftToPay } from "@/lib/payments";
 import { billLink } from "@/lib/reminder";
 import { shareOrCopy } from "@/lib/share";
 import type { Business } from "@/lib/business";
@@ -40,7 +41,7 @@ export default function PickSheet({ mode, items, business, onClose, onPay, onSha
         const month = monthLabel(item.bill.month, { month: "long" });
         const result = await shareOrCopy({
             title: `Fee bill – ${business.name}`,
-            text: `Assalam o Alaikum! ${item.customer.name} ki ${month} ki fee ${formatRs(item.bill.amount)}. Bill aur payment details:`,
+            text: `Assalam o Alaikum! ${item.customer.name} ki ${month} ki fee ${formatRs(leftToPay(item.bill) || item.bill.amount)}. Bill aur payment details:`,
             url: billLink(item.bill.token),
         });
         if (result === "copied" || result === "failed") onShared?.(result);

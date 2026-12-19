@@ -322,11 +322,12 @@ async function clearFirstCharges(list: Customer[], made: { customer_id: string }
  * A new bill uses the customer's advance first: the amount goes down by what's used and the
  * breakdown says so ("Advance used −Rs 500"). Fully covered bills are paid straight away.
  */
-function withCredit(p: Pick<BillPlan, "month" | "amount" | "breakdown">, credit: number) {
-    const used = Math.max(0, Math.min(credit, p.amount));
+function withCredit(p: Pick<BillPlan, "month" | "amount" | "breakdown">, credit: number, alreadyPaid = 0) {
+    // only what's still owed comes off the advance, not what was part paid already
+    const used = Math.max(0, Math.min(credit, p.amount - alreadyPaid));
     const amount = p.amount - used;
     const breakdown: Breakdown = used ? { ...p.breakdown, credit_used: used } : p.breakdown;
-    const paid = used > 0 && amount === 0 ? { status: "paid" as const, paid_at: new Date().toISOString(), paid_via: "advance" } : {};
+    const paid = used > 0 && amount <= alreadyPaid ? { status: "paid" as const, paid_at: new Date().toISOString(), paid_via: "advance" } : {};
     return { month: p.month, amount, breakdown, ...paid };
 }
 
@@ -342,28 +343,54 @@ async function spendCredit(list: Customer[], made: { customer_id: string; breakd
     );
 }
 
-/** Milk: make this month's khata, and bring unpaid khatas of this and last month up to date. */
+/** Every row of a query: Supabase returns at most 1,000 at a time. */
+async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>) {
+    const rows: T[] = [];
+    for (;;) {
+        const { data, error } = await page(rows.length, rows.length + 999);
+        if (error) throw error;
+        const got = (data ?? []) as T[];
+        rows.push(...got);
+        if (got.length < 1000) return rows;
+    }
+}
+
+/** Milk: make this month's khata, bring the running one up to date, and finish any earlier unpaid ones. */
 async function syncKhata(business: Biz, list: Customer[], ctx: Ctx) {
     const month = monthStart(ctx.today);
-    const prev = addMonths(month, -1);
-    const [{ data: dels }, { data: bills }] = await Promise.all([
-        supabase.from("deliveries").select("customer_id, day, qty").eq("business_id", business.id).gte("day", prev).lte("day", monthEnd(month)),
-        supabase.from("bills").select("id, customer_id, month, amount, status, breakdown, extras").eq("business_id", business.id).gte("month", prev).lte("month", month),
-    ]);
+    type Have = Pick<Bill, "id" | "customer_id" | "month" | "amount" | "status" | "breakdown" | "extras" | "paid_amount">;
+    const bills = await allRows<Have>((from, to) =>
+        supabase
+            .from("bills")
+            .select("id, customer_id, month, amount, status, breakdown, extras, paid_amount")
+            .eq("business_id", business.id)
+            .gte("month", addMonths(month, -5))
+            .lte("month", month)
+            .order("id")
+            .range(from, to),
+    );
+    // earlier khatas that were never totalled (the app wasn't opened after the month ended)
+    const unfinished = bills.filter((b) => b.month < month && b.status !== "paid" && b.breakdown?.final === false).map((b) => b.month);
+    const months = [...new Set([...unfinished, month])].sort();
+    const dels = await allRows<{ customer_id: string; day: string; qty: number }>((from, to) =>
+        supabase.from("deliveries").select("customer_id, day, qty").eq("business_id", business.id).gte("day", months[0]).lte("day", monthEnd(month)).order("id").range(from, to),
+    );
     const logged = new Map<string, Map<string, number>>();
-    for (const d of (dels ?? []) as { customer_id: string; day: string; qty: number }[]) {
+    for (const d of dels) {
         if (!logged.has(d.customer_id)) logged.set(d.customer_id, new Map());
         logged.get(d.customer_id)!.set(d.day, Number(d.qty));
     }
-    const existing = new Map(((bills ?? []) as Pick<Bill, "id" | "customer_id" | "month" | "amount" | "status" | "breakdown" | "extras">[]).map((b) => [`${b.customer_id}:${b.month}`, b]));
+    const existing = new Map(bills.map((b) => [`${b.customer_id}:${b.month}`, b]));
 
     const inserts: Record<string, unknown>[] = [];
     const updates: PromiseLike<unknown>[] = [];
     const settled: { customer_id: string; breakdown: Breakdown | null }[] = [];
     for (const c of list) {
-        for (const m of [prev, month]) {
+        // the advance left for this customer's next khata, if two are finished at once
+        let credit = c.credit ?? 0;
+        for (const m of months) {
             const have = existing.get(`${c.id}:${m}`);
-            if (m === prev && !have) continue; // last month only gets finished, not started late
+            if (m !== month && !have) continue; // earlier months only get finished, not started late
             const planned = planBill(c, m, ctx, logged.get(c.id));
             if (!planned) continue;
             if (!have) {
@@ -376,9 +403,10 @@ async function syncKhata(business: Biz, list: Customer[], ctx: Ctx) {
             const p = withExtras(planned, have.extras ?? []);
             // a paid or finished khata stays as it is, and so does an imported opening balance
             if (have.status === "paid" || have.breakdown?.final || have.breakdown?.opening_balance) continue;
-            if (p.breakdown.final && (c.credit ?? 0) > 0) {
+            if (p.breakdown.final && credit > 0) {
                 // settled: the advance comes off now that the month's total is known
-                const row = withCredit(p, c.credit ?? 0);
+                const row = withCredit(p, credit, have.paid_amount ?? 0);
+                credit -= row.breakdown.credit_used ?? 0;
                 updates.push(supabase.from("bills").update({ amount: row.amount, breakdown: row.breakdown, discount: p.discount ?? 0, ...("status" in row ? { status: row.status, paid_at: row.paid_at, paid_via: row.paid_via } : {}) }).eq("id", have.id));
                 settled.push({ customer_id: c.id, breakdown: row.breakdown });
                 continue;
