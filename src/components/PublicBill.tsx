@@ -55,6 +55,7 @@ export default function PublicBill({ view: initial, token }: { view: BillView; t
             view.claimVia ? ` via ${paidViaLabel(view.claimVia)}` : "",
             ". I've sent the screenshot on the bill page.",
         ].join(""),
+        view.business.is_demo,
     );
 
     // Anonymous visitors get no realtime, so while the payment is being checked, ask again every

@@ -7,7 +7,7 @@
 --                 "claimed_at", "claim_via", "claim_rejected_at",
 --                 "breakdown", "period_end", "paid_amount", "discount", "extras" },
 --   "customer": { "name", "plan", "paid_until", "details" },   -- details: only the safe fields below
---   "business": { "name", "type", "whatsapp", "due_day", "show_qr" },
+--   "business": { "name", "type", "whatsapp", "due_day", "show_qr", "is_demo" },
 --   "methods":  [ { "kind", "title", "number", "is_default", "qr_url" }, … ]  -- default first
 -- }
 -- No ids, not the customer's phone number, and not the claim's transaction id, note or screenshot.
@@ -55,7 +55,8 @@ as $$
       'type', biz.type,
       'whatsapp', biz.whatsapp,
       'due_day', biz.due_day,
-      'show_qr', coalesce(biz.show_qr, false)
+      'show_qr', coalesce(biz.show_qr, false),
+      'is_demo', coalesce(biz.is_demo, false)
     ),
     'methods', coalesce((
       select jsonb_agg(

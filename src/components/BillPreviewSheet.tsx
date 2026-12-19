@@ -1,4 +1,5 @@
 "use client";
+import BillLinkQR from "./BillLinkQR";
 import { useRef, useState } from "react";
 import { usePlans } from "@/lib/plans";
 import ChargesEditor from "./ChargesEditor";
@@ -79,7 +80,7 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
                 <div className="flex flex-col">
                     <BillCard
                         view={{
-                            business: { name: business.name, whatsapp: business.whatsapp, due_day: business.due_day, show_qr: !!business.show_qr },
+                            business: { name: business.name, whatsapp: business.whatsapp, due_day: business.due_day, show_qr: !!business.show_qr, is_demo: !!business.is_demo },
                             customerName: customer.name,
                             month: bill.month,
                             amount: bill.amount,
@@ -132,6 +133,12 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
                                     onCollect={({ amount, via, collectedBy }) => onMarkPaid(bill, via, { amount, collectedBy })}
                                 />
                             </div>
+                        </div>
+                    )}
+
+                    {business.is_demo && bill.status !== "paid" && (
+                        <div className="mt-4">
+                            <BillLinkQR token={bill.token} />
                         </div>
                     )}
 

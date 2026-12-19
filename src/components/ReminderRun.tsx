@@ -1,4 +1,5 @@
 "use client";
+import BillLinkQR from "./BillLinkQR";
 import { useRef, useState } from "react";
 import { Check, MessageCircle, PhoneOff } from "lucide-react";
 import Sheet from "./Sheet";
@@ -137,6 +138,7 @@ export default function ReminderRun({ items, business, title = "Send reminders",
                                             {message}
                                         </div>
                                     </div>
+                                    {business.is_demo && <div className="mt-3"><BillLinkQR token={item.bill.token} /></div>}
                                 </div>
                             )}
 

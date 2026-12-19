@@ -9,10 +9,21 @@ export function billLink(token: string) {
     return `${SITE_URL}/b/${token}`;
 }
 
-/** wa.me link that opens a chat with the message typed in, or null without a valid number. */
-export function waMessageLink(phone: string | null, text: string) {
+// in a demo the numbers are fake: WhatsApp opens with the message and lets you pick any chat
+let demoLinks = false;
+/** Set by the business provider when the signed-in business is a demo. */
+export function setDemoLinks(on: boolean) {
+    demoLinks = on;
+}
+
+/**
+ * wa.me link that opens a chat with the message typed in, or null without a valid number.
+ * In a demo (or when `demo` is passed) the link has no number, so any chat can be picked.
+ */
+export function waMessageLink(phone: string | null, text: string, demo = false) {
     const d = phone && normalizePhone(phone);
-    return d ? `https://wa.me/92${d.slice(1)}?text=${encodeURIComponent(text)}` : null;
+    if (!d) return null;
+    return demoLinks || demo ? `https://wa.me/?text=${encodeURIComponent(text)}` : `https://wa.me/92${d.slice(1)}?text=${encodeURIComponent(text)}`;
 }
 
 export async function markReminded(billId: string) {

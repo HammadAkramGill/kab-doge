@@ -28,6 +28,7 @@ export function toBillView(raw: Raw): BillView | null {
             whatsapp: str(business.whatsapp),
             due_day: Number(business.due_day) || 5,
             show_qr: business.show_qr === true,
+            is_demo: business.is_demo === true,
         },
         customerName: str(customer.name) ?? str(bill.customer_name) ?? "",
         month: `${month.slice(0, 7)}-01`,

@@ -11,7 +11,7 @@ export type BillMethod = { kind: string; title: string | null; number: string | 
 
 /** One bill as a parent sees it. Same shape for the public page and the owner's preview. */
 export type BillView = {
-    business: { name: string; whatsapp: string | null; due_day: number; show_qr: boolean };
+    business: { name: string; whatsapp: string | null; due_day: number; show_qr: boolean; is_demo?: boolean };
     customerName: string;
     month: string;
     amount: number;
@@ -86,6 +86,7 @@ export default function BillCard({ view, onCopied, claimExtra, justConfirmed }: 
                         {initials(view.business.name)}
                     </span>
                     <span className="text-[20px] leading-tight font-bold tracking-tight break-words min-w-0">{view.business.name}</span>
+                    {view.business.is_demo && <span className="ml-auto shrink-0 h-6 px-2.5 rounded-full bg-sky text-ink text-[12px] font-bold inline-flex items-center">Demo bill</span>}
                 </div>
 
                 <p className="mt-6 text-[14px] font-semibold text-muted">{billTitle(view)}</p>

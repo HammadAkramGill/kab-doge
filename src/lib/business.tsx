@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
+import { setDemoLinks } from "./reminder";
 import type { BusinessSettings } from "./business-types";
 
 export type Business = {
@@ -46,6 +47,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
 
     const load = useCallback(async (u: User | null) => {
         const b = u ? await fetchBusiness(u.id) : null;
+        setDemoLinks(!!b?.is_demo);
         setUser(u);
         setBusiness(b);
         setLoading(false);
