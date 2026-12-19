@@ -176,12 +176,15 @@ type CustomerLike = Pick<Customer, "name"> & Partial<Pick<Customer, "details" | 
 
 const day = (iso: string | null | undefined) => (iso ? new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "");
 
+/** paid: what was just collected; amount: the regular fee in place of the bill's (welcome); validUntil: in place of paid_until. */
+type MessageOpts = { paid?: number; planName?: string | null; amount?: number; validUntil?: string | null };
+
 /** Everything a message can say about one customer and (if there is one) a bill. */
 export function messageVars(
     business: Biz,
     customer: CustomerLike,
     bill?: BillLike | null,
-    opts: { paid?: number; planName?: string | null } = {},
+    opts: MessageOpts = {},
 ) {
     const paid = opts.paid ?? (bill ? paidSoFar({ status: bill.status, amount: bill.amount, paid_amount: bill.paid_amount ?? null }) : 0);
     const left = bill ? Math.max(0, bill.amount - (bill.status === "paid" ? bill.amount : (bill.paid_amount ?? 0))) : 0;
@@ -192,7 +195,7 @@ export function messageVars(
     };
     // a paid bill has moved paid_until to its end; before that, the current paid_until
     const validUntil = bill?.status === "paid" && bill.period_end ? bill.period_end : (customer.paid_until ?? bill?.period_end ?? null);
-    const amount = bill ? left || bill.amount : (customer.monthly_fee ?? 0);
+    const amount = opts.amount ?? (bill ? left || bill.amount : (customer.monthly_fee ?? 0));
     const month = bill?.month ?? monthStart();
     return {
         name: customer.name,
@@ -208,7 +211,7 @@ export function messageVars(
         due_date: bill ? shortDate(billDueDate(bill, business.due_day ?? 5)) : "",
         plan: bd.plan ?? opts.planName ?? "",
         package: bd.plan ?? opts.planName ?? "",
-        valid_until: day(validUntil),
+        valid_until: day(opts.validUntil ?? validUntil),
         // older reminder texts used {date}
         date: day(validUntil) || (bill ? shortDate(billDueDate(bill, business.due_day ?? 5)) : ""),
         qty: bd.qty_total != null ? qtyText(bd.qty_total) : customer.daily_qty ? qtyText(customer.daily_qty) : "",
@@ -238,6 +241,19 @@ export function reminderFor(business: Biz, customer: CustomerLike, bill: BillLik
 }
 
 /** The finished message for a purpose. */
-export function messageFor(business: Biz, purpose: Purpose, customer: CustomerLike, bill?: BillLike | null, opts?: { paid?: number; planName?: string | null }) {
+export function messageFor(business: Biz, purpose: Purpose, customer: CustomerLike, bill?: BillLike | null, opts?: MessageOpts) {
     return fill(templateFor(business, purpose), messageVars(business, customer, bill, opts));
+}
+
+/** The receipt after collecting `collected` on a bill (it may now be fully paid). */
+export function receiptFor(business: Biz, customer: CustomerLike, bill: BillLike, collected: number) {
+    const before = paidSoFar({ status: bill.status, amount: bill.amount, paid_amount: bill.paid_amount ?? null });
+    const full = before + collected >= bill.amount;
+    const after = { ...bill, status: full ? ("paid" as const) : bill.status, paid_amount: Math.min(bill.amount, before + collected) };
+    return messageFor(business, "receipt", customer, after, { paid: collected });
+}
+
+/** The welcome for a new customer: their regular fee (not a first bill with joining charges) and, for plans, how long the first one runs. */
+export function welcomeFor(business: Biz, customer: CustomerLike, firstBill: BillLike | null, fee: number, planName?: string | null) {
+    return messageFor(business, "welcome", customer, firstBill, { amount: fee, planName, validUntil: firstBill?.period_end ?? null });
 }

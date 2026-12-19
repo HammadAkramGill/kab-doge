@@ -6,8 +6,12 @@ export type ToastData = {
     /** Change the id to show a new toast, even with the same text. */
     id: number;
     message: string;
-    action?: { label: string; onClick: () => void };
+    action?: ToastAction;
+    /** a second, quieter button before the main one (e.g. "Send receipt" next to "Undo") */
+    extra?: ToastAction;
 };
+
+export type ToastAction = { label: string; onClick: () => void };
 
 /**
  * Small black pill, centred above the tab bar (mobile) or over the content area beside the 256px
@@ -57,8 +61,23 @@ export default function Toast({
             aria-live="polite"
             className={`fixed z-[70] left-1/2 -translate-x-1/2 print:hidden ${plain ? "bottom-[max(env(safe-area-inset-bottom),24px)]" : "lg:left-[calc(50%+128px)] bottom-[calc(max(env(safe-area-inset-bottom),20px)+96px)] lg:bottom-8"} ${overSheet ? "max-lg:top-[calc(env(safe-area-inset-top)+16px)] max-lg:bottom-auto" : ""} transition-[opacity,translate] duration-400 ease-ios ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3 pointer-events-none"}`}
         >
-            <div className="h-12 pl-5 pr-2 rounded-full bg-ink text-white flex items-center gap-3 shadow-[0_16px_34px_-14px_rgba(0,0,0,.55)] whitespace-nowrap">
-                <span className="text-[15px] font-semibold">{shown.message}</span>
+            {/* with two buttons a phone puts the message on its own line, so it isn't cut short */}
+            <div
+                className={`pl-5 pr-2 max-w-[calc(100vw-24px)] bg-ink text-white flex items-center gap-2 shadow-[0_16px_34px_-14px_rgba(0,0,0,.55)] whitespace-nowrap ${shown.extra ? "max-sm:w-[calc(100vw-24px)] max-sm:flex-wrap max-sm:justify-end max-sm:rounded-[24px] max-sm:py-2.5 sm:h-12 sm:rounded-full" : "h-12 rounded-full"}`}
+            >
+                <span className={`min-w-0 truncate text-[15px] font-semibold mr-1 ${shown.extra ? "max-sm:basis-full max-sm:pt-0.5 max-sm:pb-1" : ""}`}>{shown.message}</span>
+                {shown.extra && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            shown.extra?.onClick();
+                            setVisible(false);
+                        }}
+                        className="press shrink-0 h-9 px-3.5 rounded-full bg-white/12 text-[15px] font-semibold text-white cursor-pointer"
+                    >
+                        {shown.extra.label}
+                    </button>
+                )}
                 {shown.action && (
                     <button
                         type="button"
@@ -66,7 +85,7 @@ export default function Toast({
                             shown.action?.onClick();
                             setVisible(false);
                         }}
-                        className="press h-9 px-4 rounded-full bg-white/12 text-[15px] font-semibold text-[#4ADE80] cursor-pointer"
+                        className="press shrink-0 h-9 px-4 rounded-full bg-white/12 text-[15px] font-semibold text-[#4ADE80] cursor-pointer"
                     >
                         {shown.action.label}
                     </button>

@@ -13,6 +13,7 @@ import { detailLine, isSuspended } from "@/lib/customer-info";
 import { leftToPay, type Payment } from "@/lib/payments";
 import { supabase } from "@/lib/supabase";
 import { useBillActions } from "@/lib/useBills";
+import { collectedText, receiptAction, rejectedAction } from "@/lib/wa-actions";
 import { formatPhone } from "@/lib/phone";
 import { avatarTone, kindStyle, pill, type Kind } from "@/lib/status";
 import {
@@ -247,9 +248,9 @@ export default function CustomersPage() {
         });
     }, [rows, filter, query, lineOf]);
 
-    function showToast(message: string, action?: ToastData["action"]) {
+    function showToast(message: string, action?: ToastData["action"], extra?: ToastData["extra"]) {
         toastCount.current += 1;
-        setToast({ id: toastCount.current, message, action });
+        setToast({ id: toastCount.current, message, action, extra });
     }
 
     const patchBill = useCallback((id: string, patch: Partial<Bill>) => {
@@ -266,7 +267,7 @@ export default function CustomersPage() {
     }
 
     async function markPaid(bill: Bill, via = "cash", opts?: { amount?: number; collectedBy?: string | null }) {
-        if (await actions.markPaid(bill, via, opts)) showToast(opts?.amount != null && opts.amount < leftToPay(bill) ? `Collected ${formatRs(opts.amount)} · ${formatRs(leftToPay(bill) - opts.amount)} left` : opts?.amount != null && opts.amount > leftToPay(bill) ? `Paid · ${formatRs(opts.amount - leftToPay(bill))} to advance` : "Marked paid", { label: "Undo", onClick: () => undo(bill) });
+        if (await actions.markPaid(bill, via, opts)) showToast(collectedText(bill, opts?.amount), { label: "Undo", onClick: () => undo(bill) }, receiptAction(business, customers?.find((c) => c.id === bill.customer_id), bill, opts?.amount ?? leftToPay(bill)));
         else showToast("Couldn't save the payment. Try again.");
     }
 
@@ -278,14 +279,15 @@ export default function CustomersPage() {
 
     async function onConfirmClaim(bill: Bill) {
         const ok = await actions.confirmClaim(bill);
-        if (ok) showToast("Confirmed paid", { label: "Undo", onClick: () => undo(bill) });
+        if (ok) showToast("Confirmed paid", { label: "Undo", onClick: () => undo(bill) }, receiptAction(business, customers?.find((c) => c.id === bill.customer_id), bill, leftToPay(bill)));
         else showToast("Couldn't confirm. Try again.");
         return ok;
     }
 
     async function onRejectClaim(bill: Bill) {
         const ok = await actions.rejectClaim(bill);
-        showToast(ok ? "Marked not received" : "Couldn't save. Try again.");
+        if (ok) showToast("Marked not received", rejectedAction(business, customers?.find((c) => c.id === bill.customer_id), bill));
+        else showToast("Couldn't save. Try again.");
         return ok;
     }
 

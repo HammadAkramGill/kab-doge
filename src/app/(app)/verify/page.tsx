@@ -11,6 +11,8 @@ import { useBusiness } from "@/lib/business";
 import { useLive } from "@/lib/live";
 import { useBillActions } from "@/lib/useBills";
 import { useToast } from "@/lib/useToast";
+import { leftToPay } from "@/lib/payments";
+import { receiptAction, rejectedAction } from "@/lib/wa-actions";
 import { formatRs, hasOpenClaim, initials, monthLabel, paidViaLabel, timeAgo, type Bill, type Customer } from "@/lib/bills";
 
 type Item = { bill: Bill; customer: Customer };
@@ -79,6 +81,7 @@ export default function VerifyPage() {
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [sheetAt, setSheetAt] = useState<number | null>(null);
     const { toast, show, clear } = useToast();
+    const { business } = useBusiness();
     const customerOf = useCallback((b: Bill) => items?.find((x) => x.bill.id === b.id)?.customer, [items]);
     const { confirmClaim, rejectClaim, restore } = useBillActions(patchBill, customerOf);
 
@@ -89,19 +92,24 @@ export default function VerifyPage() {
     async function onConfirm(bill: Bill) {
         const ok = await confirmClaim(bill);
         if (ok)
-            show("Confirmed paid", {
-                label: "Undo",
-                onClick: async () => {
-                    if (!(await restore(bill))) show("Couldn't undo. Try again.");
+            show(
+                "Confirmed paid",
+                {
+                    label: "Undo",
+                    onClick: async () => {
+                        if (!(await restore(bill))) show("Couldn't undo. Try again.");
+                    },
                 },
-            });
+                receiptAction(business, customerOf(bill), bill, leftToPay(bill)),
+            );
         else show("Couldn't confirm. Try again.");
         return ok;
     }
 
     async function onReject(bill: Bill) {
         const ok = await rejectClaim(bill);
-        show(ok ? "Marked not received" : "Couldn't save. Try again.");
+        if (ok) show("Marked not received", rejectedAction(business, customerOf(bill), bill));
+        else show("Couldn't save. Try again.");
         return ok;
     }
 

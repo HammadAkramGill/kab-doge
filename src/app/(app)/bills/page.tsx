@@ -16,6 +16,7 @@ import { useBills } from "@/lib/useBills";
 import { leftToPay, paidSoFar, type Payment } from "@/lib/payments";
 import { useType } from "@/lib/useType";
 import { useToast } from "@/lib/useToast";
+import { collectedText, receiptAction, rejectedAction } from "@/lib/wa-actions";
 import { avatarTone, kindStyle, type Kind } from "@/lib/status";
 import { withStanding } from "@/lib/customer-info";
 import { billLink } from "@/lib/reminder";
@@ -119,31 +120,40 @@ export default function BillsPage() {
 
     async function onMarkPaid(bill: Bill, via: string, opts?: { amount?: number; collectedBy?: string | null }) {
         if (await markPaid(bill, via, opts)) {
-            show(opts?.amount != null && opts.amount < leftToPay(bill) ? `Collected ${formatRs(opts.amount)} · ${formatRs(leftToPay(bill) - opts.amount)} left` : opts?.amount != null && opts.amount > leftToPay(bill) ? `Paid · ${formatRs(opts.amount - leftToPay(bill))} to advance` : "Marked paid", {
-                label: "Undo",
-                onClick: async () => {
-                    if (!(await restore(bill))) show("Couldn't undo. Try again.");
+            show(
+                collectedText(bill, opts?.amount),
+                {
+                    label: "Undo",
+                    onClick: async () => {
+                        if (!(await restore(bill))) show("Couldn't undo. Try again.");
+                    },
                 },
-            });
+                receiptAction(business, customerById.get(bill.customer_id), bill, opts?.amount ?? leftToPay(bill)),
+            );
         } else show("Couldn't save the payment. Try again.");
     }
 
     async function onConfirmClaim(bill: Bill) {
         const ok = await confirmClaim(bill);
         if (ok)
-            show("Confirmed paid", {
-                label: "Undo",
-                onClick: async () => {
-                    if (!(await restore(bill))) show("Couldn't undo. Try again.");
+            show(
+                "Confirmed paid",
+                {
+                    label: "Undo",
+                    onClick: async () => {
+                        if (!(await restore(bill))) show("Couldn't undo. Try again.");
+                    },
                 },
-            });
+                receiptAction(business, customerById.get(bill.customer_id), bill, leftToPay(bill)),
+            );
         else show("Couldn't confirm. Try again.");
         return ok;
     }
 
     async function onRejectClaim(bill: Bill) {
         const ok = await rejectClaim(bill);
-        show(ok ? "Marked not received" : "Couldn't save. Try again.");
+        if (ok) show("Marked not received", rejectedAction(business, customerById.get(bill.customer_id), bill));
+        else show("Couldn't save. Try again.");
         return ok;
     }
 

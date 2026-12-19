@@ -19,6 +19,8 @@ import type { BusinessSettings, TypeConfig } from "@/lib/business-types";
 import KhataCalendar from "./KhataCalendar";
 import CollectForm from "./CollectForm";
 import { billPayments, paidSoFar, type Payment } from "@/lib/payments";
+import { waMessageLink } from "@/lib/reminder";
+import { messageFor } from "@/lib/templates";
 import CustomerFields, { draftFrom, draftToPatch, type Draft } from "./CustomerFields";
 import {
     addMonths,
@@ -152,6 +154,8 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
 
     // this month's row follows the live bill (mark paid / undo)
     const rows = (history ?? []).map((h) => (bill && h.id === bill.id ? bill : h));
+    // WhatsApp receipt for one payment; none without a number
+    const receiptHref = (h: Bill, paid: number) => (business ? waMessageLink(customer.phone, messageFor(business, "receipt", customer, h, { paid })) : null);
 
     async function reverse(b: Bill, payment?: Payment) {
         const ok = await onReverse(b, payment);
@@ -347,20 +351,22 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                                                             {p.reversed_at ? (
                                                                 <span className="pt-[7px] text-muted">Taken back</span>
                                                             ) : (
-                                                                <button type="button" onClick={() => setReversing({ bill: h, payment: p })} className="press h-8 font-semibold text-late cursor-pointer">
-                                                                    Reverse
-                                                                </button>
+                                                                <>
+                                                                    <ReceiptLink href={receiptHref(h, p.amount)} />
+                                                                    <button type="button" onClick={() => setReversing({ bill: h, payment: p })} className="press h-8 font-semibold text-late cursor-pointer">
+                                                                        Reverse
+                                                                    </button>
+                                                                </>
                                                             )}
                                                         </div>
                                                     ))}
                                                 {h.status === "paid" && !payments.some((p) => p.bill_id === h.id) && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setReversing({ bill: h })}
-                                                        className="press ml-[88px] mt-0.5 -mb-1 h-8 text-[13px] font-semibold text-late cursor-pointer"
-                                                    >
-                                                        Reverse payment
-                                                    </button>
+                                                    <div className="ml-[88px] mt-0.5 -mb-1 flex items-center gap-4 text-[13px]">
+                                                        <button type="button" onClick={() => setReversing({ bill: h })} className="press h-8 font-semibold text-late cursor-pointer">
+                                                            Reverse payment
+                                                        </button>
+                                                        <ReceiptLink href={receiptHref(h, h.amount)} />
+                                                    </div>
                                                 )}
                                             </li>
                                         ))}
@@ -634,5 +640,16 @@ function StopConfirm({ customer, onCancel, onStopped }: { customer: Customer; on
                 </button>
             </div>
         </div>
+    );
+}
+
+/** "Receipt": opens WhatsApp with the receipt typed in. */
+function ReceiptLink({ href }: { href: string | null }) {
+    if (!href) return null;
+    return (
+        <a href={href} target="_blank" rel="noopener noreferrer" aria-label="Send receipt on WhatsApp" className="press h-8 inline-flex items-center gap-1 font-semibold text-paid">
+            <MessageCircle size={14} strokeWidth={2.4} aria-hidden />
+            Receipt
+        </a>
     );
 }
