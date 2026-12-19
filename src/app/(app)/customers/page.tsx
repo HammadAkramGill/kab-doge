@@ -321,16 +321,17 @@ export default function CustomersPage() {
 
     return (
         <main className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
-            <header className="in flex items-baseline gap-3">
-                <h1 className="text-[34px] lg:text-[40px] font-bold tracking-[-1.6px]">{t.people}</h1>
+            <header className="in flex items-baseline gap-2 lg:gap-3">
+                {/* "Households" and "Subscribers" are long: smaller on phones, so both buttons fit (the count is on the All chip too) */}
+                <h1 className={`${t.people.length > 8 ? "text-[27px]" : "text-[34px] max-[380px]:text-[27px]"} lg:text-[40px] font-bold tracking-[-1.6px]`}>{t.people}</h1>
                 {customers && customers.length > 0 && (
-                    <span className="text-[17px] font-semibold text-muted tabular-nums">{customers.length}</span>
+                    <span className="max-[420px]:hidden text-[17px] font-semibold text-muted tabular-nums">{customers.length}</span>
                 )}
-                <div className="self-center ml-auto flex items-center gap-2">
-                    <Link href="/customers/import" className="press h-10 pl-3.5 pr-4 rounded-full border border-line text-[14px] font-semibold flex items-center gap-1.5">
+                <div className="self-center ml-auto flex items-center gap-1.5 lg:gap-2">
+                    <Link href="/customers/import" className="press h-10 pl-3 pr-3.5 lg:pl-3.5 lg:pr-4 rounded-full border border-line text-[14px] font-semibold flex items-center gap-1.5">
                         <Upload size={16} strokeWidth={2.1} aria-hidden /> Import
                     </Link>
-                    <Link href="/customers/new" aria-label={`Add ${t.person.toLowerCase()}`} className="press h-10 pl-3 pr-4 rounded-full bg-ink text-white text-[14px] font-semibold flex items-center gap-1.5">
+                    <Link href="/customers/new" aria-label={`Add ${t.person.toLowerCase()}`} className="press h-10 pl-2.5 pr-3.5 lg:pl-3 lg:pr-4 rounded-full bg-ink text-white text-[14px] font-semibold flex items-center gap-1.5">
                         <Plus size={17} strokeWidth={2.2} aria-hidden /> Add
                     </Link>
                 </div>
