@@ -5,7 +5,8 @@ import Sheet from "./Sheet";
 import StatusPill from "./StatusPill";
 import { billBadge, billStatus, formatRs, initials, monthLabel, type Bill, type Customer } from "@/lib/bills";
 import { kindStyle } from "@/lib/status";
-import { markReminded, reminderMessage, waMessageLink } from "@/lib/reminder";
+import { markReminded, waMessageLink } from "@/lib/reminder";
+import { reminderFor } from "@/lib/templates";
 import { logActivity } from "@/lib/activity";
 import type { Business } from "@/lib/business";
 
@@ -31,7 +32,7 @@ export default function ReminderRun({ items, business, title = "Send reminders",
 
     const item = queue[index];
     const done = index >= queue.length;
-    const message = item ? reminderMessage(business, item.customer, item.bill) : "";
+    const message = item ? reminderFor(business, item.customer, item.bill) : "";
 
     // a double tap must not send twice or skip the next person
     const lastSent = useRef<string | null>(null);

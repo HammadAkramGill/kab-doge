@@ -9,7 +9,8 @@ import BillCard, { type BillMethod } from "./BillCard";
 import ReverseConfirm from "./ReverseConfirm";
 import ClaimCard from "./ClaimCard";
 import { hasOpenClaim, type Bill, type Customer, type Extra } from "@/lib/bills";
-import { billLink, markReminded, reminderMessage, waMessageLink } from "@/lib/reminder";
+import { billLink, markReminded, waMessageLink } from "@/lib/reminder";
+import { reminderFor } from "@/lib/templates";
 import { copyText } from "@/lib/share";
 import { logActivity } from "@/lib/activity";
 import { billImageName, fetchBillImage, saveBillImage } from "@/lib/bill-image";
@@ -52,7 +53,7 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
         }
     }
     const { plans } = usePlans();
-    const wa = waMessageLink(customer.phone, reminderMessage(business, customer, bill));
+    const wa = waMessageLink(customer.phone, reminderFor(business, customer, bill));
 
     const reminding = useRef(false);
 

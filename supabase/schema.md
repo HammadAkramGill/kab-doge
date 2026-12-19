@@ -24,10 +24,10 @@ Supabase (Postgres). Four tables, one RPC function, one storage bucket.
 | show_qr    | boolean     |                   |
 | created_at | timestamptz | now()             |
 
-- **`reminder_text`** is the owner's WhatsApp reminder, with `{name}` `{amount}` `{month}` `{link}` `{business}`. Empty means the app's default message.
+- **`reminder_text`** is no longer used: an old reminder is moved to `settings.templates.due` the first time Settings opens, and this column is set to null.
 - **`show_qr`**: show the payment QR on the public bill page.
 
-- **`settings`** (jsonb, default `{}`): per-type options. `unit` (`litre`/`kg`), `milk_rate`, `delivery` (`morning`/`evening`/`both`) for milk; `vacations` `{ months: [6, 7], mode: "none" | "half" }` for school vans; `admission_fee` for tuition; `collectors` (names) and `grace_days` (default 3, gym and ISP) for everyone.
+- **`settings`** (jsonb, default `{}`): per-type options. `unit` (`litre`/`kg`), `milk_rate`, `delivery` (`morning`/`evening`/`both`) for milk; `vacations` `{ months: [6, 7], mode: "none" | "half" }` for school vans; `admission_fee` for tuition; `collectors` (names) and `grace_days` (default 3, gym and ISP) for everyone. `templates`: the owner's WhatsApp wording by purpose (`due`, `late`, `expiry`, `receipt`, `welcome`, `rejected`); a purpose that isn't there uses the app's default for the type. `template_lang` (`ur` Roman Urdu, the default, or `en`) picks the language of those defaults.
 - **`type`** is `tuition`, `gym`, `school_van`, `milk`, `isp` or `other`. Labels, fields and billing per type live in `src/lib/business-types.ts`.
 
 ### customers

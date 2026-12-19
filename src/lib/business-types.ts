@@ -46,13 +46,10 @@ export type TypeConfig = {
     fields: FieldDef[];
     /** which extra setup step and Settings section the type gets */
     extra: "plans" | "milk" | "vacations" | "admission" | null;
-    /** WhatsApp reminder; placeholders as in reminder.ts */
-    reminder: string;
     /** a one-time charge that can go on a new customer's first bill */
     firstCharge?: string;
 };
 
-const SHARED_REMINDER = "Assalam o Alaikum! {name} ki {month} ki {charge} {amount} abhi baqi hai.\nBill aur payment details: {link}  – {business}";
 
 const types: Record<TypeKey, TypeConfig> = {
     tuition: {
@@ -74,7 +71,6 @@ const types: Record<TypeKey, TypeConfig> = {
             { key: "batch", label: "Batch time", kind: "time", public: true, optional: true },
         ],
         extra: "admission",
-        reminder: SHARED_REMINDER,
     },
     gym: {
         key: "gym",
@@ -96,7 +92,6 @@ const types: Record<TypeKey, TypeConfig> = {
             { key: "addons", label: "Add-ons", kind: "multi", options: ["Personal training", "Cardio", "Locker"], optional: true },
         ],
         extra: "plans",
-        reminder: "Assalam o Alaikum! {name}, aap ki {package} membership {date} ko khatam ho rahi hai.\nFee {amount}: {link}  – {business}",
     },
     school_van: {
         key: "school_van",
@@ -119,7 +114,6 @@ const types: Record<TypeKey, TypeConfig> = {
             { key: "trip", label: "Trip", kind: "choice", options: ["Two-way", "One-way"], public: true, optional: true },
         ],
         extra: "vacations",
-        reminder: SHARED_REMINDER,
     },
     milk: {
         key: "milk",
@@ -137,7 +131,6 @@ const types: Record<TypeKey, TypeConfig> = {
             { key: "delivery", label: "Delivery", kind: "choice", options: ["Morning", "Evening", "Both"], optional: true },
         ],
         extra: "milk",
-        reminder: "Assalam o Alaikum! {name} ka {month} ka doodh ka bill {amount} hai.\nHisaab aur payment: {link}  – {business}",
     },
     isp: {
         key: "isp",
@@ -164,7 +157,6 @@ const types: Record<TypeKey, TypeConfig> = {
             { key: "connection_date", label: "Connected on", kind: "date", optional: true },
         ],
         extra: "plans",
-        reminder: "Assalam o Alaikum! Aap ka {package} internet {date} ko expire ho raha hai.\nBill {amount}: {link}  – {business}",
     },
     other: {
         key: "other",
@@ -179,7 +171,6 @@ const types: Record<TypeKey, TypeConfig> = {
         namePlaceholder: "Ayesha Khan",
         fields: [],
         extra: null,
-        reminder: SHARED_REMINDER,
     },
 };
 
@@ -189,12 +180,6 @@ export const businessTypes = (["tuition", "gym", "school_van", "milk", "isp", "o
 /** The config for a business's type; unknown or empty → Other. */
 export function typeConfig(type: string | null | undefined): TypeConfig {
     return types[(type ?? "other") as TypeKey] ?? types.other;
-}
-
-/** The default reminder for a type, with {charge} filled in. */
-export function defaultReminder(type: string | null | undefined) {
-    const t = typeConfig(type);
-    return t.reminder.replace("{charge}", t.charge);
 }
 
 /** "student" / "students" for a count: 1 student, 12 students */
@@ -220,6 +205,10 @@ export type BusinessSettings = {
     admission_fee?: number;
     collectors?: string[];
     grace_days?: number;
+    /** the business's own WhatsApp wording, by purpose (see templates.ts) */
+    templates?: Partial<Record<"due" | "late" | "expiry" | "receipt" | "welcome" | "rejected", string>>;
+    /** language of the default messages */
+    template_lang?: "ur" | "en";
 };
 
 export function unitLabel(s: BusinessSettings | null | undefined, short = true) {
