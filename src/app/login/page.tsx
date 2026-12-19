@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { LoginSkeleton } from "@/components/Skeleton";
 import LoginScreen, { type Mode } from "./LoginScreen";
 
 type Search = Promise<{ [key: string]: string | string[] | undefined }>;
@@ -12,7 +13,7 @@ async function WithMode({ searchParams }: { searchParams: Search }) {
 
 export default function LoginPage({ searchParams }: { searchParams: Search }) {
     return (
-        <Suspense fallback={<main className="min-h-dvh" />}>
+        <Suspense fallback={<LoginSkeleton />}>
             <WithMode searchParams={searchParams} />
         </Suspense>
     );

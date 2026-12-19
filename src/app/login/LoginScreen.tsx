@@ -1,10 +1,11 @@
 "use client";
 import TryDemoLink from "@/components/TryDemoLink";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Logo from "@/components/Logo";
 import Busy from "@/components/Busy";
+import { TapLabel } from "@/components/TapLink";
 import LoginPanel from "@/components/LoginPanel";
 import TypeChips from "@/components/TypeChips";
 import Splash, { OPENING_KEY } from "@/components/Splash";
@@ -79,6 +80,30 @@ export default function LoginScreen({ initialMode }: { initialMode: Mode }) {
     useEffect(() => {
         if (!loading && user && !busy && !leaving && mode !== "reset") router.replace(afterSignIn(!!business));
     }, [loading, user, business, router, busy, leaving, mode]);
+
+    // On a slow connection the form can be filled in, and even sent, before this script is running:
+    // keep what was typed, then send it (lib/tap.ts held it back).
+    const form = useRef<HTMLFormElement>(null);
+    const [sendNow, setSendNow] = useState(false);
+    useEffect(() => {
+        const f = form.current;
+        if (!f) return;
+        const typed = (sel: string) => f.querySelector<HTMLInputElement>(sel)?.value ?? "";
+         
+        setName((v) => v || typed("input[autocomplete=name]"));
+        setEmail((v) => v || typed("input[type=email]"));
+        setPassword((v) => v || typed("input[type=password]"));
+        f.setAttribute("data-ready", "");
+        f.querySelector("[type=submit]")?.removeAttribute("data-busy");
+        if (window.__kdSubmit) {
+            window.__kdSubmit = false;
+            setSendNow(true);
+        }
+         
+    }, []);
+    useEffect(() => {
+        if (sendNow) form.current?.requestSubmit();
+    }, [sendNow]);
 
     /** Switch screens; the URL follows (/login or /login?mode=signup), keeping ?next=. */
     function setMode(next: Mode) {
@@ -189,7 +214,7 @@ export default function LoginScreen({ initialMode }: { initialMode: Mode }) {
                     {mode === "signup" && <TypeChips small className="mt-4" />}
                 </div>
 
-                <form onSubmit={submit} noValidate className="mt-9 flex flex-col gap-3">
+                <form ref={form} data-wait="" suppressHydrationWarning onSubmit={submit} noValidate className="mt-9 flex flex-col gap-3">
                     <div key={mode} className="swap flex flex-col gap-3" style={{ animationDelay: "40ms" }}>
                         {mode === "signup" && (
                             <label className="flex flex-col gap-1.5">
@@ -252,10 +277,12 @@ export default function LoginScreen({ initialMode }: { initialMode: Mode }) {
 
                     <button
                         type="submit"
+                        data-tap=""
+                        suppressHydrationWarning
                         disabled={busy || leaving}
                         className="press mt-2 h-14 rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:cursor-default"
                     >
-                        {busy || leaving ? <Busy>{copy.busy}</Busy> : copy.button}
+                        {busy || leaving ? <Busy>{copy.busy}</Busy> : <TapLabel>{copy.button}</TapLabel>}
                     </button>
                     {mode === "signup" && (
                         <p className="text-center text-[13px] text-muted">

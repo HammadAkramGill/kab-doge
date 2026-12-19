@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
-import { BusinessProvider } from "@/lib/business";
+import { TAP_SCRIPT } from "@/lib/tap";
 import { SITE_LINE, TYPES_LINE } from "@/lib/site";
 import "./globals.css";
 
@@ -29,7 +29,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={inter.variable}>
       <body className="font-sans antialiased">
-        <BusinessProvider>{children}</BusinessProvider>
+        {/* first thing on the page: taps answer before the app's scripts arrive */}
+        <script dangerouslySetInnerHTML={{ __html: TAP_SCRIPT }} />
+        {children}
       </body>
     </html>
   );

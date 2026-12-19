@@ -29,6 +29,33 @@ body {
 
 .press:active {
   transform: scale(.97);
+  /* down at once, back up gently */
+  transition-duration: .1s;
+}
+
+/* Tapped: the label makes way for the moving dots (lib/tap.ts sets data-busy, even before the app's scripts arrive) */
+[data-tap] {
+  position: relative;
+}
+
+.tap-dots {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-busy] .tap-dots {
+  display: flex;
+}
+
+[data-busy] .tap-label {
+  opacity: 0;
+}
+
+[data-busy] {
+  transform: scale(.98);
 }
 
 @keyframes rise {

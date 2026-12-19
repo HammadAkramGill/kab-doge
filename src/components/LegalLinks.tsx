@@ -7,9 +7,9 @@ const link = "font-semibold text-ink/70 underline-offset-[3px] hover:underline";
 export function LegalLinks({ className = "" }: { className?: string }) {
     return (
         <p className={`text-[13px] text-muted ${className}`}>
-            <Link href="/privacy" className={link}>Privacy</Link>
+            <Link href="/privacy" prefetch={false} className={link}>Privacy</Link>
             <span aria-hidden> · </span>
-            <Link href="/terms" className={link}>Terms</Link>
+            <Link href="/terms" prefetch={false} className={link}>Terms</Link>
         </p>
     );
 }

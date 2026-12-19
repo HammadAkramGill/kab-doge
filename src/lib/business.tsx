@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import { setDemoLinks } from "./reminder";
+import { isNetworkError } from "./image-upload";
 // catches Android's install prompt early, for "Install app" in Settings
 import "./install";
 import type { BusinessSettings } from "./business-types";
@@ -38,8 +39,12 @@ type BusinessState = {
 const BusinessContext = createContext<BusinessState | null>(null);
 
 async function fetchBusiness(userId: string): Promise<Business | null> {
-    const { data } = await supabase.from("businesses").select("*").eq("owner_id", userId).limit(1).maybeSingle();
-    return (data as Business | null) ?? null;
+    for (let wait = 1000; ; wait = Math.min(wait * 2, 5000)) {
+        const { data, error } = await supabase.from("businesses").select("*").eq("owner_id", userId).limit(1).maybeSingle();
+        // a dropped connection isn't "no business yet" (that would send an owner to setup): ask again
+        if (!error || !isNetworkError(error)) return (data as Business | null) ?? null;
+        await new Promise((r) => setTimeout(r, wait));
+    }
 }
 
 export function BusinessProvider({ children }: { children: React.ReactNode }) {

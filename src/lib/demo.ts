@@ -3,15 +3,12 @@ import { deleteAccount } from "./account";
 import type { Business } from "./business";
 import type { TypeKey } from "./business-types";
 
-/** What the loader says while a demo is made: "Setting up your demo gym…" */
-export const DEMO_WORD: Record<string, string> = {
-    tuition: "tuition centre",
-    gym: "gym",
-    school_van: "van service",
-    milk: "dairy",
-    isp: "internet business",
-    other: "business",
-};
+/** The email of whoever is signed in with a real account ("" if it has none), or null. */
+export async function realAccount() {
+    const { data } = await supabase.auth.getSession();
+    const user = data.session?.user;
+    return user && !user.is_anonymous ? (user.email ?? "") : null;
+}
 
 /**
  * Leaves the current demo: a demo account is deleted with everything in it (the same as Delete my

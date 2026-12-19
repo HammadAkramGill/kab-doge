@@ -3,10 +3,12 @@ import DemoBanner from "@/components/DemoBanner";
 import InstallHint from "@/components/InstallHint";
 import Sidebar from "@/components/Sidebar";
 import TabBar from "@/components/TabBar";
+import { BusinessProvider } from "@/lib/business";
 import { LiveProvider } from "@/lib/live";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
     return (
+        <BusinessProvider>
         <AuthGate>
             <LiveProvider>
             <Sidebar />
@@ -20,5 +22,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <InstallHint />
             </LiveProvider>
         </AuthGate>
+        </BusinessProvider>
     );
 }

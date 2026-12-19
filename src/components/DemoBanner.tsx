@@ -4,7 +4,8 @@ import { RotateCcw, Shuffle } from "lucide-react";
 import Splash from "./Splash";
 import { useBusiness } from "@/lib/business";
 import { typeConfig } from "@/lib/business-types";
-import { DEMO_WORD, endDemo, startDemo } from "@/lib/demo";
+import { endDemo, startDemo } from "@/lib/demo";
+import { DEMO_WORD } from "@/lib/demo-types";
 
 /** On every app screen of a demo: what this is, and the ways out. */
 export default function DemoBanner() {

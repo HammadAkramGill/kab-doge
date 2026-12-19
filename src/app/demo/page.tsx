@@ -1,35 +1,52 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import Logo from "@/components/Logo";
 import Splash from "@/components/Splash";
 import { LegalLinks } from "@/components/LegalLinks";
-import { useBusiness } from "@/lib/business";
 import { typeConfig, type TypeKey } from "@/lib/business-types";
-import { DEMO_TYPES } from "@/lib/demo-seed";
-import { DEMO_WORD, startDemo } from "@/lib/demo";
+import { DEMO_TYPES, DEMO_WORD } from "@/lib/demo-types";
+import { Dots } from "@/components/Busy";
 
 const TONE: Record<string, string> = { tuition: "bg-sky", gym: "bg-coral", school_van: "bg-butter", milk: "bg-mint", isp: "bg-mist" };
 
 export default function DemoPage() {
-    const { user } = useBusiness();
     const [making, setMaking] = useState<TypeKey | null>(null);
     const [error, setError] = useState("");
     // someone signed in with a real account: trying the demo signs them out here first
-    const real = user && !user.is_anonymous;
+    const [real, setReal] = useState<string | null>(null);
+    const started = useRef(false);
+
+    useEffect(() => {
+        // a card tapped before the page was ready
+        const early = DEMO_TYPES.find((d) => d.type === window.__kdTap);
+        if (early) {
+             
+            pick(early.type);
+            return;
+        }
+        // what makes a demo is only fetched once the page is up, so it's there by the time a card is tapped
+        import("@/lib/demo").then((m) => m.realAccount()).then(setReal, () => {});
+        import("@/lib/demo-seed").catch(() => {});
+        // once, on arrival
+         
+    }, []);
 
     async function pick(type: TypeKey) {
-        if (making) return;
+        window.__kdTap = null;
+        if (started.current) return;
+        started.current = true;
         setMaking(type);
         setError("");
-        const err = await startDemo(type);
+        const err = await import("@/lib/demo").then((m) => m.startDemo(type)).catch(() => "failed" as const);
         if (!err) {
             // a full load, so the server sees the new session straight away
             // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- the proxy has to see the new cookie
             window.location.assign("/home");
             return;
         }
+        started.current = false;
         setMaking(null);
         setError(err === "disabled" ? "The demo isn't switched on right now. Please try again later." : "Couldn't set up the demo. Check your internet and try again.");
     }
@@ -47,9 +64,9 @@ export default function DemoPage() {
             <p className="in mt-3 max-w-xl text-[17px] leading-relaxed text-muted" style={{ animationDelay: "100ms" }}>
                 Pick a business. You get your own copy with sample customers and bills. No sign-up, and nothing you do here reaches anyone.
             </p>
-            {real && (
+            {real !== null && (
                 <p className="in mt-3 text-[15px] font-medium" style={{ animationDelay: "120ms" }}>
-                    You&apos;re signed in{user.email ? ` as ${user.email}` : ""}. Trying the demo signs you out here; your account isn&apos;t changed.
+                    You&apos;re signed in{real ? ` as ${real}` : ""}. Trying the demo signs you out here; your account isn&apos;t changed.
                 </p>
             )}
 
@@ -60,6 +77,8 @@ export default function DemoPage() {
                         <li key={d.type} className={`in lg:col-span-2 ${i === 3 ? "lg:col-start-2" : ""}`} style={{ animationDelay: `${140 + i * 50}ms` }}>
                             <button
                                 type="button"
+                                data-tap={d.type}
+                                suppressHydrationWarning
                                 onClick={() => pick(d.type)}
                                 className={`well press w-full h-full min-h-[104px] lg:min-h-[176px] rounded-[26px] ${TONE[d.type]} p-5 flex lg:flex-col items-center lg:items-start gap-4 text-left cursor-pointer`}
                             >
@@ -70,8 +89,13 @@ export default function DemoPage() {
                                     <span className="block text-[20px] font-bold tracking-[-.4px]">{d.title}</span>
                                     <span className="block mt-0.5 text-[15px] text-ink/70">{d.line}</span>
                                 </span>
-                                <span aria-hidden className="size-10 shrink-0 rounded-full bg-ink text-white flex items-center justify-center lg:self-end">
-                                    <ArrowRight size={18} strokeWidth={2} />
+                                <span aria-hidden className="relative size-10 shrink-0 rounded-full bg-ink text-white flex items-center justify-center lg:self-end">
+                                    <span className="tap-label">
+                                        <ArrowRight size={18} strokeWidth={2} />
+                                    </span>
+                                    <span className="tap-dots">
+                                        <Dots />
+                                    </span>
                                 </span>
                             </button>
                         </li>
