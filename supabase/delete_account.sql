@@ -15,7 +15,7 @@ create policy "owners delete proofs" on storage.objects
   using (
     bucket_id = 'proofs' and exists (
       select 1 from public.bills b join public.businesses bz on bz.id = b.business_id
-      where b.token = (storage.foldername(name))[1] and bz.owner_id = auth.uid()
+      where b.token = (storage.foldername(objects.name))[1] and bz.owner_id = auth.uid()
     )
   );
 

@@ -45,7 +45,7 @@ on conflict (id) do nothing;
 drop policy if exists "upload proof for open bill" on storage.objects;
 create policy "upload proof for open bill" on storage.objects
   for insert to anon, authenticated
-  with check (bucket_id = 'proofs' and public.is_open_bill((storage.foldername(name))[1]));
+  with check (bucket_id = 'proofs' and public.is_open_bill((storage.foldername(objects.name))[1]));
 
 -- Only the business owner can view screenshots for their bills
 drop policy if exists "owners read proofs" on storage.objects;
@@ -54,6 +54,6 @@ create policy "owners read proofs" on storage.objects
   using (
     bucket_id = 'proofs' and exists (
       select 1 from bills b join businesses bz on bz.id = b.business_id
-      where b.token = (storage.foldername(name))[1] and bz.owner_id = auth.uid()
+      where b.token = (storage.foldername(objects.name))[1] and bz.owner_id = auth.uid()
     )
   );

@@ -246,6 +246,8 @@ All three are created in [business_types_and_extras.sql](business_types_and_extr
 - Private: payment screenshots from parents.
 - Anyone can upload into `<token>/…` while that bill is unpaid; only the business owner can read the files (the owner app uses signed URLs).
 - The owner can delete them. Each file is deleted 30 days after its claim was checked (see `claim_checked_at`).
+- Storage policies must say `objects.name`, not a bare `name`: in a subquery that joins `businesses`, `name` means the business name. [proofs_fix.sql](proofs_fix.sql) corrects the owner read and delete rules for `proofs` and the QR delete rule.
+- `claim_proof` values starting with `/` are public sample files (demo data), shown as they are.
 
 ### Bucket `qr`
 

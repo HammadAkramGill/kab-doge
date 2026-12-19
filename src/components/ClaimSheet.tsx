@@ -74,7 +74,10 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
             if (proof) {
                 proofPath = newProofPath(token, proof);
                 const up = await supabase.storage.from("proofs").upload(proofPath, proof, { contentType: proof.type });
-                if (up.error) return setError("Couldn't upload the screenshot. Check your internet and try again.");
+                if (up.error) {
+                    if (process.env.NODE_ENV !== "production") console.error("[proofs] upload failed", proofPath, up.error);
+                    return setError("Couldn't upload the screenshot. Check your internet and try again.");
+                }
             }
             const { error: rpcError } = await supabase.rpc("claim_payment", { t: token, via, ref: null, note: note.trim() || null, proof: proofPath });
             if (rpcError) {

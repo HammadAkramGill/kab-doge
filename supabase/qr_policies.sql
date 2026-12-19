@@ -15,7 +15,7 @@ create policy "Owners delete their QR files"
     bucket_id = 'qr'
     and exists (
       select 1 from public.businesses b
-      where b.id::text = (storage.foldername(name))[1] and b.owner_id = auth.uid()
+      where b.id::text = (storage.foldername(objects.name))[1] and b.owner_id = auth.uid()
     )
   );
 

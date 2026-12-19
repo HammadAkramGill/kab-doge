@@ -1,8 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Banknote, Check, ChevronRight } from "lucide-react";
-import ClaimCard, { useProofUrl } from "@/components/ClaimCard";
+import { Banknote, Check, ChevronRight, ImageOff } from "lucide-react";
+import ClaimCard, { useImgFailed, useProofUrl } from "@/components/ClaimCard";
 import StatusPill from "@/components/StatusPill";
 import Toast from "@/components/Toast";
 import VerifySheet from "@/components/VerifySheet";
@@ -62,15 +62,22 @@ function useClaims() {
 
 function Thumb({ bill, size = "size-16" }: { bill: Bill; size?: string }) {
     const proof = useProofUrl(bill.claim_proof);
+    const img = useImgFailed(proof.url);
+    const failed = !!proof.error || img.failed;
     return (
-        <span className={`${size} shrink-0 rounded-[18px] bg-white overflow-hidden flex items-center justify-center`}>
-            {proof.url ? (
+        <span className={`${size} shrink-0 rounded-[18px] overflow-hidden flex items-center justify-center ${bill.claim_proof ? "bg-white" : "bg-mint text-paid"}`}>
+            {!bill.claim_proof ? (
+                // cash: nothing to show, and that's fine
+                <Banknote size={22} strokeWidth={1.9} aria-hidden />
+            ) : failed ? (
+                <span className="size-full bg-mist text-muted flex items-center justify-center">
+                    <ImageOff size={20} strokeWidth={1.8} aria-hidden />
+                </span>
+            ) : proof.url ? (
                 // eslint-disable-next-line @next/next/no-img-element -- signed URL from private storage
-                <img src={proof.url} alt="" className="size-full object-cover" />
-            ) : bill.claim_proof ? (
-                <span className={`size-full bg-mist ${proof.loading ? "pulse" : ""}`} />
+                <img src={proof.url} alt="" onError={img.onError} className="size-full object-cover" />
             ) : (
-                <Banknote size={22} strokeWidth={1.8} className="text-muted" />
+                <span className="pulse size-full bg-mist" />
             )}
         </span>
     );
