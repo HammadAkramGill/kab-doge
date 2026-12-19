@@ -7,15 +7,17 @@ export const SHEET_MS = 250;
 /**
  * What every sheet does: slides in, slides away before onClose, closes on Escape, stops the page behind from
  * scrolling, and follows a finger dragging the handle. The drag moves the element directly, without rendering
- * the sheet's content again on every move.
+ * the sheet's content again on every move. While `locked` (something is being saved) it stays open.
  */
-export function useSheetMotion(onClose: () => void) {
+export function useSheetMotion(onClose: () => void, locked = false) {
     const box = useRef<HTMLDivElement>(null);
     const [shown, setShown] = useState(false);
     const [closing, setClosing] = useState(false);
     const onCloseRef = useRef(onClose);
+    const lockedRef = useRef(locked);
     useEffect(() => {
         onCloseRef.current = onClose;
+        lockedRef.current = locked;
     });
 
     useEffect(() => {
@@ -23,7 +25,9 @@ export function useSheetMotion(onClose: () => void) {
         return () => cancelAnimationFrame(raf);
     }, []);
 
-    const close = useCallback(() => setClosing(true), []);
+    const close = useCallback(() => {
+        if (!lockedRef.current) setClosing(true);
+    }, []);
 
     useEffect(() => {
         if (!closing) return;

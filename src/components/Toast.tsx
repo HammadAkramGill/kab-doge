@@ -37,7 +37,7 @@ export default function Toast({
     useEffect(() => {
         if (!toast) return;
         const raf = requestAnimationFrame(() => {
-            setOverSheet(!!document.querySelector('[role="dialog"]'));
+            setOverSheet(!!document.querySelector('[role="dialog"], [role="alertdialog"]'));
             setVisible(true);
         });
         const hide = setTimeout(() => setVisible(false), duration);
