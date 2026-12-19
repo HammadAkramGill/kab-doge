@@ -6,13 +6,11 @@ import type { BillMethod } from "./BillCard";
 import { supabase } from "@/lib/supabase";
 import { payMethods } from "@/lib/bills";
 import Busy from "@/components/Busy";
+import { PICTURE_ACCEPT, UPLOAD_OFFLINE, compressPicture, isNetworkError, uploadErrorText } from "@/lib/image-upload";
 
-const PROOF_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
-const MAX_PROOF = 2 * 1024 * 1024;
-
-/** proofs/<token>/<timestamp>.<ext>: the bucket lets anyone add files under an unpaid bill's token */
-function newProofPath(token: string, file: File) {
-    return `${token}/${Date.now()}.${PROOF_TYPES[file.type]}`;
+/** proofs/<token>/<timestamp>.jpg: the bucket lets anyone add files under an unpaid bill's token */
+function newProofPath(token: string) {
+    return `${token}/${Date.now()}.jpg`;
 }
 
 export type SentClaim = { via: string };
@@ -40,6 +38,8 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
     const [proof, setProof] = useState<File | null>(null);
     const [preview, setPreview] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    /** what's happening to the picture, shown on the tile */
+    const [step, setStep] = useState<"preparing" | "uploading" | null>(null);
     const [error, setError] = useState("");
     const fileInput = useRef<HTMLInputElement>(null);
     const cash = via === "cash";
@@ -53,44 +53,52 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
         return () => URL.revokeObjectURL(url);
     }, [proof]);
 
-    function pick(e: React.ChangeEvent<HTMLInputElement>) {
+    async function pick(e: React.ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0];
         e.target.value = "";
-        if (!file) return;
+        if (!file || step || busy) return;
         setError("");
-        if (!PROOF_TYPES[file.type]) return setError("Use a PNG, JPG or WebP picture.");
-        if (file.size > MAX_PROOF) return setError("That picture is over 2 MB. Try a screenshot instead.");
-        setProof(file);
+        setStep("preparing");
+        try {
+            setProof(await compressPicture(file));
+        } catch (e) {
+            setError(uploadErrorText(e));
+        } finally {
+            setStep(null);
+        }
     }
 
     async function send(e: React.FormEvent, close: () => void) {
         e.preventDefault();
-        if (busy) return;
+        if (busy || step) return;
         if (!cash && !proof) return setError("Add a screenshot of the payment, so they can find it.");
         setBusy(true);
         setError("");
         try {
             let proofPath: string | null = null;
             if (proof) {
-                proofPath = newProofPath(token, proof);
+                setStep("uploading");
+                proofPath = newProofPath(token);
                 const up = await supabase.storage.from("proofs").upload(proofPath, proof, { contentType: proof.type });
                 if (up.error) {
                     if (process.env.NODE_ENV !== "production") console.error("[proofs] upload failed", proofPath, up.error);
-                    return setError("Couldn't upload the screenshot. Check your internet and try again.");
+                    return setError(uploadErrorText(up.error));
                 }
+                setStep(null);
             }
             const { error: rpcError } = await supabase.rpc("claim_payment", { t: token, via, ref: null, note: note.trim() || null, proof: proofPath });
             if (rpcError) {
                 const msg = rpcError.message.toLowerCase();
                 if (msg.includes("already paid")) return setError("This bill is already paid. Refresh the page to see it.");
                 if (msg.includes("not found") || msg.includes("invalid")) return setError("This bill link isn't valid any more. Ask for a new one.");
-                return setError("Couldn't send it. Check your internet and try again.");
+                return setError(isNetworkError(rpcError) ? UPLOAD_OFFLINE : "Couldn't send it. Please try again.");
             }
             onSent({ via });
             close();
-        } catch {
-            setError("Can't reach the server. Check your internet and try again.");
+        } catch (e) {
+            setError(isNetworkError(e) ? UPLOAD_OFFLINE : "Couldn't send it. Please try again.");
         } finally {
+            setStep(null);
             setBusy(false);
         }
     }
@@ -126,9 +134,10 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
                         </span>
                         <button
                             type="button"
+                            disabled={!!step || busy}
                             onClick={() => fileInput.current?.click()}
                             aria-label={proof ? "Change the screenshot" : "Add screenshot of the payment"}
-                            className={`press relative mt-1.5 w-full rounded-[22px] overflow-hidden flex items-center justify-center cursor-pointer ${
+                            className={`press relative mt-1.5 w-full rounded-[22px] overflow-hidden flex items-center justify-center cursor-pointer disabled:cursor-default ${
                                 proof && preview ? "h-56 bg-mist" : "h-36 border-2 border-dashed border-line text-muted"
                             }`}
                         >
@@ -149,8 +158,16 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
                                     <span className="text-[13px]">From your Easypaisa, JazzCash or bank app</span>
                                 </span>
                             )}
+                            {step && (
+                                <span className="absolute inset-0 bg-white/85 text-ink flex flex-col items-center justify-center gap-2" role="status">
+                                    <span className="pulse size-10 rounded-full bg-mint" />
+                                    <span className="text-[14px] font-semibold">
+                                        <Busy>{step === "preparing" ? "Preparing picture" : "Uploading"}</Busy>
+                                    </span>
+                                </span>
+                            )}
                         </button>
-                        <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={pick} />
+                        <input ref={fileInput} type="file" accept={PICTURE_ACCEPT} className="hidden" onChange={pick} />
                     </div>
 
                     <label className="block">
@@ -172,7 +189,7 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
                         Your screenshot is shared only with {businessName} and deleted after they check it.
                     </p>
 
-                    <button type="submit" disabled={busy} className="press h-14 w-full rounded-full bg-[#188846] text-white text-base font-semibold px-5 cursor-pointer disabled:cursor-default">
+                    <button type="submit" disabled={busy || !!step} className="press h-14 w-full rounded-full bg-[#188846] text-white text-base font-semibold px-5 cursor-pointer disabled:cursor-default">
                         <span className="block truncate">{busy ? <Busy>Sending</Busy> : `Send to ${businessName}`}</span>
                     </button>
                 </form>

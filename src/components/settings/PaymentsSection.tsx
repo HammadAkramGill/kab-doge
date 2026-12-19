@@ -10,9 +10,7 @@ import { kindInfo, maskedNumber } from "@/lib/methods";
 import { pill } from "@/lib/status";
 import type { PaymentMethod } from "@/lib/bills";
 import Busy from "@/components/Busy";
-
-const QR_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
-const MAX_QR = 2 * 1024 * 1024;
+import { PICTURE_ACCEPT, PictureError, UPLOAD_OFFLINE, compressPicture, isNetworkError, uploadErrorText } from "@/lib/image-upload";
 
 /** ".../object/public/qr/<business>/<file>.png" → "<business>/<file>.png", the file's path in the bucket */
 function qrPath(url: string | null) {
@@ -78,15 +76,12 @@ export default function PaymentsSection({ business, toast }: { business: Busines
         e.target.value = ""; // the same file can be picked again
         if (!file || uploading) return;
         setQrError("");
-        const ext = QR_TYPES[file.type];
-        if (!ext) return setQrError("Use a PNG, JPG or WebP picture.");
-        if (file.size > MAX_QR) return setQrError("That picture is over 2 MB. Try a screenshot of the QR.");
-
         setUploading(true);
         try {
-            const path = `${business.id}/${Date.now()}.${ext}`;
-            const up = await supabase.storage.from("qr").upload(path, file, { upsert: true, contentType: file.type });
-            if (up.error) return setQrError("Couldn't upload the QR. Try again.");
+            const picture = await compressPicture(file);
+            const path = `${business.id}/${Date.now()}.jpg`;
+            const up = await supabase.storage.from("qr").upload(path, picture, { upsert: true, contentType: picture.type });
+            if (up.error) return setQrError(uploadErrorText(up.error));
             const url = supabase.storage.from("qr").getPublicUrl(path).data.publicUrl;
 
             // the QR lives on the default method; make one if there is none
@@ -107,8 +102,8 @@ export default function PaymentsSection({ business, toast }: { business: Busines
             setQrMenu(false);
             await load();
             toast(old.length || target?.qr_url ? "QR changed" : "QR saved");
-        } catch {
-            setQrError("Can't reach the server. Check your internet.");
+        } catch (e) {
+            setQrError(e instanceof PictureError ? e.message : isNetworkError(e) ? UPLOAD_OFFLINE : "Couldn't save the QR. Please try again.");
         } finally {
             setUploading(false);
         }
@@ -262,7 +257,7 @@ export default function PaymentsSection({ business, toast }: { business: Busines
                             Remove QR
                         </button>
                     )}
-                    <input ref={upload} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onFile} />
+                    <input ref={upload} type="file" accept={PICTURE_ACCEPT} className="hidden" onChange={onFile} />
                     <input ref={scan} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFile} />
                     {qrError && <p role="alert" className="mt-2 text-sm font-medium text-late">{qrError}</p>}
                 </div>

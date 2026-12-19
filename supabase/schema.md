@@ -234,7 +234,7 @@ All three are created in [business_types_and_extras.sql](business_types_and_extr
 ### `claim_payment(t text, via text, ref text, note text, proof text)`
 
 - Callable by `anon`. Records the parent's "I've paid" on the unpaid bill whose `token = t`: sets `claimed_at` = now, `claim_via`, `claim_ref`, `claim_note`, `claim_proof`, and clears `claim_rejected_at`. Also inserts a `claimed` row into `activity`.
-- Definition: [payment_claims.sql](payment_claims.sql), with the `proofs` bucket and its rules.
+- Definition: [payment_claims.sql](payment_claims.sql), with the `proofs` bucket and its rules (10 MB; png, jpeg, webp, heic, heif). The app shrinks every picture to a JPEG of at most 1600px before uploading, here and in `qr`.
 
 ### `delete_my_user(dry_run boolean default false)`
 

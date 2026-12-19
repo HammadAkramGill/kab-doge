@@ -36,10 +36,10 @@ language sql stable security definer set search_path = public as $$
 $$;
 grant execute on function public.is_open_bill(text) to anon, authenticated;
 
--- Private bucket for payment screenshots (2 MB, images only)
+-- Private bucket for payment screenshots (10 MB, images only; the app sends small JPEGs)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('proofs', 'proofs', false, 2097152, array['image/png', 'image/jpeg', 'image/webp'])
-on conflict (id) do nothing;
+values ('proofs', 'proofs', false, 10485760, array['image/png', 'image/jpeg', 'image/webp', 'image/heic', 'image/heif'])
+on conflict (id) do update set file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
 -- Anyone may upload a screenshot, but only into the folder of an unpaid bill's token
 drop policy if exists "upload proof for open bill" on storage.objects;
