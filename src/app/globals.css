@@ -439,3 +439,70 @@ select:focus-visible,
 .demo-bar ~ * {
   --sat: 0px;
 }
+
+/* Opens in place: the row grows from 0fr to 1fr, so what's below slides instead of jumping (components/Expand.tsx) */
+.expand {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 0fr;
+  scroll-margin-block: 24px calc(env(safe-area-inset-bottom) + 112px);
+  transition: grid-template-rows .3s var(--ease-ios);
+}
+
+.expand[data-open] {
+  grid-template-rows: 1fr;
+}
+
+.expand > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.expand-body {
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity .3s var(--ease-ios), transform .3s var(--ease-ios);
+}
+
+.expand[data-open] > div > .expand-body {
+  opacity: 1;
+  transform: none;
+}
+
+/* Sign out: pressed in on tap, and the arrow leans towards the door with a mouse */
+.sign-out {
+  transition: transform .5s var(--ease-ios), box-shadow .3s var(--ease-ios), opacity .3s var(--ease-ios);
+}
+
+.sign-out[inert] {
+  opacity: 0;
+}
+
+.sign-out svg {
+  transition: transform .3s var(--ease-ios);
+}
+
+.sign-out:active {
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, .12);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sign-out:hover:not(:focus-visible) {
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, .08);
+  }
+
+  .sign-out:hover svg {
+    transform: translateX(3px);
+  }
+}
+
+/* A full-screen cover fades in over the page */
+.cover {
+  animation: cover-in .3s var(--ease-ios) both;
+}
+
+@keyframes cover-in {
+  from {
+    opacity: 0;
+  }
+}

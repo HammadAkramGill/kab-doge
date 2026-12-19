@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import { setDemoLinks } from "./reminder";
@@ -34,6 +34,9 @@ type BusinessState = {
     loading: boolean;
     /** Reloads the session and business. Resolves with both, so callers can route on the result. */
     refresh: () => Promise<{ user: User | null; business: Business | null }>;
+    /** Signing out: what's on screen stays as it is, under a full-screen message, until the next page loads. */
+    leaving: "quiet" | "covered" | null;
+    setLeaving: (leaving: "quiet" | "covered" | null) => void;
 };
 
 const BusinessContext = createContext<BusinessState | null>(null);
@@ -51,6 +54,12 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [business, setBusiness] = useState<Business | null>(null);
     const [loading, setLoading] = useState(true);
+    const [leaving, showLeaving] = useState<BusinessState["leaving"]>(null);
+    const frozen = useRef(false);
+    const setLeaving = useCallback((v: BusinessState["leaving"]) => {
+        frozen.current = !!v;
+        showLeaving(v);
+    }, []);
 
     const load = useCallback(async (u: User | null) => {
         const b = u ? await fetchBusiness(u.id) : null;
@@ -73,6 +82,8 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
                 setUser(session?.user ?? null);
                 return;
             }
+            // the session ending is expected then: don't empty the page behind the message
+            if (frozen.current) return;
             // Supabase warns against awaiting its own calls inside this callback, so defer.
             setTimeout(() => load(session?.user ?? null), 0);
         });
@@ -80,7 +91,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     }, [load]);
 
     return (
-        <BusinessContext.Provider value={{ user, business, loading, refresh }}>
+        <BusinessContext.Provider value={{ user, business, loading, refresh, leaving, setLeaving }}>
             {children}
         </BusinessContext.Provider>
     );

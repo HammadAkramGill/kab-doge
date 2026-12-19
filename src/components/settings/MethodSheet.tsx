@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import Expand from "../Expand";
 import Sheet from "../Sheet";
 import { field } from "./Section";
 import { supabase } from "@/lib/supabase";
@@ -34,6 +35,11 @@ export default function MethodSheet({ businessId, method, isFirst, onClose, onCh
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
+    const deleteButton = useRef<HTMLButtonElement>(null);
+    function keep() {
+        setConfirmDelete(false);
+        requestAnimationFrame(() => deleteButton.current?.focus({ preventScroll: true }));
+    }
     const wallet = kind === "easypaisa" || kind === "jazzcash";
 
     function cleanNumber(): string | null | false {
@@ -174,43 +180,47 @@ export default function MethodSheet({ businessId, method, isFirst, onClose, onCh
                         {busy ? <Busy>Saving</Busy> : method ? "Save" : "Add"}
                     </button>
 
-                    {method && !confirmDelete && (
-                        <div className="-mt-2 grid grid-cols-2 gap-2">
-                            <button
-                                type="button"
-                                disabled={method.is_default || busy}
-                                onClick={() => makeDefault(close)}
-                                className="press h-12 rounded-full bg-mist text-[15px] font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-default"
-                            >
-                                {method.is_default ? "Default" : "Make default"}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setConfirmDelete(true)}
-                                className="press h-12 rounded-full border border-line text-[15px] font-semibold text-late cursor-pointer"
-                            >
-                                Delete
-                            </button>
-                        </div>
-                    )}
-
-                    {method && confirmDelete && (
-                        <div className="in -mt-2 rounded-[22px] bg-coral p-4" role="alertdialog" aria-label="Delete this payment method?" style={{ animationDuration: ".4s" }}>
-                            <p className="text-[15px] font-semibold">Delete this payment method?</p>
-                            <p className="mt-1 text-[14px] text-ink/70">It disappears from every bill straight away.</p>
-                            <div className="mt-3 flex gap-2">
-                                <button type="button" onClick={() => setConfirmDelete(false)} className="press flex-1 h-11 rounded-full bg-white text-[15px] font-semibold cursor-pointer">
-                                    Keep it
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => remove(close)}
-                                    className="press flex-1 h-11 rounded-full bg-late text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default"
-                                >
-                                    {busy ? <Busy>Deleting</Busy> : "Delete"}
-                                </button>
-                            </div>
+                    {method && (
+                        <div className="-mt-2">
+                            <Expand open={!confirmDelete}>
+                                <div className="grid grid-cols-2 gap-2 p-1 -mx-1">
+                                    <button
+                                        type="button"
+                                        disabled={method.is_default || busy}
+                                        onClick={() => makeDefault(close)}
+                                        className="press h-12 rounded-full bg-mist text-[15px] font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-default"
+                                    >
+                                        {method.is_default ? "Default" : "Make default"}
+                                    </button>
+                                    <button
+                                        ref={deleteButton}
+                                        type="button"
+                                        onClick={() => setConfirmDelete(true)}
+                                        className="press h-12 rounded-full border border-line text-[15px] font-semibold text-late cursor-pointer"
+                                    >
+                                        Delete
+                                    </button>
+                                </div>
+                            </Expand>
+                            <Expand open={confirmDelete}>
+                                <div className="rounded-[22px] bg-coral p-4" role="alertdialog" aria-label="Delete this payment method?">
+                                    <p className="text-[15px] font-semibold">Delete this payment method?</p>
+                                    <p className="mt-1 text-[14px] text-ink/70">It disappears from every bill straight away.</p>
+                                    <div className="mt-3 flex gap-2">
+                                        <button type="button" data-first onClick={keep} className="press flex-1 h-11 rounded-full bg-white text-[15px] font-semibold cursor-pointer">
+                                            Keep it
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={busy}
+                                            onClick={() => remove(close)}
+                                            className="press flex-1 h-11 rounded-full bg-late text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default"
+                                        >
+                                            {busy ? <Busy>Deleting</Busy> : "Delete"}
+                                        </button>
+                                    </div>
+                                </div>
+                            </Expand>
                         </div>
                     )}
                 </form>

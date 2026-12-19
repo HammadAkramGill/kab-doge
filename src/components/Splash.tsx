@@ -22,7 +22,7 @@ export default function Splash({ message, cover = false }: { message?: string; c
     const line = message ?? (opening ? "Opening your dashboard…" : undefined);
     return (
         <div
-            className={`${cover ? "fixed inset-0 z-[80] bg-white in" : "min-h-dvh"} flex flex-col items-center justify-center gap-5`}
+            className={`${cover ? "fixed inset-0 z-[80] bg-white cover" : "min-h-dvh"} flex flex-col items-center justify-center gap-5`}
             role="status"
             aria-live="polite"
             aria-label={line ?? "Loading"}

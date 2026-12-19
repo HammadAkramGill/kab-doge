@@ -11,7 +11,7 @@ import Splash, { OPENING_KEY } from "./Splash";
 export default function AuthGate({ children }: { children: React.ReactNode }) {
     const router = useRouter();
     const pathname = usePathname();
-    const { user, business, loading } = useBusiness();
+    const { user, business, loading, leaving } = useBusiness();
 
     useEffect(() => {
         if (loading) return;
@@ -20,7 +20,12 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     }, [loading, user, business, router, pathname]);
 
     if (loading || !user || !business) return <Splash />;
-    return <Opened>{children}</Opened>;
+    return (
+        <>
+            <Opened>{children}</Opened>
+            {leaving === "covered" && <Splash cover message="Signing you out…" />}
+        </>
+    );
 }
 
 /** The app has opened: forget the "Opening your dashboard…" hint set at sign-in. */
