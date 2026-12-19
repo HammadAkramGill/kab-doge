@@ -1,14 +1,16 @@
 "use client";
 import { useState } from "react";
-import { Minus, Plus } from "lucide-react";
 import Section, { SaveBar, field } from "./Section";
 import { supabase } from "@/lib/supabase";
 import { useBusiness, type Business } from "@/lib/business";
-import { businessTypes, ordinal } from "@/lib/business-types";
+import { businessTypes, typeConfig } from "@/lib/business-types";
+import { pickSettings } from "@/lib/settings";
+import BillingQuestions, { BILLING_KEYS, dueDayFor } from "@/components/BillingQuestions";
 import { formatPhone, normalizePhone } from "@/lib/phone";
 
 function initial(b: Business) {
-    return { name: b.name, type: b.type ?? "", whatsapp: formatPhone(b.whatsapp), dueDay: b.due_day };
+    // the billing answers live in settings: cycle, billing day, grace days
+    return { name: b.name, type: b.type ?? "", whatsapp: formatPhone(b.whatsapp), dueDay: b.due_day, billing: pickSettings(b.settings, BILLING_KEYS) };
 }
 
 export default function BusinessSection({ business, toast }: { business: Business; toast: (m: string) => void }) {
@@ -19,7 +21,9 @@ export default function BusinessSection({ business, toast }: { business: Busines
     const [busy, setBusy] = useState(false);
     const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
-    const dirty = form.name !== saved.name || form.type !== saved.type || form.whatsapp !== saved.whatsapp || form.dueDay !== saved.dueDay;
+    const t = typeConfig(form.type || "other");
+    const dirty =
+        form.name !== saved.name || form.type !== saved.type || form.whatsapp !== saved.whatsapp || form.dueDay !== saved.dueDay || JSON.stringify(form.billing) !== JSON.stringify(saved.billing);
 
     async function save(e: React.FormEvent) {
         e.preventDefault();
@@ -34,10 +38,16 @@ export default function BusinessSection({ business, toast }: { business: Busines
         try {
             const { error } = await supabase
                 .from("businesses")
-                .update({ name: form.name.trim(), type: form.type, whatsapp: phone, due_day: form.dueDay })
+                .update({
+                    name: form.name.trim(),
+                    type: form.type,
+                    whatsapp: phone,
+                    due_day: dueDayFor(t, form.dueDay, form.billing),
+                    settings: { ...(business.settings ?? {}), ...form.billing },
+                })
                 .eq("id", business.id);
             if (error) return setError("Couldn't save. Try again.");
-            const next = { ...form, name: form.name.trim(), whatsapp: formatPhone(phone) };
+            const next = { ...form, name: form.name.trim(), whatsapp: formatPhone(phone), dueDay: dueDayFor(t, form.dueDay, form.billing) };
             setSaved(next);
             setForm(next);
             await refresh();
@@ -91,32 +101,9 @@ export default function BusinessSection({ business, toast }: { business: Busines
                         />
                     </label>
 
-                    <div className="flex flex-col gap-1.5">
-                        <span id="due-label" className="text-sm font-semibold">Fees due on</span>
-                        <div className="h-13 rounded-[16px] bg-mist px-1.5 flex items-center justify-between" role="group" aria-labelledby="due-label">
-                            <button
-                                type="button"
-                                aria-label="Earlier day"
-                                disabled={form.dueDay <= 1}
-                                onClick={() => set("dueDay", Math.max(1, form.dueDay - 1))}
-                                className="press size-10 rounded-full bg-white flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-default"
-                            >
-                                <Minus size={18} strokeWidth={2} />
-                            </button>
-                            <span className="text-base font-semibold tabular-nums" aria-live="polite">
-                                {ordinal(form.dueDay)} <span className="font-normal text-muted">of the month</span>
-                            </span>
-                            <button
-                                type="button"
-                                aria-label="Later day"
-                                disabled={form.dueDay >= 28}
-                                onClick={() => set("dueDay", Math.min(28, form.dueDay + 1))}
-                                className="press size-10 rounded-full bg-white flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-default"
-                            >
-                                <Plus size={18} strokeWidth={2} />
-                            </button>
-                        </div>
-                    </div>
+                    {form.type && (
+                        <BillingQuestions size="settings" t={t} dueDay={form.dueDay} settings={form.billing} onChange={(d, st) => setForm((f) => ({ ...f, dueDay: d, billing: pickSettings(st, BILLING_KEYS) }))} />
+                    )}
                 </div>
 
                 {error && <p role="alert" className="-mt-1 text-sm font-medium text-late">{error}</p>}

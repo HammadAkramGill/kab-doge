@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 import { addMonths, monthStart, type Bill, type Breakdown, type Customer, type Extra } from "./bills";
-import { typeConfig, unitLabel, type BusinessSettings } from "./business-types";
+import { ADVANCE_DAYS, billingCycle, typeConfig, unitLabel, type BusinessSettings } from "./business-types";
 import type { Plan } from "./plans";
 
 /** Billing per business type. Pure parts first (easy to reason about), then the Supabase parts. */
@@ -80,27 +80,68 @@ function periodBill(c: Customer, month: string, ctx: Ctx): BillPlan | null {
 }
 
 /**
- * ISP, paid in advance: the bill for a month covers that whole month and is due on its first day.
- * New subscribers (or anyone not paid up) get this month's bill now; from the 25th, next month's too.
+ * ISP, paid in advance. Each bill pays for one period and is due on its first day. With a fixed
+ * cycle the period runs from day D of the bill's month to the day before day D next month (D = 1:
+ * the calendar month); with each subscriber's own date it starts the day after paid_until.
+ * Either way the bill is made ADVANCE_DAYS before the period starts.
  */
-export function advanceMonths(c: Customer, today: Date) {
+export function fixedPeriod(month: string, day: number) {
+    const start = `${month.slice(0, 8)}${pad(day)}`;
+    return { start, end: addDays(addMonthsToDay(start, 1), -1) };
+}
+
+/** Fixed cycle: the months to bill now – the period running today if it's unpaid, and the next one once it's 5 days away. */
+export function advanceMonths(c: Customer, today: Date, settings?: BusinessSettings | null) {
+    const { day } = billingCycle(settings);
     const now = monthStart(today);
+    // the month whose period today falls in: before day D, that's still last month's
+    const running = today.getDate() >= day ? now : addMonths(now, -1);
+    const next = addMonths(running, 1);
+    const owes = (m: string) => !c.paid_until || c.paid_until < fixedPeriod(m, day).end;
     const out: string[] = [];
-    if (!c.paid_until || c.paid_until < monthEnd(now)) out.push(now);
-    if (today.getDate() >= 25 && (!c.paid_until || c.paid_until < monthEnd(addMonths(now, 1)))) out.push(addMonths(now, 1));
+    if (owes(running)) out.push(running);
+    if (isoDay(today) >= addDays(fixedPeriod(next, day).start, -ADVANCE_DAYS) && owes(next)) out.push(next);
     return out;
+}
+
+/**
+ * Each subscriber's own date: the next period starts the day after paid_until, and its bill is made
+ * 5 days before paid_until. Someone new starts on their connection date (if it's this month) or today;
+ * someone long expired starts again today. Null while nothing is due yet.
+ */
+export function anniversaryStart(c: Customer, today: Date) {
+    const t = isoDay(today);
+    const thisMonth = monthStart(today);
+    if (c.paid_until) {
+        if (addDays(c.paid_until, -ADVANCE_DAYS) > t) return null;
+        const start = addDays(c.paid_until, 1);
+        return start < thisMonth ? t : start;
+    }
+    const joined = typeof c.details?.connection_date === "string" ? c.details.connection_date : null;
+    return joined && joined >= thisMonth && joined <= t ? joined : t;
 }
 
 function advanceBill(c: Customer, month: string, ctx: Ctx): BillPlan | null {
     const plan = planOf(c, ctx.plans);
     if (!plan) return null;
-    if (c.paid_until && c.paid_until >= monthEnd(month)) return null;
+    const { cycle, day } = billingCycle(ctx.settings);
+    let start: string;
+    let end: string;
+    if (cycle === "anniversary") {
+        const s = anniversaryStart(c, ctx.today);
+        if (!s || monthStart(parseDay(s)) !== month) return null;
+        start = s;
+        end = addDays(addMonthsToDay(s, 1), -1);
+    } else {
+        ({ start, end } = fixedPeriod(month, day));
+        if (c.paid_until && c.paid_until >= end) return null;
+    }
     const base = plan.price + addonsTotal(c);
     return {
         month,
         amount: base,
-        breakdown: { base, plan: plan.name, period_months: 1, start: month, due_on: month, prev_paid_until: c.paid_until ?? null },
-        period_end: monthEnd(month),
+        breakdown: { base, plan: plan.name, period_months: 1, start, due_on: start, prev_paid_until: c.paid_until ?? null },
+        period_end: end,
     };
 }
 
@@ -194,9 +235,11 @@ export async function ensureBills(business: Biz, today: Date = new Date()) {
 
     if (t.billing === "khata") return syncKhata(business, list, ctx);
 
-    // gym: no new bill while an earlier one is still unpaid
+    // gym, and ISP on each subscriber's own date: no new bill while an earlier one is still unpaid
+    const anniversary = t.billing === "advance" && billingCycle(business.settings).cycle === "anniversary";
+    const oneAtATime = t.billing === "period" || anniversary;
     let open = new Set<string>();
-    if (t.billing === "period") {
+    if (oneAtATime) {
         const { data } = await supabase.from("bills").select("customer_id, breakdown").eq("business_id", business.id).eq("status", "pending");
         // an imported opening balance is old money, not a renewal: it doesn't hold the next one back
         open = new Set(((data ?? []) as { customer_id: string; breakdown: Breakdown | null }[]).filter((b) => !b.breakdown?.opening_balance).map((b) => b.customer_id));
@@ -204,8 +247,9 @@ export async function ensureBills(business: Biz, today: Date = new Date()) {
 
     const rows: Record<string, unknown>[] = [];
     for (const c of list) {
-        const months = t.billing === "advance" ? advanceMonths(c, today) : [month];
-        if (t.billing === "period" && open.has(c.id)) continue;
+        if (oneAtATime && open.has(c.id)) continue;
+        const start = anniversary ? anniversaryStart(c, today) : null;
+        const months = anniversary ? (start ? [monthStart(parseDay(start))] : []) : t.billing === "advance" ? advanceMonths(c, today, business.settings) : [month];
         let credit = c.credit ?? 0;
         let first = c.details?.first_charges?.length ? c.details.first_charges : null;
         for (const m of months) {

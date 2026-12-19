@@ -176,6 +176,7 @@ export function AdmissionSettings({ value, onChange }: { value: BusinessSettings
 export function defaultSettings(t: TypeConfig): BusinessSettings {
     if (t.key === "milk") return { unit: "litre", milk_rate: 220, delivery: "morning" };
     if (t.key === "school_van") return { vacations: { months: [6, 7], mode: "none" } };
-    if (t.key === "gym" || t.key === "isp") return { grace_days: 3 };
+    if (t.key === "gym") return { grace_days: 3 };
+    if (t.key === "isp") return { grace_days: 3, billing_cycle: "fixed", billing_day: 1 };
     return {};
 }

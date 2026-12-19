@@ -45,7 +45,7 @@ export function useBills(months = 6) {
                     .select("*")
                     .eq("business_id", business.id)
                     .gte("month", addMonths(current, -(months - 1)))
-                    // ISP bills for next month are made from the 25th
+                    // ISP bills for next month are made a few days early
                     .lte("month", addMonths(current, 1)),
             ]);
             if (c.error) throw c.error;

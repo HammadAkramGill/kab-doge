@@ -2,16 +2,16 @@
 import { LegalLinks } from "@/components/LegalLinks";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Minus, Plus } from "lucide-react";
 import Logo from "@/components/Logo";
 import Splash from "@/components/Splash";
 import { supabase } from "@/lib/supabase";
 import { useBusiness } from "@/lib/business";
 import { normalizePhone } from "@/lib/phone";
-import { businessTypes as types, ordinal, typeConfig, type BusinessSettings, type PlanPreset } from "@/lib/business-types";
+import { businessTypes as types, defaultDueDay, typeConfig, type BusinessSettings, type PlanPreset } from "@/lib/business-types";
 import { insertPlans } from "@/lib/plans";
 import { AdmissionSettings, MilkSettings, PlanPresetsEditor, VacationSettings, defaultSettings } from "@/components/TypeSetup";
 import Busy from "@/components/Busy";
+import BillingQuestions, { dueDayFor } from "@/components/BillingQuestions";
 
 const field = "h-14 rounded-[18px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-muted";
 
@@ -33,6 +33,7 @@ export default function SetupPage() {
         const c = typeConfig(value);
         setPlans(c.planPresets.map((p) => ({ ...p, meta: { ...p.meta } })));
         setSettings(defaultSettings(c));
+        setDueDay(defaultDueDay(c));
     }
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
@@ -71,7 +72,7 @@ export default function SetupPage() {
         try {
             const { data, error } = await supabase
                 .from("businesses")
-                .insert({ name: name.trim(), type, whatsapp: phone, due_day: dueDay, settings })
+                .insert({ name: name.trim(), type, whatsapp: phone, due_day: dueDayFor(t, dueDay, settings), settings })
                 .select("id")
                 .single();
             if (error || !data) {
@@ -156,32 +157,8 @@ export default function SetupPage() {
                     />
                 </label>
 
-                <div className="flex flex-col gap-1.5">
-                    <span id="due-label" className="text-sm font-semibold">Fees due on</span>
-                    <div className="h-14 rounded-[18px] bg-mist px-2 flex items-center justify-between" role="group" aria-labelledby="due-label">
-                        <button
-                            type="button"
-                            aria-label="Earlier day"
-                            disabled={dueDay <= 1}
-                            onClick={() => setDueDay((d) => Math.max(1, d - 1))}
-                            className="press size-10 rounded-full bg-white flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-default"
-                        >
-                            <Minus size={18} strokeWidth={2} />
-                        </button>
-                        <span className="text-base font-semibold tabular-nums" aria-live="polite">
-                            {ordinal(dueDay)} <span className="font-normal text-muted">of every month</span>
-                        </span>
-                        <button
-                            type="button"
-                            aria-label="Later day"
-                            disabled={dueDay >= 28}
-                            onClick={() => setDueDay((d) => Math.min(28, d + 1))}
-                            className="press size-10 rounded-full bg-white flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-default"
-                        >
-                            <Plus size={18} strokeWidth={2} />
-                        </button>
-                    </div>
-                </div>
+                {/* the billing question fits the type: due day, khata due day, grace days or billing cycle */}
+                {type && <BillingQuestions size="setup" t={t} dueDay={dueDay} settings={settings} onChange={(d, st) => { setDueDay(d); setSettings(st); }} />}
 
                     </>
                 )}

@@ -7,7 +7,7 @@ export type TypeKey = "tuition" | "gym" | "school_van" | "milk" | "isp" | "other
  * How bills are made:
  * - monthly: one bill a month for the fee (tuition, van, other)
  * - period: a bill when the membership runs out, for the plan's months (gym)
- * - advance: next month's bill on the 25th, paid before the month starts (ISP)
+ * - advance: paid before the period starts; the bill is made 5 days ahead (ISP, see billingCycle)
  * - khata: the month's deliveries × rate (milk)
  */
 export type BillingMode = "monthly" | "period" | "advance" | "khata";
@@ -48,6 +48,14 @@ export type TypeConfig = {
     extra: "plans" | "milk" | "vacations" | "admission" | null;
     /** a one-time charge that can go on a new customer's first bill */
     firstCharge?: string;
+    /**
+     * The billing question setup and Settings ask:
+     * - due: "Fees due on" a day of the month
+     * - milk: the khata goes out on the 1st, "due by" a day
+     * - grace: no due day; grace days after a membership ends (gym)
+     * - cycle: same date for everyone or each subscriber's own date, plus grace days (ISP)
+     */
+    due: "due" | "milk" | "grace" | "cycle";
 };
 
 
@@ -61,6 +69,7 @@ const types: Record<TypeKey, TypeConfig> = {
         people: "Students",
         charge: "fee",
         billing: "monthly",
+        due: "due",
         plans: null,
         planPresets: [],
         namePlaceholder: "Ayesha Khan",
@@ -80,6 +89,7 @@ const types: Record<TypeKey, TypeConfig> = {
         people: "Members",
         charge: "fee",
         billing: "period",
+        due: "grace",
         plans: { one: "Plan", many: "Plans" },
         planPresets: [
             { name: "Monthly", price: 3000, period_months: 1 },
@@ -101,6 +111,7 @@ const types: Record<TypeKey, TypeConfig> = {
         people: "Students",
         charge: "fee",
         billing: "monthly",
+        due: "due",
         plans: null,
         planPresets: [],
         namePlaceholder: "Hamza Ali",
@@ -123,6 +134,7 @@ const types: Record<TypeKey, TypeConfig> = {
         people: "Households",
         charge: "bill",
         billing: "khata",
+        due: "milk",
         plans: null,
         planPresets: [],
         namePlaceholder: "Khan house",
@@ -141,6 +153,7 @@ const types: Record<TypeKey, TypeConfig> = {
         people: "Subscribers",
         charge: "bill",
         billing: "advance",
+        due: "cycle",
         plans: { one: "Package", many: "Packages" },
         planPresets: [
             { name: "6 Mbps", price: 1500, period_months: 1, meta: { speed_mbps: 6 } },
@@ -166,6 +179,7 @@ const types: Record<TypeKey, TypeConfig> = {
         people: "Customers",
         charge: "fee",
         billing: "monthly",
+        due: "due",
         plans: null,
         planPresets: [],
         namePlaceholder: "Ayesha Khan",
@@ -204,7 +218,12 @@ export type BusinessSettings = {
     vacations?: { months: number[]; mode: "none" | "half" };
     admission_fee?: number;
     collectors?: string[];
+    /** gym and ISP: days after expiry before someone shows as Suspended */
     grace_days?: number;
+    /** ISP: one billing date for everyone, or each subscriber's own date */
+    billing_cycle?: "fixed" | "anniversary";
+    /** ISP with a fixed cycle: the day of the month each period starts (kept in due_day too) */
+    billing_day?: number;
     /** the business's own WhatsApp wording, by purpose (see templates.ts) */
     templates?: Partial<Record<"due" | "late" | "expiry" | "receipt" | "welcome" | "rejected", string>>;
     /** language of the default messages */
@@ -214,4 +233,18 @@ export type BusinessSettings = {
 export function unitLabel(s: BusinessSettings | null | undefined, short = true) {
     const kg = s?.unit === "kg";
     return short ? (kg ? "kg" : "L") : kg ? "kg" : "litre";
+}
+
+/** ISP bills are made this many days before the period they pay for starts. */
+export const ADVANCE_DAYS = 5;
+
+/** The ISP billing cycle, with defaults: the 1st, the same for everyone. */
+export function billingCycle(s: BusinessSettings | null | undefined) {
+    const day = Math.min(28, Math.max(1, Math.round(s?.billing_day ?? 1)));
+    return { cycle: s?.billing_cycle === "anniversary" ? ("anniversary" as const) : ("fixed" as const), day };
+}
+
+/** A new business's due day: milk khatas are due a week into the next month, others on the 5th. */
+export function defaultDueDay(t: TypeConfig) {
+    return t.due === "milk" ? 7 : 5;
 }
