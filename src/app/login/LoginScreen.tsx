@@ -1,0 +1,311 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import Logo from "@/components/Logo";
+import Busy from "@/components/Busy";
+import LoginPanel from "@/components/LoginPanel";
+import Splash, { OPENING_KEY } from "@/components/Splash";
+import { LegalLinks } from "@/components/LegalLinks";
+import { supabase } from "@/lib/supabase";
+import { useBusiness } from "@/lib/business";
+import { safeNext } from "@/lib/next-path";
+
+export type Mode = "signin" | "signup" | "reset";
+
+/** Where to go once signed in: back to the page the proxy turned away (?next=), else Home. New owners set up first. */
+function afterSignIn(hasBusiness: boolean) {
+    if (!hasBusiness) return "/setup";
+    return safeNext(new URLSearchParams(window.location.search).get("next")) ?? "/home";
+}
+
+function friendly(message: string, mode: Mode) {
+    const m = message.toLowerCase();
+    if (typeof navigator !== "undefined" && !navigator.onLine) return "No internet – try again.";
+    if (m.includes("invalid login") || m.includes("invalid credentials")) return "Wrong email or password.";
+    if (m.includes("not confirmed")) return "Confirm your email first, then sign in.";
+    if (m.includes("already registered") || m.includes("already exists")) return "There's already an account with this email. Sign in instead.";
+    if (m.includes("password") && (m.includes("6") || m.includes("8") || m.includes("short") || m.includes("weak"))) return "Use at least 8 characters for your password.";
+    if (m.includes("same") && m.includes("password")) return "Pick a password you haven't used before.";
+    if (m.includes("email") && (m.includes("invalid") || m.includes("valid"))) return "That email doesn't look right.";
+    if (m.includes("rate") || m.includes("too many") || m.includes("security purposes")) return "Too many tries. Wait a minute and try again.";
+    if (m.includes("fetch") || m.includes("network") || m.includes("load failed")) return "No internet – try again.";
+    if (mode === "reset") return "Couldn't change your password. Try again.";
+    return mode === "signin" ? "Couldn't sign you in. Try again." : "Couldn't create your account. Try again.";
+}
+
+/** 0–4: length first, then a mix of letters, digits and symbols. */
+function strength(pw: string) {
+    if (pw.length < 8) return pw.length ? 1 : 0;
+    let s = 2;
+    if (pw.length >= 12) s++;
+    if (/[a-z]/.test(pw) && /[A-Z]/.test(pw) && /\d|[^A-Za-z0-9]/.test(pw)) s++;
+    return Math.min(4, s);
+}
+const STRENGTH = [
+    { label: "", tone: "" },
+    { label: "Too short", tone: "bg-late" },
+    { label: "Okay", tone: "bg-due" },
+    { label: "Good", tone: "bg-paid" },
+    { label: "Strong", tone: "bg-paid" },
+];
+
+const COPY: Record<Mode, { title: string; line: string; button: string; busy: string }> = {
+    signin: { title: "Welcome back", line: "Sign in to see who's paid this month.", button: "Sign in", busy: "Signing in" },
+    signup: { title: "Start collecting in 2 minutes", line: "Free for up to 15 customers. No card needed.", button: "Create account", busy: "Creating account" },
+    reset: { title: "Set a new password", line: "Pick a new password for your account.", button: "Save password", busy: "Saving" },
+};
+
+const input = "h-14 w-full rounded-[18px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-muted";
+
+export default function LoginScreen({ initialMode }: { initialMode: Mode }) {
+    const router = useRouter();
+    const { user, business, loading, refresh } = useBusiness();
+    const [mode, setModeState] = useState<Mode>(initialMode);
+    const [name, setName] = useState("");
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [error, setError] = useState("");
+    const [note, setNote] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [sendingReset, setSendingReset] = useState(false);
+    // set once sign-in worked and the page is on its way out, so nothing else navigates or resets the form
+    const [leaving, setLeaving] = useState(false);
+
+    // Opened while already signed in: send them on. Not while the form is signing in (it navigates itself),
+    // and not while setting a new password (the reset link signs them in first).
+    useEffect(() => {
+        if (!loading && user && !busy && !leaving && mode !== "reset") router.replace(afterSignIn(!!business));
+    }, [loading, user, business, router, busy, leaving, mode]);
+
+    /** Switch screens; the URL follows (/login or /login?mode=signup), keeping ?next=. */
+    function setMode(next: Mode) {
+        if (next === mode) return;
+        setModeState(next);
+        setError("");
+        setNote("");
+        const url = new URL(window.location.href);
+        if (next === "signin") url.searchParams.delete("mode");
+        else url.searchParams.set("mode", next);
+        window.history.replaceState(window.history.state, "", url);
+    }
+
+    /**
+     * After signing in: a full page load, not a client-side navigation. The session cookie is already
+     * written by then, and a fresh request is the one the proxy is sure to see it on, so it can't bounce
+     * the owner back here (a client navigation could reuse a redirect cached while signed out).
+     */
+    function go(to: string) {
+        setLeaving(true);
+        sessionStorage.setItem(OPENING_KEY, "1");
+        window.location.assign(to);
+    }
+
+    async function submit(e: React.FormEvent) {
+        e.preventDefault();
+        if (busy || leaving) return;
+        setError("");
+        setNote("");
+        if (mode === "reset") {
+            if (password.length < 8) return setError("Use at least 8 characters for your password.");
+        } else {
+            if (!email.trim() || !password) return setError("Enter your email and a password.");
+            if (mode === "signup" && password.length < 8) return setError("Use at least 8 characters for your password.");
+        }
+        setBusy(true);
+        try {
+            if (mode === "reset") {
+                const { error } = await supabase.auth.updateUser({ password });
+                if (error) {
+                    setError(friendly(error.message, mode));
+                    setBusy(false);
+                    return;
+                }
+            } else {
+                const creds = { email: email.trim(), password };
+                const { data, error } =
+                    mode === "signin"
+                        ? await supabase.auth.signInWithPassword(creds)
+                        : await supabase.auth.signUp({ ...creds, options: name.trim() ? { data: { name: name.trim() } } : undefined });
+                if (error) {
+                    setError(friendly(error.message, mode));
+                    setBusy(false);
+                    return;
+                }
+                if (!data.session) {
+                    setError("Check your inbox to confirm your email, then sign in.");
+                    setBusy(false);
+                    return;
+                }
+            }
+            const next = await refresh();
+            go(afterSignIn(!!next.business));
+            return; // stay busy until the next page takes over
+        } catch (err) {
+            setError(friendly(err instanceof Error ? err.message : "", mode));
+        }
+        setBusy(false);
+    }
+
+    async function forgot() {
+        if (sendingReset) return;
+        setError("");
+        setNote("");
+        if (!email.trim()) return setError("Enter your email above, then tap Forgot password.");
+        setSendingReset(true);
+        try {
+            const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/login?mode=reset` });
+            if (error) setError(friendly(error.message, "signin"));
+            else setNote("Check your inbox: we sent a link to set a new password.");
+        } catch (err) {
+            setError(friendly(err instanceof Error ? err.message : "", "signin"));
+        } finally {
+            setSendingReset(false);
+        }
+    }
+
+    const copy = COPY[mode];
+    const score = strength(password);
+
+    return (
+        <main className="min-h-dvh lg:grid lg:grid-cols-2">
+            {/* signed in: a calm white screen until the next page has loaded, so it never looks frozen */}
+            {leaving && <Splash cover message="Opening your dashboard…" />}
+
+            <div className="min-h-dvh w-full max-w-md mx-auto flex flex-col px-5 pt-[calc(env(safe-area-inset-top)+16px)] pb-10 lg:justify-center lg:py-12">
+                <div className="in flex items-center justify-between gap-3">
+                    <Link href="/" aria-label="Kab Doge? home" className="size-13 rounded-full bg-mist flex items-center justify-center">
+                        <Logo />
+                    </Link>
+                    {mode !== "reset" && <ModeToggle mode={mode} onChange={setMode} />}
+                </div>
+
+                {/* the heading, line and fields cross-fade when the mode changes */}
+                <div key={mode} className="swap mt-10 lg:mt-12">
+                    <h1 className="text-[36px] lg:text-[44px] leading-[1.05] font-bold tracking-[-1.8px] text-balance">{copy.title}</h1>
+                    <p className="mt-3 text-[17px] text-muted">{copy.line}</p>
+                </div>
+
+                <form onSubmit={submit} noValidate className="mt-9 flex flex-col gap-3">
+                    <div key={mode} className="swap flex flex-col gap-3" style={{ animationDelay: "40ms" }}>
+                        {mode === "signup" && (
+                            <label className="flex flex-col gap-1.5">
+                                <span className="text-sm font-semibold">
+                                    Your name <span className="font-normal text-muted">· optional</span>
+                                </span>
+                                <input type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ali Raza" className={input} />
+                            </label>
+                        )}
+                        {mode !== "reset" && (
+                            <label className="flex flex-col gap-1.5">
+                                <span className="text-sm font-semibold">Email</span>
+                                <input type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={input} />
+                            </label>
+                        )}
+                        <div className="flex flex-col gap-1.5">
+                            <div className="flex items-baseline justify-between gap-3">
+                                <label htmlFor="password" className="text-sm font-semibold">
+                                    {mode === "reset" ? "New password" : "Password"}
+                                </label>
+                                {mode === "signin" && (
+                                    <button type="button" onClick={forgot} disabled={sendingReset} className="text-[13px] font-semibold text-muted underline underline-offset-[3px] cursor-pointer disabled:cursor-default">
+                                        {sendingReset ? <Busy>Sending</Busy> : "Forgot password?"}
+                                    </button>
+                                )}
+                            </div>
+                            <input
+                                id="password"
+                                type="password"
+                                autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                placeholder={mode === "signin" ? "Your password" : "At least 8 characters"}
+                                aria-describedby={mode === "signin" ? undefined : "pw-help"}
+                                className={input}
+                            />
+                            {mode !== "signin" && (
+                                <div id="pw-help" className="flex items-center gap-3 pt-1">
+                                    <span className="flex-1 grid grid-cols-4 gap-1" aria-hidden>
+                                        {[1, 2, 3, 4].map((i) => (
+                                            <span key={i} className={`h-1.5 rounded-full transition-colors duration-300 ${i <= score ? STRENGTH[score].tone : "bg-mist"}`} />
+                                        ))}
+                                    </span>
+                                    <span className="w-[150px] text-right text-[12px] font-semibold text-muted">{password ? STRENGTH[score].label : "At least 8 characters"}</span>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {error && (
+                        <p role="alert" className="text-sm font-medium text-late">
+                            {error}
+                        </p>
+                    )}
+                    {note && (
+                        <p role="status" className="text-sm font-medium text-paid">
+                            {note}
+                        </p>
+                    )}
+
+                    <button
+                        type="submit"
+                        disabled={busy || leaving}
+                        className="press mt-2 h-14 rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:cursor-default"
+                    >
+                        {busy || leaving ? <Busy>{copy.busy}</Busy> : copy.button}
+                    </button>
+                    {mode === "signup" && (
+                        <p className="text-center text-[13px] text-muted">
+                            By creating an account you agree to the{" "}
+                            <Link href="/terms" className="font-semibold text-ink underline underline-offset-[3px]">
+                                Terms
+                            </Link>{" "}
+                            and{" "}
+                            <Link href="/privacy" className="font-semibold text-ink underline underline-offset-[3px]">
+                                Privacy Policy
+                            </Link>
+                            .
+                        </p>
+                    )}
+                </form>
+
+                {mode !== "reset" && (
+                    <p className="mt-5 text-center text-[15px] text-muted">
+                        {mode === "signin" ? "New here? " : "Have an account? "}
+                        <button type="button" onClick={() => setMode(mode === "signin" ? "signup" : "signin")} className="font-semibold text-ink underline underline-offset-[3px] cursor-pointer">
+                            {mode === "signin" ? "Create account" : "Sign in"}
+                        </button>
+                    </p>
+                )}
+                <LegalLinks className="mt-auto lg:mt-10 pt-8 text-center" />
+            </div>
+
+            <LoginPanel mode={mode === "signup" ? "signup" : "signin"} />
+        </main>
+    );
+}
+
+/** "Sign in | Create account" with a black indicator that slides between them. */
+function ModeToggle({ mode, onChange }: { mode: "signin" | "signup"; onChange: (m: Mode) => void }) {
+    const signup = mode === "signup";
+    return (
+        <div role="tablist" aria-label="Sign in or create an account" className="relative grid grid-cols-2 h-11 p-1 rounded-full bg-mist text-[14px] font-semibold">
+            <span
+                aria-hidden
+                className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-ink transition-transform duration-300 ease-ios ${signup ? "translate-x-full" : ""}`}
+            />
+            {(["signin", "signup"] as const).map((m) => (
+                <button
+                    key={m}
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === m}
+                    onClick={() => onChange(m)}
+                    className={`relative z-10 px-3.5 rounded-full whitespace-nowrap transition-colors duration-300 cursor-pointer ${mode === m ? "text-white" : "text-ink/70"}`}
+                >
+                    {m === "signin" ? "Sign in" : "Create account"}
+                </button>
+            ))}
+        </div>
+    );
+}

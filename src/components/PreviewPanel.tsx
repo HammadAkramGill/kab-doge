@@ -14,8 +14,19 @@ export default function PreviewPanel({ floating, children }: { floating?: React.
     return (
         <aside className="hidden lg:flex m-4 rounded-[30px] bg-ink text-white flex-col items-center justify-center p-12 overflow-hidden" aria-hidden>
             <div className="relative w-full max-w-[380px]">
+                <HeroCard />
+                {floating}
+            </div>
+            {children}
+        </aside>
+    );
+}
+
+/** The sample Home hero card: this month's total, the % in, six months of bars. */
+export function HeroCard({ tag = true }: { tag?: boolean }) {
+    return (
                 <div className="in relative w-full rounded-[30px] bg-[#161615] border border-white/10 p-6 shadow-[0_30px_60px_-30px_rgba(0,0,0,.8)]" style={{ animationDelay: "200ms" }}>
-                    <ExampleTag className="absolute -top-2.5 right-7 bg-white text-ink" />
+                    {tag && <ExampleTag className="absolute -top-2.5 right-7 bg-white text-ink" />}
                     <div className="flex justify-between items-center">
                         <span className="h-8 px-3 rounded-full bg-white/10 text-[13px] font-semibold flex items-center">December 2026</span>
                         <span className="h-8 px-3 rounded-full bg-[#4ADE80] text-ink text-[13px] font-bold flex items-center tabular-nums">73% in</span>
@@ -41,9 +52,5 @@ export default function PreviewPanel({ floating, children }: { floating?: React.
                         })}
                     </div>
                 </div>
-                {floating}
-            </div>
-            {children}
-        </aside>
     );
 }

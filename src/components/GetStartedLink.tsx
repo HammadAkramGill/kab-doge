@@ -9,7 +9,7 @@ const className =
 
 function StartLink({ next }: { next: string | null }) {
     return (
-        <Link href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"} className={className} style={{ animationDelay: "210ms" }}>
+        <Link href={next ? `/login?mode=signup&next=${encodeURIComponent(next)}` : "/login?mode=signup"} className={className} style={{ animationDelay: "210ms" }}>
             Get started
         </Link>
     );
@@ -19,7 +19,7 @@ function WithParams() {
     return <StartLink next={safeNext(useSearchParams().get("next"))} />;
 }
 
-/** "Get started" → /login, carrying ?next= along when the proxy sent the visitor here. */
+/** "Get started" → Create account (/login?mode=signup), carrying ?next= along when the proxy sent the visitor here. */
 export default function GetStartedLink() {
     return (
         <Suspense fallback={<StartLink next={null} />}>
