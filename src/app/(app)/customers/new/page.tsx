@@ -90,7 +90,7 @@ export default function NewCustomerPage() {
         const message = welcomeFor(business, customer, bill, fee, planName);
         const wa = waMessageLink(customer.phone, message);
         return (
-            <main className="px-5 pt-[calc(env(safe-area-inset-top)+16px)] lg:pt-10">
+            <main className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
                 <section className="in max-w-lg mx-auto lg:mx-0 pt-8 lg:pt-4" aria-live="polite">
                     <span className="size-16 rounded-[22px] bg-mint text-paid flex items-center justify-center">
                         <Check size={30} strokeWidth={2.6} aria-hidden />
@@ -133,7 +133,7 @@ export default function NewCustomerPage() {
     }
 
     return (
-        <main className="px-5 pt-[calc(env(safe-area-inset-top)+16px)] lg:pt-10">
+        <main className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
             <header className="in flex items-center gap-3">
                 <Link href="/customers" aria-label={`Back to ${t.people.toLowerCase()}`} className="press size-11 rounded-full bg-mist flex items-center justify-center">
                     <ChevronLeft size={22} strokeWidth={1.9} />

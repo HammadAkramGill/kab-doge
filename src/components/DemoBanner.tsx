@@ -36,7 +36,7 @@ export default function DemoBanner() {
 
     const btn = "press h-9 px-3.5 rounded-full text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap";
     return (
-        <div role="region" aria-label="Demo" className="bg-sky pt-[env(safe-area-inset-top)]">
+        <div role="region" aria-label="Demo" className="demo-bar bg-sky pt-[env(safe-area-inset-top)]">
             <div className="mx-auto w-full max-w-md lg:max-w-5xl px-5 py-2.5 flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4">
                 <p className="text-[13px] lg:text-[14px] leading-snug font-medium">
                     You&apos;re trying a demo – your changes are private and reset in 24 hours.

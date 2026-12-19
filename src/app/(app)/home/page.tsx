@@ -248,7 +248,7 @@ export default function HomePage() {
     ];
 
     return (
-        <main className="pt-[calc(env(safe-area-inset-top)+16px)] lg:pt-10">
+        <main className="pt-[calc(var(--sat)+16px)] lg:pt-10">
             <header className="in px-5 flex items-center gap-3 relative z-30">
                 <span className="lg:hidden size-13 rounded-full bg-mist flex items-center justify-center"><Logo /></span>
                 <div className="flex-1 min-w-0">

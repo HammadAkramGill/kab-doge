@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     siteName: "Kab Doge?",
     type: "website",
   },
-  appleWebApp: { capable: true, title: "Kab Doge?", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Kab Doge", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

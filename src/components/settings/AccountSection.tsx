@@ -1,13 +1,31 @@
 "use client";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { Download, LogOut, Trash2 } from "lucide-react";
+import { Download, LogOut, Smartphone, Trash2 } from "lucide-react";
 import Section from "./Section";
 import Sheet from "../Sheet";
 import { supabase } from "@/lib/supabase";
 import { useBusiness, type Business } from "@/lib/business";
 import { deleteAccount, downloadBills, downloadCustomers } from "@/lib/account";
 import Busy from "@/components/Busy";
+import { canInstall, promptInstall, subscribeInstall } from "@/lib/install";
+
+/** Android Chrome: put the app on the Home Screen (only shown when Chrome offers it). */
+function InstallApp() {
+    const available = useSyncExternalStore(subscribeInstall, canInstall, () => false);
+    if (!available) return null;
+    return (
+        <div className="mt-6 pt-5 border-t border-line flex items-center gap-3">
+            <div className="flex-1 min-w-0">
+                <p className="text-[15px] font-semibold">Install app</p>
+                <p className="mt-0.5 text-[14px] text-muted">Put Kab Doge? on your Home Screen. Opens full screen, no app store.</p>
+            </div>
+            <button type="button" onClick={() => promptInstall()} className="press h-11 px-5 rounded-full bg-ink text-white text-[15px] font-semibold flex items-center gap-2 cursor-pointer">
+                <Smartphone size={17} strokeWidth={1.9} /> Install
+            </button>
+        </div>
+    );
+}
 
 /** Type the business name to confirm, then everything goes. */
 function DeleteAccountSheet({ business, onClose }: { business: Business; onClose: () => void }) {
@@ -158,6 +176,8 @@ export default function AccountSection({ email }: { email: string | undefined })
                     </div>
                 </div>
             )}
+
+            <InstallApp />
 
             <div className="mt-6 pt-5 border-t border-line">
                 <p className="text-[15px] font-semibold">Download my data</p>

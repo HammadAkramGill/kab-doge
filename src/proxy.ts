@@ -66,5 +66,5 @@ function redirect(request: NextRequest, to: string, from: NextResponse) {
 
 export const config = {
     // everything except Next's files, images and other static files, the favicon, and the public bill page /b/…
-    matcher: ["/((?!_next/static|_next/image|favicon\\.ico|b/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|webmanifest)$).*)"],
+    matcher: ["/((?!_next/static|_next/image|favicon\\.ico|icon$|apple-icon$|icons/|b/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|webmanifest)$).*)"],
 };

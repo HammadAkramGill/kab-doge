@@ -3,6 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import { setDemoLinks } from "./reminder";
+// catches Android's install prompt early, for "Install app" in Settings
+import "./install";
 import type { BusinessSettings } from "./business-types";
 
 export type Business = {

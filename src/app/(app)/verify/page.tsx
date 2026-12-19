@@ -121,7 +121,7 @@ export default function VerifyPage() {
     }
 
     return (
-        <main className="px-5 pt-[calc(env(safe-area-inset-top)+16px)] lg:pt-10">
+        <main className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
             <header className="in flex items-baseline gap-3">
                 <h1 className="text-[34px] lg:text-[40px] font-bold tracking-[-1.6px]">To verify</h1>
                 {open.length > 0 && (

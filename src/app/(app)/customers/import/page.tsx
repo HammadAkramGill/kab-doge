@@ -98,7 +98,7 @@ export default function ImportCustomersPage() {
     }
 
     return (
-        <main className="px-5 pt-[calc(env(safe-area-inset-top)+16px)] lg:pt-10 pb-10">
+        <main className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10 pb-10">
             <header className="in flex items-center gap-3">
                 <Link href="/customers" aria-label={`Back to ${people}`} className="press size-11 rounded-full bg-mist flex items-center justify-center">
                     <ChevronLeft size={22} strokeWidth={1.9} />

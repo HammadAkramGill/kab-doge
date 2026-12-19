@@ -86,7 +86,7 @@ export default function NotificationsPage() {
     }, [all, now]);
 
     return (
-        <main className="px-5 pt-[calc(env(safe-area-inset-top)+16px)] lg:pt-10 lg:max-w-2xl">
+        <main className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10 lg:max-w-2xl">
             {/* phone: back and Mark all on top, the title below; laptop: one line */}
             <header className="in flex flex-wrap items-center gap-x-3 gap-y-3">
                 <Link href="/home" aria-label="Back to Home" className="press lg:hidden size-11 shrink-0 rounded-full bg-mist flex items-center justify-center">

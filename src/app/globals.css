@@ -404,3 +404,11 @@ select:focus-visible,
     transform: none;
   }
 }
+
+/* Top notch space for app pages; the demo banner already covers it, so the page below doesn't add it again. */
+:root {
+  --sat: env(safe-area-inset-top);
+}
+.demo-bar ~ * {
+  --sat: 0px;
+}

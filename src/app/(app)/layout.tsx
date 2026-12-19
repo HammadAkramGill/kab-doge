@@ -1,5 +1,6 @@
 import AuthGate from "@/components/AuthGate";
 import DemoBanner from "@/components/DemoBanner";
+import InstallHint from "@/components/InstallHint";
 import Sidebar from "@/components/Sidebar";
 import TabBar from "@/components/TabBar";
 import { LiveProvider } from "@/lib/live";
@@ -16,6 +17,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 </div>
             </div>
             <TabBar />
+            <InstallHint />
             </LiveProvider>
         </AuthGate>
     );

@@ -136,7 +136,7 @@ export default function SettingsPage() {
     if (!business) return null;
 
     return (
-        <main className="px-5 pt-[calc(env(safe-area-inset-top)+16px)] lg:pt-10">
+        <main className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
             <header className="in">
                 <h1 className="text-[34px] lg:text-[40px] font-bold tracking-[-1.6px]">Settings</h1>
                 <p className="text-[15px] text-muted truncate">{business.name}</p>
