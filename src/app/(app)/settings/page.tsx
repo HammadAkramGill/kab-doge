@@ -5,6 +5,7 @@ import MessagesSection from "@/components/settings/MessagesSection";
 import CollectingSection from "@/components/settings/CollectingSection";
 import PaymentsSection from "@/components/settings/PaymentsSection";
 import AccountSection from "@/components/settings/AccountSection";
+import DataSection from "@/components/settings/DataSection";
 import TypeSection, { typeSectionLabel } from "@/components/settings/TypeSection";
 import { LegalLinks, MadeBy } from "@/components/LegalLinks";
 import Toast from "@/components/Toast";
@@ -19,6 +20,7 @@ function sectionsFor(type: string | null) {
         { id: "payments", label: "Where customers pay" },
         { id: "collecting", label: "Who collects" },
         { id: "messages", label: "Messages" },
+        { id: "data", label: "Data" },
         { id: "account", label: "Account" },
     ];
 }
@@ -159,6 +161,7 @@ export default function SettingsPage() {
                     <PaymentsSection business={business} toast={show} />
                     <CollectingSection business={business} toast={show} />
                     <MessagesSection business={business} toast={show} />
+                    <DataSection />
                     <AccountSection email={user?.email} />
                     <footer className="py-2 flex flex-col items-center gap-1 text-center">
                         <MadeBy />

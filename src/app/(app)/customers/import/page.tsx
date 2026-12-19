@@ -3,15 +3,17 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Download, FileUp, RotateCcw } from "lucide-react";
+import { ChevronLeft, FileUp, RotateCcw } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useBusiness } from "@/lib/business";
 import { useType } from "@/lib/useType";
 import { usePlans } from "@/lib/plans";
 import { addMonths, ensureMonthBills, formatRs, monthStart } from "@/lib/bills";
-import { downloadCsv } from "@/lib/csv";
-import { columnsFor, readImport, templateCsv, type ImportResult } from "@/lib/import";
+import { SHEET_ACCEPT, isSheetFile, readTable } from "@/lib/sheet";
+import { columnsFor, readImport, templateCsv, templateRows, type ImportResult } from "@/lib/import";
 import Busy from "@/components/Busy";
+import { formatPhone } from "@/lib/phone";
+import TemplateButtons from "@/components/TemplateButtons";
 
 export default function ImportCustomersPage() {
     const router = useRouter();
@@ -24,6 +26,7 @@ export default function ImportCustomersPage() {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [progress, setProgress] = useState("");
+    const [reading, setReading] = useState(false);
 
     const people = t.people.toLowerCase();
     const cols = useMemo(() => columnsFor(t, plans ?? []), [t, plans]);
@@ -35,9 +38,17 @@ export default function ImportCustomersPage() {
         setError("");
         if (t.plans && plans === null) return setError(`Still loading your ${t.plans.many.toLowerCase()}. Try again in a moment.`);
         if (f.size > 2 * 1024 * 1024) return setError("That file is over 2 MB. Split it and import in parts.");
-        if (!/\.csv$/i.test(f.name) && f.type !== "text/csv") return setError("Pick a .csv file. In Excel or Google Sheets: File › Download › CSV.");
-        setFileName(f.name);
-        setResult(readImport(await f.text(), t, plans ?? [], business?.settings));
+        if (!isSheetFile(f)) return setError("Pick an Excel (.xlsx, .xls) or CSV file.");
+        setReading(true);
+        try {
+            const table = await readTable(f);
+            setFileName(f.name);
+            setResult(readImport(table, t, plans ?? [], business?.settings));
+        } catch {
+            setError("Couldn't read that file. Save it again as .xlsx or CSV and try again.");
+        } finally {
+            setReading(false);
+        }
     }
 
     async function importAll() {
@@ -49,7 +60,7 @@ export default function ImportCustomersPage() {
             const made: { id: string; opening: number }[] = [];
             for (let i = 0; i < ready.length; i += 100) {
                 const part = ready.slice(i, i + 100);
-                setProgress(`Saving ${Math.min(i + part.length, ready.length)} of ${ready.length}…`);
+                setProgress(`Saving ${Math.min(i + part.length, ready.length)} of ${ready.length}`);
                 const { data, error } = await supabase
                     .from("customers")
                     .insert(part.map((r) => ({ ...r.patch, business_id: business.id })))
@@ -60,7 +71,7 @@ export default function ImportCustomersPage() {
             // money owed from before Kab Doge: one unpaid bill for last month, "Opening balance"
             const openings = made.filter((m) => m.opening > 0);
             if (openings.length) {
-                setProgress("Adding opening balances…");
+                setProgress("Adding opening balances");
                 const month = addMonths(monthStart(), -1);
                 const { error } = await supabase.from("bills").upsert(
                     openings.map((m) => ({ business_id: business.id, customer_id: m.id, month, amount: m.opening, breakdown: { opening_balance: m.opening } })),
@@ -68,7 +79,7 @@ export default function ImportCustomersPage() {
                 );
                 if (error) setError("Imported, but the opening balances couldn't be added.");
             }
-            setProgress("Making this month's bills…");
+            setProgress("Making this month's bills");
             await ensureMonthBills(business).catch(() => {});
             router.replace(`/customers?imported=${made.length}`);
         } catch {
@@ -100,14 +111,8 @@ export default function ImportCustomersPage() {
                     <section className="rounded-[28px] bg-sky p-5 lg:p-7">
                         <p className="text-[13px] font-semibold text-ink/60">Step 1</p>
                         <h2 className="mt-1 text-[20px] font-bold tracking-tight">Get the template</h2>
-                        <p className="mt-1 text-[15px] text-ink/70">Fill it in Excel or Google Sheets, one {t.person.toLowerCase()} a line, then save it as CSV.</p>
-                        <button
-                            type="button"
-                            onClick={() => downloadCsv(`kab-doge-${people}-template.csv`, templateCsv(t, plans ?? []))}
-                            className="press mt-5 h-12 px-5 rounded-full bg-ink text-white text-[15px] font-semibold flex items-center gap-2 cursor-pointer"
-                        >
-                            <Download size={17} strokeWidth={2} /> Download template
-                        </button>
+                        <p className="mt-1 text-[15px] text-ink/70">Fill it in Excel or Google Sheets, one {t.person.toLowerCase()} a line. Your own sheet works too if the columns are close.</p>
+                        <TemplateButtons people={people} rows={() => templateRows(t, plans ?? [])} csv={() => templateCsv(t, plans ?? [])} className="mt-5" />
                         <p className="mt-5 text-[13px] font-semibold text-ink/60">Columns</p>
                         <ul className="mt-2 flex flex-wrap gap-1.5">
                             {cols.map((c) => (
@@ -128,9 +133,9 @@ export default function ImportCustomersPage() {
                             <span className="size-12 rounded-full bg-white flex items-center justify-center">
                                 <FileUp size={22} strokeWidth={1.9} />
                             </span>
-                            <span className="text-[16px] font-semibold">Choose a CSV file</span>
-                            <span className="text-[13px] text-muted">You&apos;ll see every line before anything is saved</span>
-                            <input ref={file} type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
+                            <span className="text-[16px] font-semibold">{reading ? <Busy>Reading</Busy> : "Choose an Excel or CSV file"}</span>
+                            <span className="text-[13px] text-muted">.xlsx, .xls or .csv · You&apos;ll see every line before anything is saved</span>
+                            <input ref={file} type="file" accept={SHEET_ACCEPT} className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
                         </label>
                         {error && (
                             <p role="alert" className="mt-3 text-sm font-medium text-late">
@@ -181,7 +186,7 @@ export default function ImportCustomersPage() {
                                             <span className="lg:hidden text-muted font-normal tabular-nums">{r.line} · </span>
                                             {r.name || <span className="text-muted font-normal">No name</span>}
                                         </span>
-                                        <span className="text-muted tabular-nums truncate hidden lg:block">{r.phone || "—"}</span>
+                                        <span className="text-muted tabular-nums truncate hidden lg:block">{r.phone ? formatPhone(r.phone) : "—"}</span>
                                         <span className="tabular-nums truncate hidden lg:block">{r.summary || "—"}</span>
                                         <span className="tabular-nums hidden lg:block">{r.opening ? formatRs(r.opening) : "—"}</span>
                                         <span className={`block mt-0.5 lg:mt-0 text-[13px] lg:text-[14px] ${r.error ? "text-late font-semibold" : "text-paid font-semibold"}`}>
@@ -189,7 +194,7 @@ export default function ImportCustomersPage() {
                                                 <>
                                                     Ready
                                                     <span className="lg:hidden font-normal text-muted">
-                                                        {[r.phone, r.summary, r.opening ? `${formatRs(r.opening)} owed` : ""].filter(Boolean).map((s) => ` · ${s}`)}
+                                                        {[r.phone && formatPhone(r.phone), r.summary, r.opening ? `${formatRs(r.opening)} owed` : ""].filter(Boolean).map((s) => ` · ${s}`)}
                                                     </span>
                                                 </>
                                             )}
@@ -220,3 +225,4 @@ export default function ImportCustomersPage() {
         </main>
     );
 }
+

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileUp, Plus, Search } from "lucide-react";
+import { Plus, Search, Upload } from "lucide-react";
 import CustomerSheet from "@/components/CustomerSheet";
 import StatusPill from "@/components/StatusPill";
 import Toast, { type ToastData } from "@/components/Toast";
@@ -116,8 +116,8 @@ function EmptyState() {
             >
                 <Plus size={18} strokeWidth={2.2} /> Add your first {t.person.toLowerCase()}
             </Link>
-            <Link href="/customers/import" className="press mt-2 h-11 px-5 rounded-full text-[15px] font-semibold text-muted flex items-center gap-2">
-                <FileUp size={17} strokeWidth={2} /> Or import a list
+            <Link href="/customers/import" className="press mt-3 h-14 px-8 rounded-full bg-mist text-base font-semibold flex items-center gap-2">
+                <Upload size={18} strokeWidth={2.1} aria-hidden /> Import from Excel or CSV
             </Link>
         </div>
     );
@@ -323,12 +323,14 @@ export default function CustomersPage() {
                 {customers && customers.length > 0 && (
                     <span className="text-[17px] font-semibold text-muted tabular-nums">{customers.length}</span>
                 )}
-                <Link
-                    href="/customers/import"
-                    className="press self-center ml-auto h-10 pl-3.5 pr-4 rounded-full border border-line text-[14px] font-semibold flex items-center gap-1.5"
-                >
-                    <FileUp size={16} strokeWidth={2} /> Import
-                </Link>
+                <div className="self-center ml-auto flex items-center gap-2">
+                    <Link href="/customers/import" className="press h-10 pl-3.5 pr-4 rounded-full border border-line text-[14px] font-semibold flex items-center gap-1.5">
+                        <Upload size={16} strokeWidth={2.1} aria-hidden /> Import
+                    </Link>
+                    <Link href="/customers/new" aria-label={`Add ${t.person.toLowerCase()}`} className="press h-10 pl-3 pr-4 rounded-full bg-ink text-white text-[14px] font-semibold flex items-center gap-1.5">
+                        <Plus size={17} strokeWidth={2.2} aria-hidden /> Add
+                    </Link>
+                </div>
             </header>
 
             {error && (

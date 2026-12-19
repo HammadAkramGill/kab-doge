@@ -1,6 +1,6 @@
 "use client";
 import { LegalLinks } from "@/components/LegalLinks";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 import Logo from "@/components/Logo";
@@ -37,8 +37,13 @@ export default function SetupPage() {
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
 
+    // where "Start collecting" goes; "Import it" sends a new owner to the import page instead
+    const dest = useRef("/home");
+    // set once the business is saved, so the "already set up" redirect below doesn't override where we're going
+    const leaving = useRef(false);
+
     useEffect(() => {
-        if (loading) return;
+        if (loading || leaving.current) return;
         if (!user) router.replace("/");
         else if (business) router.replace("/home");
     }, [loading, user, business, router]);
@@ -80,8 +85,9 @@ export default function SetupPage() {
                     // the business is saved; plans can be added in Settings
                 }
             }
+            leaving.current = true;
             await refresh();
-            router.replace("/home");
+            router.replace(dest.current);
         } catch {
             setError("Can't reach the server. Check your internet.");
         } finally {
@@ -210,10 +216,25 @@ export default function SetupPage() {
                 <button
                     type="submit"
                     disabled={busy}
+                    onClick={() => (dest.current = "/home")}
                     className="press h-14 rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:cursor-default"
                 >
                     {busy ? <Busy>{step === 1 && t.extra ? "One moment" : "Setting up"}</Busy> : step === 1 && t.extra ? "Next" : "Start collecting"}
                 </button>
+                {/* last step: owners with a register or sheet can bring it in straight away */}
+                {!(step === 1 && t.extra) && (
+                    <p className="-mt-1 text-center text-[15px] text-muted">
+                        Already have a list?{" "}
+                        <button
+                            type="submit"
+                            disabled={busy}
+                            onClick={() => (dest.current = "/customers/import")}
+                            className="font-semibold text-ink underline underline-offset-[3px] cursor-pointer disabled:cursor-default"
+                        >
+                            Import it
+                        </button>
+                    </p>
+                )}
             </form>
             <LegalLinks className="mt-8 text-center" />
         </main>

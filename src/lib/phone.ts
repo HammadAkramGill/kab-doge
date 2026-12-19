@@ -2,6 +2,8 @@
 export function normalizePhone(raw: string) {
     let d = raw.replace(/\D/g, "");
     if (d.startsWith("92")) d = "0" + d.slice(2);
+    // spreadsheets drop the leading 0 of a number typed as 03001234567
+    else if (/^3\d{9}$/.test(d)) d = "0" + d;
     return /^03\d{9}$/.test(d) ? d : null;
 }
 

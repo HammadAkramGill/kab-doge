@@ -29,10 +29,15 @@ export function columnsFor(t: TypeConfig, plans: Plan[]): Column[] {
     return cols;
 }
 
-/** A filled-in example template, ready to download. */
-export function templateCsv(t: TypeConfig, plans: Plan[]) {
+/** The template's header row and one example row. */
+export function templateRows(t: TypeConfig, plans: Plan[]) {
     const cols = columnsFor(t, plans);
-    return toCsv([cols.map((c) => c.header), cols.map((c) => c.example)]);
+    return [cols.map((c) => c.header), cols.map((c) => c.example)];
+}
+
+/** A filled-in example template as CSV, ready to download. */
+export function templateCsv(t: TypeConfig, plans: Plan[]) {
+    return toCsv(templateRows(t, plans));
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -107,9 +112,9 @@ export type ImportRow = {
 
 export type ImportResult = { rows: ImportRow[]; unknownColumns: string[]; error?: string };
 
-/** Reads an uploaded CSV and checks every row the same way the Add form does. */
-export function readImport(text: string, t: TypeConfig, plans: Plan[], settings?: BusinessSettings | null): ImportResult {
-    const table = parseCsv(text);
+/** Reads an uploaded file (CSV text, or rows already read from Excel) and checks every row the same way the Add form does. */
+export function readImport(input: string | string[][], t: TypeConfig, plans: Plan[], settings?: BusinessSettings | null): ImportResult {
+    const table = typeof input === "string" ? parseCsv(input) : input;
     if (table.length < 2) return { rows: [], unknownColumns: [], error: "The file has no rows under the header. Fill in the template and try again." };
     const cols = columnsFor(t, plans);
     const header = table[0];
