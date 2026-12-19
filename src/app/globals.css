@@ -513,3 +513,17 @@ select:focus-visible,
     opacity: 0;
   }
 }
+
+/* the red button that confirms something final: Sign out, Delete everything */
+.danger {
+    background-color: #b42318;
+}
+.danger:active:not(:disabled) {
+    background-color: #9b1d14;
+    box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.3);
+}
+@media (hover: hover) and (pointer: fine) {
+    .danger:hover:not(:disabled) {
+        background-color: #9b1d14;
+    }
+}

@@ -110,7 +110,7 @@ function DeleteAccountSheet({ business, onClose }: { business: Business; onClose
                         <button
                             type="submit"
                             disabled={!matches || busy}
-                            className={`press h-13 lg:flex-1 rounded-full bg-late text-white text-[16px] font-semibold cursor-pointer disabled:cursor-default ${matches ? "" : "opacity-40"}`}
+                            className={`press h-13 danger lg:flex-1 rounded-full text-white text-[16px] font-semibold cursor-pointer disabled:cursor-default ${matches ? "" : "opacity-40"}`}
                         >
                             {busy ? <Busy>Deleting</Busy> : "Delete everything"}
                         </button>
@@ -229,7 +229,7 @@ export default function AccountSection({ email }: { email: string | undefined })
                                     disabled={busy}
                                     data-busy={busy || undefined}
                                     aria-label={busy ? "Signing out" : undefined}
-                                    className="press relative h-13 lg:flex-1 rounded-full bg-ink text-white text-[16px] font-semibold cursor-pointer disabled:cursor-default"
+                                    className="press relative h-13 danger lg:flex-1 rounded-full text-white text-[16px] font-semibold cursor-pointer disabled:cursor-default"
                                 >
                                     <span className="tap-label">Sign out</span>
                                     <span className="tap-dots">
