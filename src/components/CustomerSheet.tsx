@@ -7,6 +7,7 @@ import Sheet from "./Sheet";
 import ReverseConfirm from "./ReverseConfirm";
 import ClaimCard from "./ClaimCard";
 import { logActivity } from "@/lib/activity";
+import { useAdding } from "@/lib/adding";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { SHEET_MS, useSheetMotion } from "@/lib/useSheetMotion";
 import StartBillingChoice, { billFrom, type StartChoice } from "./StartBillingChoice";
@@ -472,7 +473,8 @@ function EditForm({
     onBillsChanged: () => void;
     onCancel: () => void;
     onSaved: (c: Customer, billAmount?: number) => void;
-}) {
+}) {    useAdding();
+
     const startedAs: StartChoice = customer.bill_from && customer.bill_from > month ? "next" : "this";
     const [start, setStart] = useState<StartChoice>(startedAs);
     const [draft, setDraft] = useState<Draft>(() => draftFrom(customer));

@@ -3,6 +3,7 @@ import { useState } from "react";
 import Morph from "../Morph";
 import Sheet from "../Sheet";
 import { field } from "./Section";
+import { useAdding } from "@/lib/adding";
 import { supabase } from "@/lib/supabase";
 import { methodKinds, displayNumber } from "@/lib/methods";
 import { normalizePhone } from "@/lib/phone";
@@ -29,6 +30,7 @@ const titleHint: Record<string, string> = {
 
 /** Add or edit a payment method: kind chips, title, number. Edit also has Make default and Delete. */
 export default function MethodSheet({ businessId, method, isFirst, onClose, onChanged }: Props) {
+    useAdding();
     const [kind, setKind] = useState(method?.kind && method.kind !== "qr" ? method.kind : "easypaisa");
     const [title, setTitle] = useState(method?.title ?? "");
     const [number, setNumber] = useState(method?.number ? displayNumber(method.kind, method.number) : "");

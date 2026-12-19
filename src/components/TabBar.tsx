@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { House, Users, ReceiptText, SlidersHorizontal, Plus } from "lucide-react";
+import { useIsAdding } from "@/lib/adding";
 import { useLive } from "@/lib/live";
 import { useType } from "@/lib/useType";
 
@@ -19,6 +20,7 @@ export default function TabBar() {
     const active = Math.max(0, tabs.findIndex((t) => at.startsWith(t.href)));
     const { claims } = useLive();
     const t = useType();
+    const adding = useIsAdding();
 
     return (
         <div
@@ -50,13 +52,16 @@ export default function TabBar() {
                         );
                     })}
                 </nav>
-                <Link
-                    href="/customers/new"
-                    aria-label={`Add ${t.person.toLowerCase()}`}
-                    className="press pointer-events-auto size-[68px] rounded-full bg-ink text-white flex items-center justify-center shadow-[0_4px_10px_rgba(0,0,0,.18)]"
-                >
-                    <Plus size={26} strokeWidth={2} />
-                </Link>
+                {/* not while adding already: fades out, and can't be tapped or reached with Tab */}
+                <div inert={adding} className={`transition-[opacity,scale] duration-200 ease-ios ${adding ? "opacity-0 scale-90" : ""}`}>
+                    <Link
+                        href="/customers/new"
+                        aria-label={`Add ${t.person.toLowerCase()}`}
+                        className="press pointer-events-auto size-[68px] rounded-full bg-ink text-white flex items-center justify-center shadow-[0_4px_10px_rgba(0,0,0,.18)]"
+                    >
+                        <Plus size={26} strokeWidth={2} />
+                    </Link>
+                </div>
             </div>
         </div>
     );

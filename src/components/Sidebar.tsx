@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { House, Users, ReceiptText, ShieldCheck, SlidersHorizontal, Plus, Route } from "lucide-react";
 import Logo from "./Logo";
+import { useIsAdding } from "@/lib/adding";
 import { useLive } from "@/lib/live";
 import { useType } from "@/lib/useType";
 
@@ -25,6 +26,7 @@ export default function Sidebar() {
     const links = t.billing === "khata" ? [...named.slice(0, 3), { href: "/round", label: "Today's round", icon: Route }, ...named.slice(3)] : named;
     const active = links.findIndex((l) => path.startsWith(l.href));
     const { claims } = useLive();
+    const adding = useIsAdding();
 
     return (
         <aside className="fixed-bar hidden lg:flex fixed inset-y-0 left-0 z-40 w-64 flex-col border-r border-line bg-white px-5 py-7">
@@ -66,12 +68,14 @@ export default function Sidebar() {
                 })}
             </nav>
 
-            <Link
-                href="/customers/new"
-                className="side-add press mt-auto flex items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-[15px] font-semibold text-white"
-            >
-                <Plus size={18} strokeWidth={2.2} className="side-plus" /> Add {t.person.toLowerCase()}
-            </Link>
+            <div inert={adding} className={`mt-auto transition-[opacity,scale] duration-200 ease-ios ${adding ? "opacity-0 scale-90" : ""}`}>
+                <Link
+                    href="/customers/new"
+                    className="side-add press flex items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-[15px] font-semibold text-white"
+                >
+                    <Plus size={18} strokeWidth={2.2} className="side-plus" /> Add {t.person.toLowerCase()}
+                </Link>
+            </div>
         </aside>
     );
 }

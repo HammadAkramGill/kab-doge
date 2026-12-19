@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ArrowDown, ArrowUp, Pencil, Plus } from "lucide-react";
 import Section, { SaveBar } from "./Section";
 import { AdmissionSettings, MilkSettings, PlanPresetsEditor } from "../TypeSetup";
+import { useAdding } from "@/lib/adding";
 import { supabase } from "@/lib/supabase";
 import { pickSettings, saveSettings } from "@/lib/settings";
 import { useBusiness, type Business } from "@/lib/business";
@@ -22,6 +23,7 @@ export function typeSectionLabel(type: string | null) {
 function PlansManager({ business, t, toast }: { business: Business; t: TypeConfig; toast: (m: string) => void }) {
     const { plans, error, reload, setPlans } = usePlans();
     const [editing, setEditing] = useState<string | "new" | null>(null);
+    useAdding(editing !== null);
     const [draft, setDraft] = useState<PlanPreset>({ name: "", price: 0, period_months: 1, meta: {} });
     const [busy, setBusy] = useState(false);
     const [formError, setFormError] = useState("");
