@@ -19,14 +19,16 @@ function afterSignIn(hasBusiness: boolean) {
 
 function friendly(message: string, mode: Mode) {
     const m = message.toLowerCase();
-    if (m.includes("invalid login")) return "That email and password don't match. Try again.";
+    if (typeof navigator !== "undefined" && !navigator.onLine) return "No internet – try again.";
+    if (m.includes("invalid login") || m.includes("invalid credentials")) return "Wrong email or password.";
+    if (m.includes("not confirmed")) return "Confirm your email first, then sign in.";
     if (m.includes("already registered") || m.includes("already exists"))
         return "There's already an account with this email. Sign in instead.";
     if (m.includes("password") && m.includes("6")) return "Use at least 6 characters for your password.";
     if (m.includes("email") && (m.includes("invalid") || m.includes("valid")))
         return "That email doesn't look right.";
     if (m.includes("rate") || m.includes("too many")) return "Too many tries. Wait a minute and try again.";
-    if (m.includes("fetch") || m.includes("network")) return "Can't reach the server. Check your internet.";
+    if (m.includes("fetch") || m.includes("network") || m.includes("load failed")) return "No internet – try again.";
     return mode === "signin" ? "Couldn't sign you in. Try again." : "Couldn't create your account. Try again.";
 }
 
@@ -38,11 +40,23 @@ export default function LoginPage() {
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
+    // set once sign-in worked and the page is on its way out, so nothing else navigates or resets the form
+    const [leaving, setLeaving] = useState(false);
 
-    // Already signed in (or just signed in): send them on.
+    // Opened while already signed in: send them on. Not while the form is signing in, which navigates itself.
     useEffect(() => {
-        if (!loading && user) router.replace(afterSignIn(!!business));
-    }, [loading, user, business, router]);
+        if (!loading && user && !busy && !leaving) router.replace(afterSignIn(!!business));
+    }, [loading, user, business, router, busy, leaving]);
+
+    /**
+     * After signing in: a full page load, not a client-side navigation. The session cookie is already
+     * written by then, and a fresh request is the one the proxy is sure to see it on, so it can't bounce
+     * the owner back here (a client navigation could reuse a redirect cached while signed out).
+     */
+    function go(to: string) {
+        setLeaving(true);
+        window.location.assign(to);
+    }
 
     async function submit(e: React.FormEvent) {
         e.preventDefault();
@@ -61,21 +75,21 @@ export default function LoginPage() {
                     : await supabase.auth.signUp(creds);
             if (error) {
                 setError(friendly(error.message, mode));
+                setBusy(false);
                 return;
             }
             if (!data.session) {
                 setError("Check your inbox to confirm your email, then sign in.");
+                setBusy(false);
                 return;
             }
             const next = await refresh();
-            setPassword("");
-            router.replace(afterSignIn(!!next.business));
+            go(afterSignIn(!!next.business));
+            return; // stay busy until the next page takes over
         } catch (err) {
             setError(friendly(err instanceof Error ? err.message : "", mode));
-        } finally {
-            // the page stays mounted in the background after navigating, so always reset
-            setBusy(false);
         }
+        setBusy(false);
     }
 
     const signin = mode === "signin";
@@ -127,10 +141,10 @@ export default function LoginPage() {
 
                     <button
                         type="submit"
-                        disabled={busy}
+                        disabled={busy || leaving}
                         className="press mt-2 h-14 rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:cursor-default"
                     >
-                        {busy ? "…" : signin ? "Sign in" : "Create account"}
+                        {busy || leaving ? "…" : signin ? "Sign in" : "Create account"}
                     </button>
                     {!signin && (
                         <p className="text-center text-[13px] text-muted">
