@@ -1,6 +1,6 @@
 "use client";
 import { Plus, X } from "lucide-react";
-import { MONTH_NAMES, type BusinessSettings, type PlanPreset, type TypeConfig } from "@/lib/business-types";
+import { defaultVacations, readVacations, type BusinessSettings, type PlanPreset, type TypeConfig, type Vacation } from "@/lib/business-types";
 
 export const inputCls = "h-12 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-muted";
 const chip = (on: boolean) =>
@@ -120,32 +120,98 @@ export function MilkSettings({ value, onChange }: { value: BusinessSettings; onC
     );
 }
 
-/** School van: months with no or half fee. */
+const fmtDay = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const daysBetween = (a: string, b: string) => Math.round((new Date(b + "T00:00:00").getTime() - new Date(a + "T00:00:00").getTime()) / 86400000) + 1;
+
+/** What's wrong with the breaks, if anything (checked before saving). */
+export function vacationError(s: BusinessSettings) {
+    if (!Array.isArray(s.vacations)) return null;
+    for (const v of s.vacations) {
+        if (!v.name.trim()) return "Give each break a name, like Summer vacation.";
+        if (!v.start || !v.end) return `Pick the first and last day of ${v.name.trim()}.`;
+        if (v.end < v.start) return `${v.name.trim()} should end after it starts.`;
+    }
+    return null;
+}
+
+const CHARGES = [
+    { value: "none", label: "No fee", note: "Only school days in the month are charged." },
+    { value: "half", label: "Half fee", note: "Vacation days count at half." },
+    { value: "full", label: "Full fee", note: "Vacations don't change the bill." },
+] as const;
+
+/** Tuition and vans: school breaks with exact dates, and how vacation days are charged. */
 export function VacationSettings({ value, onChange }: { value: BusinessSettings; onChange: (s: BusinessSettings) => void }) {
-    const v = value.vacations ?? { months: [6, 7], mode: "none" as const };
-    const toggle = (m: number) => onChange({ ...value, vacations: { ...v, months: v.months.includes(m) ? v.months.filter((x) => x !== m) : [...v.months, m].sort((a, b) => a - b) } });
+    const { charge } = readVacations(value);
+    // the raw list, so a break still being filled in (no dates yet) stays on screen
+    const breaks = Array.isArray(value.vacations) ? value.vacations : readVacations(value).breaks;
+    // the editor always writes the new shape (an old { months } setting is converted on the first change)
+    const setBreaks = (next: Vacation[]) => onChange({ ...value, vacations: next, vacation_charge: charge });
+    const set = (i: number, patch: Partial<Vacation>) => setBreaks(breaks.map((v, j) => (j === i ? { ...v, ...patch } : v)));
+    const dateCls = `${inputCls} bg-white tabular-nums`;
     return (
-        <div className="flex flex-col gap-4">
-            <div>
-                <p className="text-sm font-semibold">Vacation months</p>
-                <div className="mt-2 grid grid-cols-4 gap-2">
-                    {MONTH_NAMES.map((name, i) => (
-                        <button key={name} type="button" aria-pressed={v.months.includes(i + 1)} aria-label={name} onClick={() => toggle(i + 1)} className={`${chip(v.months.includes(i + 1))} px-0`}>
-                            {name.slice(0, 3)}
+        <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2">
+                <p className="text-sm font-semibold">Breaks</p>
+                {breaks.length === 0 && <p className="text-[14px] text-muted">No breaks yet. Add summer or winter vacations so their days are charged the way you choose below.</p>}
+                {breaks.map((v, i) => {
+                    const ok = v.start && v.end && v.end >= v.start;
+                    return (
+                        <div key={i} className="rounded-[20px] bg-mist p-3 flex flex-col gap-2">
+                            <div className="grid grid-cols-[1fr_auto] gap-2">
+                                <input aria-label="Break name" placeholder="Summer vacation" value={v.name} onChange={(e) => set(i, { name: e.target.value })} className={`${inputCls} bg-white`} />
+                                <button
+                                    type="button"
+                                    aria-label={`Remove ${v.name || "break"}`}
+                                    onClick={() => setBreaks(breaks.filter((_, j) => j !== i))}
+                                    className="press size-12 rounded-full bg-white flex items-center justify-center cursor-pointer"
+                                >
+                                    <X size={18} strokeWidth={2} />
+                                </button>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                                <label className="flex flex-col gap-1">
+                                    <span className="px-1 text-[12px] font-semibold text-muted">From</span>
+                                    <input type="date" value={v.start} onChange={(e) => set(i, { start: e.target.value })} className={dateCls} />
+                                </label>
+                                <label className="flex flex-col gap-1">
+                                    <span className="px-1 text-[12px] font-semibold text-muted">To</span>
+                                    <input type="date" value={v.end} min={v.start || undefined} onChange={(e) => set(i, { end: e.target.value })} className={dateCls} />
+                                </label>
+                            </div>
+                            {ok && (
+                                <p className="px-1 text-[13px] text-muted tabular-nums">
+                                    {fmtDay(v.start)} – {fmtDay(v.end)} · {daysBetween(v.start, v.end)} days
+                                </p>
+                            )}
+                        </div>
+                    );
+                })}
+                <button
+                    type="button"
+                    onClick={() => setBreaks([...breaks, { name: breaks.length ? "" : "Summer vacation", start: "", end: "" }])}
+                    className="press h-12 rounded-[16px] border border-dashed border-line text-[15px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                    <Plus size={17} strokeWidth={2} /> Add a break
+                </button>
+            </div>
+            <fieldset>
+                <legend className="text-sm font-semibold">How vacation days are charged</legend>
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                    {CHARGES.map((c) => (
+                        <button
+                            key={c.value}
+                            type="button"
+                            aria-pressed={charge === c.value}
+                            onClick={() => onChange({ ...value, vacations: breaks, vacation_charge: c.value })}
+                            className={`${chip(charge === c.value)} px-2`}
+                        >
+                            {c.label}
                         </button>
                     ))}
                 </div>
-            </div>
-            <div>
-                <p className="text-sm font-semibold">In vacation months</p>
-                <div className="mt-2 flex gap-2">
-                    {(["none", "half"] as const).map((m) => (
-                        <button key={m} type="button" aria-pressed={v.mode === m} onClick={() => onChange({ ...value, vacations: { ...v, mode: m } })} className={chip(v.mode === m)}>
-                            {m === "none" ? "No fee" : "Half fee"}
-                        </button>
-                    ))}
-                </div>
-            </div>
+                <p className="mt-2 text-[13px] text-muted">{CHARGES.find((c) => c.value === charge)?.note} A month that&apos;s all vacation with no fee gets no bill.</p>
+            </fieldset>
         </div>
     );
 }
@@ -175,7 +241,7 @@ export function AdmissionSettings({ value, onChange }: { value: BusinessSettings
 /** The defaults a new business of this type starts with. */
 export function defaultSettings(t: TypeConfig): BusinessSettings {
     if (t.key === "milk") return { unit: "litre", milk_rate: 220, delivery: "morning" };
-    if (t.key === "school_van") return { vacations: { months: [6, 7], mode: "none" } };
+    if (t.vacations) return defaultVacations(t);
     if (t.key === "gym") return { grace_days: 3 };
     if (t.key === "isp") return { grace_days: 3, billing_cycle: "fixed", billing_day: 1 };
     return {};

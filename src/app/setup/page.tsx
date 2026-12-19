@@ -9,7 +9,7 @@ import { useBusiness } from "@/lib/business";
 import { normalizePhone } from "@/lib/phone";
 import { businessTypes as types, defaultDueDay, typeConfig, type BusinessSettings, type PlanPreset } from "@/lib/business-types";
 import { insertPlans } from "@/lib/plans";
-import { AdmissionSettings, MilkSettings, PlanPresetsEditor, VacationSettings, defaultSettings } from "@/components/TypeSetup";
+import { AdmissionSettings, MilkSettings, PlanPresetsEditor, VacationSettings, defaultSettings, vacationError } from "@/components/TypeSetup";
 import Busy from "@/components/Busy";
 import BillingQuestions, { dueDayFor } from "@/components/BillingQuestions";
 
@@ -27,6 +27,8 @@ export default function SetupPage() {
     const [plans, setPlans] = useState<PlanPreset[]>([]);
     const [settings, setSettings] = useState<BusinessSettings>({});
     const t = typeConfig(type || "other");
+    // plans, milk rate, admission fee or vacations: one more step
+    const more = !!(t.extra || t.vacations);
 
     function pickType(value: string) {
         setType(value);
@@ -59,7 +61,7 @@ export default function SetupPage() {
         if (!phone) return setError("Enter a mobile number like 0300 1234567.");
 
         // types with presets get one more step first
-        if (step === 1 && t.extra) {
+        if (step === 1 && more) {
             setStep(2);
             window.scrollTo({ top: 0 });
             return;
@@ -67,6 +69,8 @@ export default function SetupPage() {
         const goodPlans = plans.filter((p) => p.name.trim() && p.price > 0).map((p) => ({ ...p, name: p.name.trim() }));
         if (t.plans && !goodPlans.length) return setError(`Add at least one ${t.plans.one.toLowerCase()} with a price.`);
         if (t.key === "milk" && !settings.milk_rate) return setError("Add your rate.");
+        const vacationProblem = vacationError(settings);
+        if (vacationProblem) return setError(vacationProblem);
 
         setBusy(true);
         try {
@@ -169,15 +173,15 @@ export default function SetupPage() {
                             <span className="size-12 rounded-[16px] bg-mint text-paid flex items-center justify-center"><t.Icon size={22} strokeWidth={1.9} /></span>
                             <div>
                                 <p className="text-[17px] font-bold">
-                                    {t.plans ? `Your ${t.plans.many.toLowerCase()}` : t.extra === "milk" ? "Your milk rate" : t.extra === "vacations" ? "Vacations" : "Admission fee"}
+                                    {t.plans ? `Your ${t.plans.many.toLowerCase()}` : t.extra === "milk" ? "Your milk rate" : t.extra === "admission" ? "Admission fee and vacations" : "Vacations"}
                                 </p>
                                 <p className="text-[14px] text-muted">We filled in the usual ones. Change anything.</p>
                             </div>
                         </div>
                         {t.plans && <PlanPresetsEditor t={t} plans={plans} onChange={setPlans} />}
                         {t.extra === "milk" && <MilkSettings value={settings} onChange={setSettings} />}
-                        {t.extra === "vacations" && <VacationSettings value={settings} onChange={setSettings} />}
                         {t.extra === "admission" && <AdmissionSettings value={settings} onChange={setSettings} />}
+                        {t.vacations && <VacationSettings value={settings} onChange={setSettings} />}
                         <button type="button" onClick={() => setStep(1)} className="press -mt-1 self-start h-10 px-1 text-[15px] font-semibold text-muted cursor-pointer">
                             ← Back
                         </button>
@@ -196,10 +200,10 @@ export default function SetupPage() {
                     onClick={() => (dest.current = "/home")}
                     className="press h-14 rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:cursor-default"
                 >
-                    {busy ? <Busy>{step === 1 && t.extra ? "One moment" : "Setting up"}</Busy> : step === 1 && t.extra ? "Next" : "Start collecting"}
+                    {busy ? <Busy>{step === 1 && more ? "One moment" : "Setting up"}</Busy> : step === 1 && more ? "Next" : "Start collecting"}
                 </button>
                 {/* last step: owners with a register or sheet can bring it in straight away */}
-                {!(step === 1 && t.extra) && (
+                {!(step === 1 && more) && (
                     <p className="-mt-1 text-center text-[15px] text-muted">
                         Already have a list?{" "}
                         <button

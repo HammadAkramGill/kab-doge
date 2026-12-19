@@ -574,7 +574,7 @@ function EditForm({
             const discount = checked.patch.discount;
             const oldPart = (bill?.breakdown?.base ?? customer.monthly_fee) - (bill?.discount ?? 0);
             const next = bill ? bill.amount - oldPart + (amount - discount) : 0;
-            if (t.billing === "monthly" && bill && bill.status !== "paid" && !(bill.paid_amount && bill.paid_amount > 0) && !bill.breakdown?.vacation && bill.amount !== next && next > 0) {
+            if (t.billing === "monthly" && bill && bill.status !== "paid" && !(bill.paid_amount && bill.paid_amount > 0) && !bill.breakdown?.vacation && !bill.breakdown?.vacation_days && bill.amount !== next && next > 0) {
                 const { error: billError } = await supabase
                     .from("bills")
                     .update({ amount: next, discount, breakdown: { ...(bill.breakdown ?? {}), base: amount } })

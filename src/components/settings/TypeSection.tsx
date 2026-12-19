@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Pencil, Plus } from "lucide-react";
 import Section, { SaveBar } from "./Section";
-import { AdmissionSettings, MilkSettings, PlanPresetsEditor, VacationSettings } from "../TypeSetup";
+import { AdmissionSettings, MilkSettings, PlanPresetsEditor } from "../TypeSetup";
 import { supabase } from "@/lib/supabase";
 import { pickSettings, saveSettings } from "@/lib/settings";
 import { useBusiness, type Business } from "@/lib/business";
@@ -14,7 +14,7 @@ import { formatRs } from "@/lib/bills";
 export function typeSectionLabel(type: string | null) {
     const t = typeConfig(type);
     if (t.plans) return t.plans.many;
-    const labels: Record<string, string> = { milk: "Milk rate", vacations: "Vacations", admission: "Admission fee" };
+    const labels: Record<string, string> = { milk: "Milk rate", admission: "Admission fee" };
     return (t.extra && labels[t.extra]) || null;
 }
 
@@ -138,9 +138,9 @@ function PlansManager({ business, t, toast }: { business: Business; t: TypeConfi
     );
 }
 
-const TYPE_KEYS = ["unit", "milk_rate", "delivery", "vacations", "admission_fee"] as const;
+const TYPE_KEYS = ["unit", "milk_rate", "delivery", "admission_fee"] as const;
 
-/** Milk rate, vacations or admission fee: stored in businesses.settings. */
+/** Milk rate or admission fee: stored in businesses.settings (vacations have their own section). */
 function SettingsEditor({ business, t, toast }: { business: Business; t: TypeConfig; toast: (m: string) => void }) {
     const { refresh } = useBusiness();
     // only this section's keys: collectors and grace days are saved elsewhere
@@ -166,7 +166,6 @@ function SettingsEditor({ business, t, toast }: { business: Business; t: TypeCon
     return (
         <form onSubmit={save}>
             {t.extra === "milk" && <MilkSettings value={value} onChange={setValue} />}
-            {t.extra === "vacations" && <VacationSettings value={value} onChange={setValue} />}
             {t.extra === "admission" && <AdmissionSettings value={value} onChange={setValue} />}
             {t.extra === "milk" && <p className="mt-3 text-[13px] text-muted">A new rate is used from this month&apos;s bill. Each household can also have its own rate.</p>}
             {error && <p role="alert" className="mt-3 text-sm font-medium text-late">{error}</p>}
@@ -183,9 +182,7 @@ export default function TypeSection({ business, toast }: { business: Business; t
         ? `What ${t.people.toLowerCase()} pay for. Picked when you add a ${t.person.toLowerCase()}.`
         : t.extra === "milk"
           ? "Used for every household's monthly hisaab."
-          : t.extra === "vacations"
-            ? "Months with no fee, or half the fee."
-            : "For new students.";
+          : "For new students.";
     return (
         <Section id="type" title={title} subtitle={subtitle}>
             {t.plans ? <PlansManager business={business} t={t} toast={toast} /> : <SettingsEditor business={business} t={t} toast={toast} />}

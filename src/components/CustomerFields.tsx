@@ -2,7 +2,7 @@
 import { useState } from "react";
 import type { Customer, CustomerDetails } from "@/lib/bills";
 import { formatRs } from "@/lib/bills";
-import { unitLabel, type BusinessSettings, type FieldDef, type TypeConfig } from "@/lib/business-types";
+import { readVacations, unitLabel, type BusinessSettings, type FieldDef, type TypeConfig } from "@/lib/business-types";
 import { formatPhone, normalizePhone } from "@/lib/phone";
 import { periodLabel, type Plan } from "@/lib/plans";
 import { phoneLabel, qty } from "@/lib/customer-info";
@@ -28,6 +28,8 @@ export type Draft = {
     discount: string;
     /** one-time charge on the first bill (installation, admission); only when adding */
     firstCharge: string;
+    /** tuition and vans: full fee even in vacations */
+    vacationFull: boolean;
     details: Record<string, string | string[]>;
 };
 
@@ -46,6 +48,7 @@ export function draftFrom(c?: Customer): Draft {
         rate: c?.rate != null ? String(c.rate) : "",
         discount: c?.discount ? String(c.discount) : "",
         firstCharge: "",
+        vacationFull: c?.details?.vacation_full === true,
         details,
     };
 }
@@ -106,6 +109,7 @@ export function draftToPatch(t: TypeConfig, d: Draft, plans: Plan[] | null, sett
     }
     if (d.addons.length) details.addons = d.addons;
     if (firstCharge && t.firstCharge) details.first_charges = [{ label: t.firstCharge, amount: firstCharge }];
+    if (t.vacations && d.vacationFull) details.vacation_full = true;
     return {
         patch: {
             name: d.name.trim(),
@@ -387,6 +391,24 @@ export default function CustomerFields({
                     <RsInput label="Monthly discount" value={draft.discount} onChange={(v) => set({ discount: v })} placeholder="0" />
                 </label>
             </div>
+
+            {t.vacations && (draft.vacationFull || (readVacations(settings).breaks.length > 0 && readVacations(settings).charge !== "full")) && (
+                <button
+                    type="button"
+                    role="switch"
+                    aria-checked={draft.vacationFull}
+                    onClick={() => set({ vacationFull: !draft.vacationFull })}
+                    className="press -my-1 flex items-center justify-between gap-4 rounded-[18px] bg-mist px-4 py-3 text-left cursor-pointer"
+                >
+                    <span>
+                        <span className="block text-[15px] font-semibold">Charge full fee in vacations</span>
+                        <span className="block text-[13px] text-muted">For example, a {t.key === "school_van" ? "child who still uses the van for summer camp" : "student who keeps coming in the break"}.</span>
+                    </span>
+                    <span className={`relative shrink-0 w-12 h-7 rounded-full transition-colors duration-300 ease-ios ${draft.vacationFull ? "bg-paid" : "bg-[#D6D6D2]"}`}>
+                        <span className={`absolute top-1 left-1 size-5 rounded-full bg-white shadow transition-transform duration-300 ease-ios ${draft.vacationFull ? "translate-x-5" : ""}`} />
+                    </span>
+                </button>
+            )}
 
             <label className="flex flex-col gap-1.5">
                 <Label hint="optional">Note</Label>

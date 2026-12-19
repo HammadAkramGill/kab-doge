@@ -31,6 +31,20 @@ export function billTitle(v: BillView) {
     }
 }
 
+/** Tuition and vans: "Summer vacation – reduced fee" and "June: 20 school days + 10 vacation days (no fee) = Rs 4,000". */
+function vacationLines(v: BillView): string[] {
+    const b = v.breakdown ?? {};
+    if (b.vacation === "half") return ["Half fee for the vacation month"];
+    if (!b.vacation_days) return [];
+    const days = (n: number, what: string) => `${n} ${what} ${n === 1 ? "day" : "days"}`;
+    const how = b.vacation_charge === "half" ? "half fee" : "no fee";
+    const month = monthLabel(v.month, { month: "long" });
+    return [
+        b.vacation_name ? `${b.vacation_name} – reduced ${typeConfig(v.type).charge}` : "",
+        `${month}: ${days(b.school_days ?? 0, "school")} + ${days(b.vacation_days, "vacation")} (${how}) = ${formatRs(b.vacation_fee ?? 0).replace(" ", "\u00a0")}`,
+    ];
+}
+
 /** Short lines under the name: class and subjects, route, package and connection id, the milk sum. */
 export function billFacts(v: BillView): string[] {
     const d = v.details ?? {};
@@ -39,11 +53,11 @@ export function billFacts(v: BillView): string[] {
     const out: string[] = [];
     switch (typeConfig(v.type).key) {
         case "tuition":
-            out.push(join(text(d.grade), text(d.subjects)), text(d.batch) && `Batch ${clock(text(d.batch))}`);
+            out.push(join(text(d.grade), text(d.subjects)), text(d.batch) && `Batch ${clock(text(d.batch))}`, ...vacationLines(v));
             break;
         case "school_van":
             out.push(join(text(d.route) && `Route: ${text(d.route)}`, text(d.school)), join(text(d.shift), text(d.trip)));
-            if (b.vacation === "half") out.push("Half fee for the vacation month");
+            out.push(...vacationLines(v));
             break;
         case "gym": {
             const start = b.start;

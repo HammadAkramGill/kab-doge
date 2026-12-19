@@ -7,6 +7,8 @@ import PaymentsSection from "@/components/settings/PaymentsSection";
 import AccountSection from "@/components/settings/AccountSection";
 import DataSection from "@/components/settings/DataSection";
 import TypeSection, { typeSectionLabel } from "@/components/settings/TypeSection";
+import VacationsSection from "@/components/settings/VacationsSection";
+import { typeConfig } from "@/lib/business-types";
 import { LegalLinks, MadeBy } from "@/components/LegalLinks";
 import Toast from "@/components/Toast";
 import { useBusiness } from "@/lib/business";
@@ -17,6 +19,7 @@ function sectionsFor(type: string | null) {
     return [
         { id: "business", label: "Business" },
         ...(typeLabel ? [{ id: "type", label: typeLabel }] : []),
+        ...(typeConfig(type).vacations ? [{ id: "vacations", label: "Vacations" }] : []),
         { id: "payments", label: "Where customers pay" },
         { id: "collecting", label: "Who collects" },
         { id: "messages", label: "Messages" },
@@ -158,6 +161,7 @@ export default function SettingsPage() {
                 <div ref={content} className="in flex flex-col gap-4 lg:gap-6 min-w-0" style={{ animationDelay: "60ms" }}>
                     <BusinessSection business={business} toast={show} />
                     <TypeSection key={business.type ?? ""} business={business} toast={show} />
+                    <VacationsSection key={`v-${business.type ?? ""}`} business={business} toast={show} />
                     <PaymentsSection business={business} toast={show} />
                     <CollectingSection business={business} toast={show} />
                     <MessagesSection business={business} toast={show} />

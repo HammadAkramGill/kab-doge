@@ -202,7 +202,8 @@ export function messageVars(
         student: customer.name,
         class: detail("grade"),
         route: detail("route"),
-        amount: amount ? formatRs(amount) : "",
+        // a month with a school break says why the amount is lower
+        amount: amount ? `${formatRs(amount)}${!opts.amount && bd.vacation_days && bd.vacation_name ? ` (${bd.vacation_name} – reduced fee)` : ""}` : "",
         paid_amount: paid ? formatRs(paid) : "",
         left: bill && left ? formatRs(left) : "",
         month: monthLabel(month, { month: "long" }),

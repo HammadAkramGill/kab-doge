@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 import { addMonths, monthStart, type Bill, type Breakdown, type Customer, type Extra } from "./bills";
-import { ADVANCE_DAYS, billingCycle, typeConfig, unitLabel, type BusinessSettings } from "./business-types";
+import { ADVANCE_DAYS, billingCycle, readVacations, typeConfig, unitLabel, type BusinessSettings } from "./business-types";
 import type { Plan } from "./plans";
 
 /** Billing per business type. Pure parts first (easy to reason about), then the Supabase parts. */
@@ -46,16 +46,42 @@ function addonsTotal(c: Customer) {
     return (c.details?.addons ?? []).reduce((s, a) => s + (a.price || 0), 0);
 }
 
-/** Monthly fee (tuition, other) and school van with its vacation months. */
+/**
+ * Tuition and vans: how a month's fee changes with school breaks. Days are counted by the calendar:
+ * "none" charges only for school days (fee × school days / days in the month), "half" counts vacation
+ * days at 50%, "full" ignores breaks. Rounded to the nearest Rs 10. Null = the month is all vacation
+ * and vacation days aren't charged, so there's no bill.
+ */
+export function vacationFee(base: number, month: string, settings: BusinessSettings | null | undefined, c?: Pick<Customer, "details"> | null) {
+    const { breaks, charge } = readVacations(settings);
+    if (charge === "full" || c?.details?.vacation_full === true || !breaks.length) return { amount: base };
+    const last = monthEnd(month);
+    const total = Number(last.slice(8, 10));
+    let off = 0;
+    const byName = new Map<string, number>();
+    for (let day = month; day <= last; day = addDays(day, 1)) {
+        const hit = breaks.find((v) => v.start <= day && day <= v.end);
+        if (!hit) continue;
+        off++;
+        byName.set(hit.name, (byName.get(hit.name) ?? 0) + 1);
+    }
+    if (!off) return { amount: base };
+    const school = total - off;
+    if (charge === "none" && school === 0) return null;
+    const share = charge === "none" ? school / total : (school + off / 2) / total;
+    const amount = Math.round((base * share) / 10) * 10;
+    // the break that takes most of the month names it
+    const name = [...byName.entries()].sort((x, y) => y[1] - x[1])[0][0];
+    return { amount, vacation: { school_days: school, vacation_days: off, vacation_charge: charge, vacation_name: name, vacation_fee: amount } };
+}
+
+/** Monthly fee (tuition, van, other), less vacation days where the business has breaks. */
 function monthlyBill(c: Customer, month: string, ctx: Ctx): BillPlan | null {
     const base = c.monthly_fee;
-    const vac = ctx.type === "school_van" ? ctx.settings?.vacations : undefined;
-    const m = Number(month.slice(5, 7));
-    if (vac?.months.includes(m)) {
-        if (vac.mode === "none") return null;
-        return { month, amount: Math.round(base / 2), breakdown: { base, vacation: "half" }, period_end: null };
-    }
-    return { month, amount: base, breakdown: { base }, period_end: null };
+    if (!typeConfig(ctx.type).vacations) return { month, amount: base, breakdown: { base }, period_end: null };
+    const fee = vacationFee(base, month, ctx.settings, c);
+    if (!fee) return null;
+    return { month, amount: fee.amount, breakdown: { base, ...(fee.vacation ?? {}) }, period_end: null };
 }
 
 /**

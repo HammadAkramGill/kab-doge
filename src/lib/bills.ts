@@ -32,10 +32,12 @@ export type Customer = {
     suspended?: boolean | null;
 };
 
-export type CustomerDetails = Record<string, string | string[] | { name: string; price: number }[] | { label: string; amount: number }[] | undefined> & {
+export type CustomerDetails = Record<string, string | string[] | boolean | { name: string; price: number }[] | { label: string; amount: number }[] | undefined> & {
     addons?: { name: string; price: number }[];
     /** one-time charges (installation, admission) waiting for the customer's first bill */
     first_charges?: { label: string; amount: number }[];
+    /** tuition and vans: charge the full fee even in vacations (e.g. summer camp transport) */
+    vacation_full?: boolean;
 };
 
 /** How a bill's total was made (bills.breakdown). */
@@ -44,7 +46,15 @@ export type Breakdown = {
     plan?: string;
     period_months?: number;
     credit_used?: number;
+    /** first version: a whole vacation month at half the fee */
     vacation?: "half";
+    /** a month with school breaks: days in each and how the break was charged */
+    school_days?: number;
+    vacation_days?: number;
+    vacation_charge?: "none" | "half";
+    vacation_name?: string;
+    /** the fee for the month after the break, before discount and charges */
+    vacation_fee?: number;
     opening_balance?: number;
     /** milk */
     qty_total?: number;

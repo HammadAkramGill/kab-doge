@@ -95,7 +95,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
         breakdown: view.breakdown,
         period_end: view.periodEnd,
     };
-    const facts = billFacts(view).slice(0, 2);
+    // class or route, plus a school break's two lines
+    const facts = billFacts(view).slice(0, 3);
     const part = partLine(view);
     const badge = billBadge(asBill, view.business.due_day);
     const tone = pill[badge.kind];
@@ -131,7 +132,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
                         {view.customerName}
                     </div>
                     {facts.map((f) => (
-                        <div key={f} style={{ marginTop: 6, fontSize: 28, color: c.muted, maxWidth: 900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        <div key={f} style={{ marginTop: 6, fontSize: 28, lineHeight: 1.3, color: c.muted, maxWidth: 820 }}>
                             {f}
                         </div>
                     ))}
