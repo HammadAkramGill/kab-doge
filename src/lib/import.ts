@@ -37,6 +37,33 @@ export function templateCsv(t: TypeConfig, plans: Plan[]) {
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
+/** Other names people give a column (compared after norm, so "Parent_Name" = "parent name" = "parentname"). */
+const ALIASES: Record<string, string[]> = {
+    name: ["student", "studentname", "member", "membername", "household", "householdname", "subscriber", "subscribername", "customer", "customername", "fullname"],
+    phone: ["whatsapp", "whatsappnumber", "whatsappno", "mobile", "mobileno", "mobilenumber", "phonenumber", "phoneno", "cell", "contact", "number"],
+    plan: ["plan", "package", "membership", "packagename", "planname"],
+    fee: ["fee", "fees", "monthlyfee", "monthlyfees", "monthlybill", "amount"],
+    daily_qty: ["dailyqty", "dailyquantity", "qty", "quantity", "litres", "liters", "litre", "liter", "kg"],
+    rate: ["rate", "price", "perlitre", "perliter"],
+    connection_id: ["username", "pppoe", "pppoeusername", "userid", "connection", "connectionid"],
+    opening_balance: ["balance", "openingbalance", "previousbalance", "oldbalance", "arrears", "baqaya"],
+    discount: ["discount", "monthlydiscount"],
+    paid_until: ["paiduntil", "validuntil", "expiry", "expirydate", "expires"],
+    note: ["note", "notes", "remarks", "comment", "comments"],
+    parent: ["parent", "parentname", "father", "fathername", "guardian", "guardianname"],
+    grade: ["class", "grade", "classgrade"],
+    batch: ["batch", "batchtime", "timing", "time"],
+    join_date: ["joindate", "joined", "joinedon", "joiningdate"],
+    onu: ["onu", "onuserial", "routerserial", "serial", "serialno"],
+    connection_date: ["connectiondate", "connectedon", "installdate", "installationdate"],
+};
+
+/** Does a header from the file mean this template column? */
+function matches(c: Column, header: string) {
+    const h = norm(header);
+    return !!h && (h === norm(c.header) || h === norm(c.key) || (ALIASES[c.key] ?? []).includes(h));
+}
+
 /** "2026-03-01", "1/3/2026", "01-03-2026" → "2026-03-01" (day first, as in Pakistan). */
 function isoDate(v: string) {
     const s = v.trim();
@@ -86,11 +113,11 @@ export function readImport(text: string, t: TypeConfig, plans: Plan[], settings?
     if (table.length < 2) return { rows: [], unknownColumns: [], error: "The file has no rows under the header. Fill in the template and try again." };
     const cols = columnsFor(t, plans);
     const header = table[0];
-    // a column matches by its header or its short key, in any case, spaces or punctuation
+    // a column matches by its header, its short key or a common alias, in any case, spaces or punctuation
     const index = new Map<string, number>();
     const unknownColumns: string[] = [];
     header.forEach((h, i) => {
-        const c = cols.find((c) => norm(c.header) === norm(h) || norm(c.key) === norm(h));
+        const c = cols.find((c) => !index.has(c.key) && matches(c, h));
         if (c && !index.has(c.key)) index.set(c.key, i);
         else if (h.trim()) unknownColumns.push(h.trim());
     });

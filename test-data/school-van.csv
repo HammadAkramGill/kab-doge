@@ -1,0 +1,9 @@
+name,parent_name,phone,school,route,pickup_point,pickup_time,shift,trip,monthly_fee,opening_balance
+Ayaan Ahmed,Naveed Ahmed,03000000301,Beaconhouse,Route 1 – Model Town,"Gate 3, Block C",7:10 AM,Morning,Two-way,6000,0
+Inaya Khan,Shahid Khan,03000000302,City School,Route 1 – Model Town,Main Market,7:15 AM,Morning,Two-way,6000,0
+Rayan Ali,Adnan Ali,03000000303,Beaconhouse,Route 2 – Canal View,Canal Bridge,7:00 AM,Morning,One-way,3500,0
+Hoorain Fatima,Kashif Iqbal,03000000304,LGS,Route 2 – Canal View,Street 12,7:05 AM,Morning,Two-way,6500,6500
+Musa Tariq,Tariq Javed,03000000305,City School,Route 1 – Model Town,Park Road,7:20 AM,Morning,Two-way,6000,0
+Eman Shah,Faraz Shah,03000000306,Allied School,Route 3 – Johar Town,R1 Block,12:30 PM,Afternoon,Two-way,5500,0
+Zayan Butt,Umer Butt,03000000307,Allied School,Route 3 – Johar Town,Emporium side,12:35 PM,Afternoon,One-way,3000,0
+Anaya Malik,Sajid Malik,03000000308,LGS,Route 2 – Canal View,Street 4,7:00 AM,Morning,Two-way,6500,0

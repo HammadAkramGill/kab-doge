@@ -1,0 +1,7 @@
+name,parent_name,phone,class,subjects,batch_time,monthly_fee,discount,opening_balance
+Good Row,Parent One,03000000601,Class 6,Maths,4:00 PM,2500,0,0
+,Parent Two,03000000602,Class 7,Maths,4:00 PM,3000,0,0
+Bad Phone,Parent Three,12345,Class 8,English,5:00 PM,3000,0,0
+Bad Fee,Parent Four,03000000604,Class 9,Physics,5:00 PM,abc,0,0
+Zero Fee,Parent Five,03000000605,Class 5,Urdu,4:00 PM,0,0,0
+"""Comma, Name""",Parent Six,03000000606,Class 10,Maths; Physics,6:00 PM,4000,0,0

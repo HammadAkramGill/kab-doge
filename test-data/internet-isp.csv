@@ -1,0 +1,11 @@
+name,phone,connection_id,package,area,address,onu_serial,connection_date,paid_until,discount,opening_balance
+Asad Mehmood,03000000501,gul-101,10 Mbps,Gulberg,"House 5, Street 2",ZTEG1A2B3C01,2025-08-12,2026-12-31,0,0
+Naeem Akhtar,03000000502,gul-102,20 Mbps,Gulberg,"House 11, Street 6",ZTEG1A2B3C02,2025-11-03,2026-12-31,0,0
+Shahzad Ali,03000000503,mdl-201,6 Mbps,Model Town,"House 30, Block C",,2026-01-20,2026-11-30,0,1500
+Rizwan Haider,03000000504,mdl-202,50 Mbps,Model Town,"House 2, Block A",HWTC9F8E7D02,2026-03-14,2026-12-31,500,0
+Tahir Iqbal,03000000505,cnl-301,10 Mbps,Canal View,"Flat 4, Street 9",ZTEG1A2B3C05,2026-05-01,2026-12-31,0,0
+Imran Bashir,03000000506,cnl-302,20 Mbps,Canal View,"House 16, Street 1",,2026-06-22,2026-11-30,0,2500
+Waseem Abbas,03000000507,gul-103,6 Mbps,Gulberg,"House 8, Street 3",ZTEG1A2B3C07,2026-07-09,2026-12-31,0,0
+Zubair Khan,03000000508,mdl-203,10 Mbps,Model Town,"House 14, Block B",,2026-09-30,2026-12-31,0,0
+Kashif Raza,03000000509,cnl-303,20 Mbps,Canal View,"House 22, Street 5",HWTC9F8E7D09,2026-10-17,2026-12-31,0,0
+Junaid Aslam,03000000510,gul-104,50 Mbps,Gulberg,"House 1, Street 8",ZTEG1A2B3C10,2026-12-01,2026-12-31,0,0

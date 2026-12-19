@@ -1,0 +1,11 @@
+name,phone,plan,join_date,paid_until,addons,discount,opening_balance
+Bilal Ahmed,03000000201,Monthly,2026-06-01,2026-12-22,,0,0
+Kamran Shah,03000000202,Quarterly,2026-03-10,2027-01-10,Personal training,0,0
+Sana Mir,03000000203,Monthly,2026-09-15,2026-12-15,Cardio,0,3000
+Faisal Qureshi,03000000204,Annual,2026-02-01,2027-02-01,Locker,0,0
+Ahmed Nawaz,03000000205,Monthly,2026-11-05,2027-01-05,,0,0
+Rabia Anwar,03000000206,Quarterly,2026-08-20,2026-12-20,Cardio,500,0
+Danish Khan,03000000207,Monthly,2026-10-01,2026-12-08,Personal training,0,3000
+Hassan Raza,03000000208,Monthly,2026-12-01,2027-01-01,,0,0
+Nida Hussain,03000000209,Annual,2026-05-12,2027-05-12,,0,0
+Waqas Ali,03000000210,Monthly,2026-07-18,2026-12-28,Locker,0,0

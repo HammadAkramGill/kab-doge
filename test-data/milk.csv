@@ -1,0 +1,11 @@
+name,phone,address,daily_qty,rate,delivery,opening_balance
+Khan House,03000000401,"House 12, Street 4",2,220,Morning,0
+Malik Sahab,03000000402,"House 7, Block A",1.5,220,Morning,0
+Dr. Rashid,03000000403,"House 21, Model Town",3,210,Both,0
+Butt Family,03000000404,"Flat 3, Canal View",1,220,Evening,6600
+Iqbal Store,03000000405,Main Bazaar,5,200,Both,0
+Sheikh House,03000000406,"House 9, Street 7",2,220,Morning,0
+Ahmed Villa,03000000407,"House 45, Block B",2.5,220,Morning,0
+Raza Family,03000000408,"House 3, Street 2",1,220,Morning,0
+Chaudhry House,03000000409,"House 18, Canal View",4,210,Both,0
+Nadeem Sahab,03000000410,"Flat 8, Model Town",1.5,220,Evening,0

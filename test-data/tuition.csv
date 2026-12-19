@@ -1,0 +1,11 @@
+name,parent_name,phone,class,subjects,batch_time,monthly_fee,discount,opening_balance
+Ayesha Khan,Imran Khan,03000000101,Class 7,Maths; Science,4:00 PM,3000,0,0
+Usman Ali,Tariq Ali,03000000102,Class 9,Physics; Maths,5:00 PM,3500,0,3500
+Fatima Noor,Noor Ahmed,03000000103,Class 5,English; Maths,4:00 PM,2500,0,0
+Hamza Tariq,Tariq Mehmood,03000000104,Matric,Chemistry; Physics,6:00 PM,5000,500,0
+Zara Sheikh,Asif Sheikh,03000000105,Class 8,Maths,5:00 PM,3000,0,0
+Ali Raza,Raza Hussain,03000000106,Class 6,Urdu; English,4:00 PM,2500,0,2500
+Mariam Iqbal,Iqbal Ahmed,03000000107,Class 10,Biology; Chemistry,6:00 PM,4500,0,0
+Saad Malik,Khalid Malik,03000000108,Class 7,Maths; Science,4:00 PM,3000,300,0
+Hina Javed,Javed Akhtar,03000000109,Class 9,Computer; Maths,5:00 PM,3500,0,0
+Omar Farooq,Farooq Ahmed,03000000110,Class 8,English,5:00 PM,3000,0,0
