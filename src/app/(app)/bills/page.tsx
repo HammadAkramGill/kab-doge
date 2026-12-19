@@ -23,7 +23,7 @@ import { avatarTone, kindStyle, type Kind } from "@/lib/status";
 import { withStanding } from "@/lib/customer-info";
 import { billLink } from "@/lib/reminder";
 import { copyText } from "@/lib/share";
-import { billBadge, formatRs, hasOpenClaim, initials, paidViaLabel, timeAgo, type Bill, type Customer } from "@/lib/bills";
+import { addedSince, billBadge, formatRs, isSettled, hasOpenClaim, initials, paidViaLabel, timeAgo, type Bill, type Customer } from "@/lib/bills";
 
 type Filter = "all" | Kind;
 type Row = { bill: Bill; customer: Customer; kind: Kind; label: string };
@@ -41,7 +41,9 @@ const filters: { value: Filter; label: string }[] = [
 /** "Paid via Cash · 3 Dec", "Says paid · Easypaisa · 15 min ago" or "Reminded 2 days ago" */
 function note(bill: Bill, now: Date) {
     if (hasOpenClaim(bill)) return ["Says paid", paidViaLabel(bill.claim_via), timeAgo(bill.claimed_at!, now)].filter(Boolean).join(" · ");
-    if (bill.status === "paid")
+    const added = addedSince(bill, now);
+    if (added) return added;
+    if (isSettled(bill, now))
         return [bill.paid_via && `Paid via ${paidViaLabel(bill.paid_via)}`, bill.paid_at && timeAgo(bill.paid_at, now)].filter(Boolean).join(" · ") || "Paid";
     return bill.reminded_at ? `Reminded ${timeAgo(bill.reminded_at, now)}` : "Not reminded yet";
 }
@@ -91,7 +93,7 @@ export default function BillsPage() {
     const t = useType();
     const { plans } = usePlans();
     const plansType = t.billing === "period" || t.billing === "advance";
-    const { business, current, customerById, bills, error, loading, reload, patchBill, markPaid, restore, reversePaid, confirmClaim, rejectClaim, setExtras } = useBills(6);
+    const { business, current, customerById, bills, error, loading, reload, patchBill, markPaid, restore, reversePaid, confirmClaim, rejectClaim, setExtras, collected } = useBills(6);
     const [month, setMonth] = useState(current);
     const [filter, setFilter] = useState<Filter>("all");
     const [query, setQuery] = useState("");
@@ -130,7 +132,7 @@ export default function BillsPage() {
                     if (!customer) return [];
                     // a paid bill stays Paid; an unpaid one shows Suspended when the customer is
                     const badge = billBadge(bill, dueDay, now);
-                    return [{ bill, customer, ...(bill.status === "paid" ? badge : withStanding(badge, t, customer, business?.settings)) }];
+                    return [{ bill, customer, ...(isSettled(bill, now) ? badge : withStanding(badge, t, customer, business?.settings)) }];
                 })
                 .sort((a, b) => a.customer.name.localeCompare(b.customer.name)),
         [bills, month, customerById, dueDay, now, t, business?.settings],
@@ -142,7 +144,7 @@ export default function BillsPage() {
         let partPaid = 0;
         for (const r of rows) {
             s[r.kind].n++;
-            s[r.kind].sum += r.kind === "paid" ? r.bill.amount : leftToPay(r.bill);
+            s[r.kind].sum += r.kind === "paid" ? paidSoFar(r.bill) : leftToPay(r.bill);
             if (r.kind !== "paid") partPaid += paidSoFar(r.bill);
         }
         return { ...s, collected: s.paid.sum + partPaid, pending: { n: s.due.n + s.verify.n + s.partial.n, sum: s.due.sum + s.verify.sum + s.partial.sum }, overdue: { n: s.late.n + s.suspended.n, sum: s.late.sum + s.suspended.sum } };
@@ -163,7 +165,7 @@ export default function BillsPage() {
     }, [rows, filter, search]);
 
     // reminders skip parents whose payment is waiting to be checked
-    const unpaid = rows.filter((r) => r.bill.status !== "paid" && r.kind !== "verify");
+    const unpaid = rows.filter((r) => r.kind !== "paid" && r.kind !== "verify");
 
     async function onMarkPaid(bill: Bill, via: string, opts?: { amount?: number; collectedBy?: string | null }) {
         if (await markPaid(bill, via, opts)) {
@@ -191,7 +193,7 @@ export default function BillsPage() {
                         if (!(await restore(bill))) show("Couldn't undo. Try again.");
                     },
                 },
-                receiptAction(business, customerById.get(bill.customer_id), bill, leftToPay(bill)),
+                receiptAction(business, customerById.get(bill.customer_id), bill, collected(bill)),
             );
         else show("Couldn't confirm. Try again.");
         return ok;
@@ -349,7 +351,7 @@ export default function BillsPage() {
                         <tbody>
                             {visible.map((r) => {
                                 // a parent's claim is answered in the preview, not with a cash Mark paid
-                                const unpaidRow = r.bill.status !== "paid" && r.kind !== "verify";
+                                const unpaidRow = r.kind !== "paid" && r.kind !== "verify";
                                 const cell = "border-t border-line group-first:border-transparent";
                                 return (
                                     <tr

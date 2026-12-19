@@ -20,6 +20,7 @@ import { formatPhone } from "@/lib/phone";
 import { avatarTone, kindStyle, pill, type Kind } from "@/lib/status";
 import {
     addMonths,
+    addedSince,
     billBadge,
     billStatus,
     ensureMonthBills,
@@ -158,7 +159,7 @@ const PhoneList = memo(function PhoneList({
     return (
         <ul className="mt-3">
             {rows.slice(0, shown).map((r, i) => (
-                <PhoneRow key={r.c.id} r={r} i={i} line={lineOf(r.c)} amount={amountOf(r)} fresh={highlight === r.c.id} {...rest} />
+                <PhoneRow key={r.c.id} r={r} i={i} line={(r.bill && addedSince(r.bill)) || lineOf(r.c)} amount={amountOf(r)} fresh={highlight === r.c.id} {...rest} />
             ))}
         </ul>
     );
@@ -357,7 +358,7 @@ export default function CustomersPage() {
 
     async function onConfirmClaim(bill: Bill) {
         const ok = await actions.confirmClaim(bill);
-        if (ok) showToast("Confirmed paid", { label: "Undo", onClick: () => undo(bill) }, receiptAction(business, customers?.find((c) => c.id === bill.customer_id), bill, leftToPay(bill)));
+        if (ok) showToast("Confirmed paid", { label: "Undo", onClick: () => undo(bill) }, receiptAction(business, customers?.find((c) => c.id === bill.customer_id), bill, actions.collected(bill)));
         else showToast("Couldn't confirm. Try again.");
         return ok;
     }
@@ -494,7 +495,8 @@ export default function CustomersPage() {
                                 </thead>
                                 <tbody>
                                     {visible.map((r) => {
-                                        const unpaid = r.bill && r.bill.status !== "paid";
+                                        const unpaid = r.bill && r.bill.status !== "paid" && r.kind !== "paid";
+                                        const added = r.bill && addedSince(r.bill);
                                         return (
                                             <tr
                                                 key={r.c.id}
@@ -511,10 +513,11 @@ export default function CustomersPage() {
                                                 </td>
                                                 <td className="border-t border-line group-first:border-transparent text-[14px] text-muted">
                                                     <span className="block truncate max-w-[220px]">{lineOf(r.c) || "—"}</span>
+                                                    {added && <span className="block text-[13px] tabular-nums">{added}</span>}
                                                 </td>
                                                 <td className="border-t border-line group-first:border-transparent text-[14px] text-muted tabular-nums whitespace-nowrap">{formatPhone(r.c.phone) || "—"}</td>
                                                 <td className="border-t border-line group-first:border-transparent text-[15px] font-semibold tabular-nums text-right pr-6 whitespace-nowrap">{formatRs(amountOf(r))}</td>
-                                                <td className="border-t border-line group-first:border-transparent"><RowPill r={r} month={month} /></td>
+                                                <td className="border-t border-line group-first:border-transparent pr-3"><RowPill r={r} month={month} /></td>
                                                 <td className="border-t border-line group-first:border-transparent"><MonthDots past={r.past} dueDay={dueDay} /></td>
                                                 <td className="pr-3 rounded-r-2xl border-t border-line group-first:border-transparent text-right">
                                                     {unpaid && (

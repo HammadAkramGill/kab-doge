@@ -12,6 +12,7 @@ import ReminderRun, { type ReminderItem } from "@/components/ReminderRun";
 import Toast from "@/components/Toast";
 import { useBills } from "@/lib/useBills";
 import { leftToPay, paidSoFar, type Payment } from "@/lib/payments";
+import { useMonthPayments } from "@/lib/useMonthPayments";
 import { useLive } from "@/lib/live";
 import { useType } from "@/lib/useType";
 import type { Activity } from "@/lib/activity";
@@ -20,7 +21,7 @@ import { expiryText } from "@/lib/billing";
 import { useToast } from "@/lib/useToast";
 import { collectedText, receiptAction, rejectedAction } from "@/lib/wa-actions";
 import { type Kind } from "@/lib/status";
-import { billStatus, formatRs, hasOpenClaim, initials, isToday, monthLabel, paidViaLabel, recentMonths, timeAgo, type Bill, type Customer } from "@/lib/bills";
+import { billStatus, formatRs, hasOpenClaim, initials, isSettled, isToday, monthLabel, paidViaLabel, recentMonths, timeAgo, type Bill, type Customer } from "@/lib/bills";
 
 function Dot({ color, text }: { color: string; text: string }) {
     return (
@@ -57,7 +58,7 @@ function justNowSub(a: Activity, now: Date) {
 }
 
 export default function HomePage() {
-    const { business, current, customers, customerById, bills, error, loading, reload, patchBill, patchCustomer, removeCustomer, markPaid, restore, reversePaid, confirmClaim, rejectClaim } = useBills(6);
+    const { business, current, customers, customerById, bills, error, loading, reload, patchBill, patchCustomer, removeCustomer, markPaid, restore, reversePaid, confirmClaim, rejectClaim, collected } = useBills(6);
     const [month, setMonth] = useState(current);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [run, setRun] = useState<{ title: string; items: ReminderItem[] } | null>(null);
@@ -88,7 +89,7 @@ export default function HomePage() {
         return {
             total,
             collected,
-            paidCount: inMonth.filter((b) => b.status === "paid").length,
+            paidCount: by("paid").length,
             late,
             due,
             verify,
@@ -107,9 +108,10 @@ export default function HomePage() {
     );
     // "Paid today" across every loaded month
     const paidToday = useMemo(
-        () => bills.filter((b) => b.status === "paid" && isToday(b.paid_at, now)).sort((a, b) => b.paid_at!.localeCompare(a.paid_at!)),
+        () => bills.filter((b) => isSettled(b, now) && isToday(b.paid_at, now)).sort((a, b) => b.paid_at!.localeCompare(a.paid_at!)),
         [bills, now],
     );
+    const todayMoney = useMonthPayments(paidToday);
     // parents' "I've paid", oldest first: checked in the order they came in
     const claims = useMemo(() => bills.filter(hasOpenClaim).sort((a, b) => a.claimed_at!.localeCompare(b.claimed_at!)), [bills]);
     const activity = useMemo(() => (latest ?? []).slice(0, 5), [latest]);
@@ -125,9 +127,10 @@ export default function HomePage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [bills, month, customerById],
     );
-    const unpaidItems = monthItems.filter((i) => i.bill.status !== "paid");
+    // a milk khata that's paid so far can be paid again once something is added
+    const unpaidItems = monthItems.filter((i) => !isSettled(i.bill, now) || leftToPay(i.bill) > 0);
     // no reminders to parents whose payment is waiting to be checked
-    const remindItems = unpaidItems.filter((i) => !hasOpenClaim(i.bill));
+    const remindItems = unpaidItems.filter((i) => !hasOpenClaim(i.bill) && !isSettled(i.bill, now));
     const claimItems = withCustomer(claims);
 
     const activeCount = (customers ?? []).filter((c) => c.active).length;
@@ -135,7 +138,8 @@ export default function HomePage() {
     const empty = customers !== null && activeCount === 0 && view.total === 0;
     const pct = view.total ? Math.round((view.collected / view.total) * 100) : 0;
     const toGo = Math.max(0, view.total - view.collected);
-    const sum = (bs: Bill[]) => bs.reduce((s, b) => s + b.amount, 0);
+    // what came in today, not what those bills add up to
+    const inToday = (todayMoney ?? []).filter((m) => isToday(m.at, now)).reduce((s, m) => s + m.amount, 0) || paidToday.reduce((s, b) => s + paidSoFar(b), 0);
     const owed = (bs: Bill[]) => bs.reduce((s, b) => s + leftToPay(b), 0);
 
     // the sheet shows this month's bill for the customer
@@ -168,7 +172,7 @@ export default function HomePage() {
                         if (!(await restore(bill))) show("Couldn't undo. Try again.");
                     },
                 },
-                receiptAction(business, customerById.get(bill.customer_id), bill, leftToPay(bill)),
+                receiptAction(business, customerById.get(bill.customer_id), bill, collected(bill)),
             );
         else show("Couldn't confirm. Try again.");
         return ok;
@@ -235,7 +239,7 @@ export default function HomePage() {
             Icon: Check,
             color: "text-paid",
             title: `${paidToday.length} paid today`,
-            sub: paidToday.length ? `+ ${formatRs(sum(paidToday))}` : "No payments yet",
+            sub: paidToday.length ? `+ ${formatRs(inToday)}` : "No payments yet",
             cta: "See who",
             href: "/customers?filter=paid",
         },

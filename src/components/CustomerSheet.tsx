@@ -27,7 +27,9 @@ import CustomerFields, { draftFrom, draftToPatch, type Draft } from "./CustomerF
 import {
     addMonths,
     deleteCustomer,
+    addedSince,
     billBadge,
+    paidUp,
     hasOpenClaim,
     formatRs,
     initials,
@@ -188,7 +190,7 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                             plans={plans}
                             settings={settings}
                             // the start month can change until they've paid something
-                            canChangeStart={history !== null && !history.some((h) => h.status === "paid")}
+                            canChangeStart={history !== null && !history.some((h) => h.status === "paid" || (h.paid_amount ?? 0) > 0) && !((bill?.paid_amount ?? 0) > 0)}
                             onBillsChanged={() => onReload?.()}
                             onCancel={() => setMode("view")}
                             onSaved={(c, amount) => {
@@ -254,10 +256,18 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                                             </div>
                                         ) : (
                                             <>
-                                                {paidSoFar(bill) > 0 && <p className="mt-2 text-[15px] text-muted tabular-nums">Paid {formatRs(paidSoFar(bill))} so far</p>}
-                                                <div className="mt-4">
+                                                {paidUp(bill) ? (
+                                                    // milk: paid so far, and the khata keeps running until the 1st
+                                                    <p className="mt-2 text-[14px] leading-relaxed text-muted tabular-nums">
+                                                        Paid {formatRs(bill.paid_amount ?? 0)} so far{bill.paid_via ? ` via ${paidViaLabel(bill.paid_via)}` : ""}
+                                                        <span className="block">{addedSince(bill) ?? "New deliveries are added until the 1st."}</span>
+                                                    </p>
+                                                ) : (
+                                                    paidSoFar(bill) > 0 && <p className="mt-2 text-[15px] text-muted tabular-nums">Paid {formatRs(paidSoFar(bill))} so far</p>
+                                                )}
+                                                <div className={paidUp(bill) && !addedSince(bill) ? "hidden" : "mt-4"}>
                                                     <CollectForm
-                                                        key={`${bill.id}:${bill.paid_amount ?? 0}`}
+                                                        key={`${bill.id}:${bill.paid_amount ?? 0}:${bill.amount}`}
                                                         bill={bill}
                                                         tone="mist"
                                                         collectors={business?.settings?.collectors ?? []}

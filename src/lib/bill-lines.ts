@@ -1,6 +1,6 @@
 import { dateText } from "./intl";
 import type { BillView } from "@/components/BillCard";
-import { formatRs, monthLabel } from "./bills-format";
+import { addedSince, addMonths, formatRs, monthLabel, paidUp, shortDate } from "./bills-format";
 import { typeConfig } from "./business-types";
 
 /** What a bill says beyond the amount, by business type. Shared by the bill page, its image and the owner's preview. */
@@ -102,9 +102,23 @@ export function moneyLines(v: BillView): { label: string; amount: string }[] {
     return lines;
 }
 
+/**
+ * Milk, until the 1st: what's been paid on a running khata and what came after. Null when it isn't
+ * one that's paid so far. Shared by the bill page, its image and the owner's preview.
+ */
+export function paidUpLines(v: BillView) {
+    const bill = { status: v.status, month: v.month, breakdown: v.breakdown, paid_at: v.paidAt, paid_amount: v.paidAmount, amount: v.amount };
+    if (!paidUp(bill)) return null;
+    return {
+        paid: `Paid ${formatRs(v.paidAmount ?? 0)} so far`,
+        added: addedSince(bill),
+        final: `The final bill comes on ${shortDate(addMonths(v.month, 1) + "T00:00:00")}`,
+    };
+}
+
 /** Part paid: "Paid Rs 1,000 · Rs 1,000 left"; null when nothing or everything is paid. */
 export function partLine(v: BillView) {
     const paid = v.paidAmount ?? 0;
-    if (v.status === "paid" || paid <= 0 || paid >= v.amount) return null;
+    if (v.status === "paid" || paid <= 0 || paid >= v.amount || paidUpLines(v)) return null;
     return `Paid ${formatRs(paid)} · ${formatRs(v.amount - paid)} left`;
 }

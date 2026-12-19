@@ -1,4 +1,4 @@
-import { formatRs, type Bill } from "./bills";
+import { formatRs, khataRunning, type Bill } from "./bills";
 import { leftToPay } from "./payments";
 import { waMessageLink } from "./reminder";
 import { messageFor, receiptFor } from "./templates";
@@ -10,6 +10,8 @@ type Person = Parameters<typeof messageFor>[2] & { phone: string | null };
 /** What the toast says after Collect: "Marked paid", "Collected Rs 1,000 · Rs 2,000 left" or "Paid · Rs 500 to advance". */
 export function collectedText(bill: Bill, amount?: number) {
     const left = leftToPay(bill);
+    // milk: the khata keeps running until the 1st, and money over it covers the next deliveries
+    if (khataRunning(bill) && (amount ?? left) >= left) return amount != null && amount > left ? `Paid so far · ${formatRs(amount - left)} extra` : "Paid so far";
     if (amount != null && amount < left) return `Collected ${formatRs(amount)} · ${formatRs(left - amount)} left`;
     if (amount != null && amount > left) return `Paid · ${formatRs(amount - left)} to advance`;
     return "Marked paid";

@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { monthLabel, paidViaLabel, type Bill, type Customer } from "./bills";
+import { monthLabel, paidUp, paidViaLabel, type Bill, type Customer } from "./bills";
 import { SITE_URL } from "./site";
 import type { Business } from "./business";
 
@@ -60,7 +60,7 @@ export async function downloadBills(business: Business) {
                 monthLabel(b.month, { month: "long", year: "numeric" }),
                 name.get(b.customer_id) ?? "",
                 b.amount,
-                b.status === "paid" ? "Paid" : "Unpaid",
+                b.status === "paid" ? "Paid" : paidUp(b) ? "Paid so far" : "Unpaid",
                 b.paid_at?.slice(0, 10),
                 paidViaLabel(b.paid_via),
                 b.reminded_at?.slice(0, 10),

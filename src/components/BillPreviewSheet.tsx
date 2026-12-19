@@ -9,7 +9,8 @@ import Sheet from "./Sheet";
 import BillCard, { type BillMethod } from "./BillCard";
 import ReverseConfirm from "./ReverseConfirm";
 import ClaimCard from "./ClaimCard";
-import { hasOpenClaim, type Bill, type Customer, type Extra } from "@/lib/bills";
+import { isSettled, hasOpenClaim, type Bill, type Customer, type Extra } from "@/lib/bills";
+import { leftToPay } from "@/lib/payments";
 import { billLink, markReminded, waMessageLink } from "@/lib/reminder";
 import { reminderFor } from "@/lib/templates";
 import { copyText } from "@/lib/share";
@@ -39,6 +40,7 @@ type Props = {
 /** The bill exactly as the customer sees it, with the owner's actions under it. */
 export default function BillPreviewSheet({ bill, customer, business, methods, onClose, onMarkPaid, onReminded, onReverse, onConfirmClaim, onRejectClaim, toast, onSetExtras }: Props) {
     const claim = hasOpenClaim(bill);
+    const settled = isSettled(bill);
     const [reversing, setReversing] = useState(false);
     const [saving, setSaving] = useState(false);
 
@@ -122,12 +124,12 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
                         </div>
                     )}
 
-                    {bill.status !== "paid" && !claim && (
+                    {bill.status !== "paid" && !claim && !(settled && leftToPay(bill) === 0) && (
                         <div className="mt-4 rounded-[26px] bg-mist p-4">
                             <p className="text-[13px] font-semibold text-muted">Got the money?</p>
                             <div className="mt-2">
                                 <CollectForm
-                                    key={`${bill.id}:${bill.paid_amount ?? 0}`}
+                                    key={`${bill.id}:${bill.paid_amount ?? 0}:${bill.amount}`}
                                     bill={bill}
                                     collectors={business.settings?.collectors ?? []}
                                     onCollect={({ amount, via, collectedBy }) => onMarkPaid(bill, via, { amount, collectedBy })}
@@ -178,7 +180,7 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
                         </div>
                     </div>
 
-                    {bill.status === "paid" && (
+                    {settled && !claim && (
                         <button
                             type="button"
                             onClick={() => setReversing(true)}

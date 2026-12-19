@@ -12,6 +12,7 @@ import { waMessageLink } from "@/lib/reminder";
 import { useToast } from "@/lib/useToast";
 import { billImageName, fetchBillImage, saveBillImage } from "@/lib/bill-image";
 import { fetchPublicBill } from "@/lib/public-bill";
+import { paidUpLines } from "@/lib/bill-lines";
 import Busy from "@/components/Busy";
 
 /** The parent's page: the bill, how to pay, and "I've paid" (sent to the owner to check). */
@@ -45,7 +46,9 @@ export default function PublicBill({ view: initial, token }: { view: BillView; t
             setSaving(false);
         }
     }
-    const unpaid = view.status !== "paid";
+    // a milk khata paid so far, with nothing added since, has nothing to pay either
+    const soFar = paidUpLines(view);
+    const unpaid = view.status !== "paid" && (!soFar || !!soFar.added);
     const checking = hasOpenClaim({ status: view.status, claimed_at: view.claimedAt, claim_rejected_at: view.claimRejectedAt });
     const who = view.customerName || "my child";
     const told = waMessageLink(
@@ -78,7 +81,9 @@ export default function PublicBill({ view: initial, token }: { view: BillView; t
                 const fresh = await fetchPublicBill(token);
                 if (!fresh || stopped) return;
                 // this only runs while unpaid, so paid now means the owner just confirmed it
-                if (fresh.status === "paid") setJustConfirmed(true);
+                // (a running milk khata stays open: there it's the claim that's gone)
+                const open = hasOpenClaim({ status: fresh.status, claimed_at: fresh.claimedAt, claim_rejected_at: fresh.claimRejectedAt });
+                if (fresh.status === "paid" || (watching.current && !open && !fresh.claimRejectedAt && paidUpLines(fresh))) setJustConfirmed(true);
                 setView(fresh);
             } finally {
                 busy = false;
@@ -100,6 +105,7 @@ export default function PublicBill({ view: initial, token }: { view: BillView; t
     }, [token, view.status]);
 
     function onSent(claim: SentClaim) {
+        setJustConfirmed(false);
         setView((v) => ({ ...v, claimedAt: new Date().toISOString(), claimVia: claim.via, claimRejectedAt: null }));
         show(`Sent to ${view.business.name}`);
     }

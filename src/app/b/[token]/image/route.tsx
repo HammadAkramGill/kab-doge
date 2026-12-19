@@ -3,7 +3,7 @@ import type { BillMethod, BillView } from "@/components/BillCard";
 import { fetchPublicBill } from "@/lib/public-bill";
 import { billBadge, billDueDate, formatRs, paidViaLabel, shortDate } from "@/lib/bills-format";
 import { displayNumber, kindInfo } from "@/lib/methods";
-import { billFacts, billTitle, partLine } from "@/lib/bill-lines";
+import { billFacts, billTitle, paidUpLines, partLine } from "@/lib/bill-lines";
 
 const W = 1080;
 const H = 1350;
@@ -92,6 +92,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
         created_at: view.createdAt,
         claimed_at: view.claimedAt,
         claim_rejected_at: view.claimRejectedAt,
+        paid_at: view.paidAt,
         breakdown: view.breakdown,
         period_end: view.periodEnd,
     };
@@ -99,6 +100,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
     const facts = billFacts(view).slice(0, 3);
     const part = partLine(view);
     const badge = billBadge(asBill, view.business.due_day);
+    // milk, paid before the month is over
+    const soFar = badge.kind === "paid" ? paidUpLines(view) : null;
+    // its strip takes two lines, so the facts give one up to stay on the picture
+    if (soFar) facts.length = Math.min(facts.length, 1);
     const tone = pill[badge.kind];
     const dueDate = shortDate(billDueDate(asBill, view.business.due_day));
     const methods: BillMethod[] = [...view.methods]
@@ -111,10 +116,12 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
             ? `Paid${view.paidAt ? ` on ${day(view.paidAt)}` : ""}${view.paidVia ? ` via ${paidViaLabel(view.paidVia)}` : ""}`
             : badge.kind === "verify"
               ? `Payment sent for checking${view.claimVia ? ` · ${paidViaLabel(view.claimVia)}` : ""}`
+              : soFar
+                ? soFar.paid
               : badge.kind === "late"
                 ? `Was due on ${dueDate}`
                 : `Due ${dueDate}`;
-    const lineTone = view.status === "paid" ? { bg: c.mint, fg: c.paid } : badge.kind === "late" ? { bg: c.coral, fg: c.late } : badge.kind === "verify" ? { bg: c.sky, fg: c.ink } : { bg: c.butter, fg: c.due };
+    const lineTone = badge.kind === "paid" ? { bg: c.mint, fg: c.paid } : badge.kind === "late" ? { bg: c.coral, fg: c.late } : badge.kind === "verify" ? { bg: c.sky, fg: c.ink } : { bg: c.butter, fg: c.due };
 
     const image = (
         <div style={{ width: W, height: H, display: "flex", flexDirection: "column", justifyContent: "center", background: c.mist, padding: 64, fontFamily: "Inter", color: c.ink }}>
@@ -146,18 +153,21 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
                     </div>
 
                     <div style={{ marginTop: 36, display: "flex", alignItems: "center", gap: 18, background: lineTone.bg, color: lineTone.fg, borderRadius: 32, padding: "26px 32px", fontSize: 32, fontWeight: 700 }}>
-                        {view.status === "paid" && (
+                        {badge.kind === "paid" && (
                             <div style={{ width: 52, height: 52, borderRadius: 26, background: c.paid, display: "flex", alignItems: "center", justifyContent: "center" }}>
                                 <svg width="28" height="28" viewBox="0 0 24 24">
                                     <path d="M5 12.5l4.5 4.5L19 7.5" stroke="white" strokeWidth="3.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
                                 </svg>
                             </div>
                         )}
-                        {part ?? statusLine}
+                        <div style={{ display: "flex", flexDirection: "column" }}>
+                            <div>{part ?? statusLine}</div>
+                            {soFar && <div style={{ marginTop: 4, fontSize: 25, fontWeight: 500, color: "rgba(11,11,11,.6)" }}>{soFar.added ?? soFar.final}</div>}
+                        </div>
                     </div>
                 </div>
 
-                {view.status !== "paid" && badge.kind !== "verify" && (methods.length > 0 || qr) && (
+                {view.status !== "paid" && badge.kind !== "verify" && (!soFar || soFar.added) && (methods.length > 0 || qr) && (
                     <div style={{ display: "flex", flexDirection: "column", borderTop: `2px solid ${c.line}`, padding: "44px 64px 56px" }}>
                         <div style={{ fontSize: 34, fontWeight: 700 }}>How to pay</div>
                         <div style={{ marginTop: 24, display: "flex", gap: 28 }}>

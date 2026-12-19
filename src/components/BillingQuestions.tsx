@@ -111,7 +111,7 @@ export default function BillingQuestions({ t, dueDay, settings, onChange, size }
                     {ordinal(n)} <span className="font-normal text-muted">{size === "setup" && !milk ? "of every month" : "of the month"}</span>
                 </>
             )}
-            note={milk ? "Each month's khata is totalled on the 1st." : undefined}
+            note={milk ? "Each month's khata is totalled on the 1st. Money paid before then counts towards it." : undefined}
         />
     );
 }

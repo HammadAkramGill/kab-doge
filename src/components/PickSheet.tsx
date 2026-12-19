@@ -5,7 +5,7 @@ import CollectForm from "./CollectForm";
 import Sheet from "./Sheet";
 import PersonRow from "./PersonRow";
 import StatusPill from "./StatusPill";
-import { billBadge, formatRs, monthLabel, type Bill, type Customer } from "@/lib/bills";
+import { addedSince, billBadge, formatRs, monthLabel, type Bill, type Customer } from "@/lib/bills";
 import { leftToPay } from "@/lib/payments";
 import { useGradual } from "@/lib/useGradual";
 import { billLink } from "@/lib/reminder";
@@ -44,7 +44,7 @@ export default function PickSheet({ mode, items, business, onClose, onPay, onSha
         const month = monthLabel(item.bill.month, { month: "long" });
         const result = await shareOrCopy({
             title: `Fee bill – ${business.name}`,
-            text: `Assalam o Alaikum! ${item.customer.name} ki ${month} ki fee ${formatRs(leftToPay(item.bill) || item.bill.amount)}. Bill aur payment details:`,
+            text: `Assalam o Alaikum! ${item.customer.name} ki ${month} ki fee ${addedSince(item.bill) ?? formatRs(leftToPay(item.bill) || item.bill.amount)}. Bill aur payment details:`,
             url: billLink(item.bill.token),
         });
         if (result === "copied" || result === "failed") onShared?.(result);
@@ -68,6 +68,7 @@ export default function PickSheet({ mode, items, business, onClose, onPay, onSha
                             </div>
                             <p className="mt-0.5 text-[14px] text-muted">{monthLabel(picked.bill.month, { month: "long", year: "numeric" })}</p>
                             <p className="mt-2 text-[36px] leading-none font-bold tracking-[-1.6px] tabular-nums">{formatRs(picked.bill.amount)}</p>
+                            {addedSince(picked.bill) && <p className="mt-2 text-[14px] text-muted tabular-nums">{addedSince(picked.bill)}</p>}
                             <div className="mt-5">
                                 <CollectForm
                                     bill={picked.bill}
@@ -110,7 +111,7 @@ export default function PickSheet({ mode, items, business, onClose, onPay, onSha
                                         first={i === 0}
                                         name={it.customer.name}
                                         {...billBadge(it.bill, business.due_day)}
-                                        sub={it.customer.note ?? undefined}
+                                        sub={addedSince(it.bill) ?? it.customer.note ?? undefined}
                                         amount={formatRs(it.bill.amount)}
                                         onClick={() => (mode === "pay" ? setPicked(it) : share(it))}
                                     />

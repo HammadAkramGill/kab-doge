@@ -1,5 +1,5 @@
 import { dateText } from "./intl";
-import { billDueDate, billStatus, formatRs, monthLabel, monthStart, shortDate, type Bill, type Customer } from "./bills";
+import { addedSince, billDueDate, billStatus, formatRs, monthLabel, monthStart, shortDate, type Bill, type Customer } from "./bills";
 import { typeConfig, unitLabel, type BusinessSettings, type TypeKey } from "./business-types";
 import { expiryText } from "./billing";
 import { milkRate, qty as qtyText } from "./customer-info";
@@ -172,7 +172,7 @@ export function fill(template: string, vars: Record<string, string | undefined>)
         .trim();
 }
 
-type BillLike = Pick<Bill, "amount" | "month" | "token" | "status"> & Partial<Pick<Bill, "paid_amount" | "breakdown" | "period_end" | "created_at">>;
+type BillLike = Pick<Bill, "amount" | "month" | "token" | "status"> & Partial<Pick<Bill, "paid_at" | "paid_amount" | "breakdown" | "period_end" | "created_at">>;
 type CustomerLike = Pick<Customer, "name"> & Partial<Pick<Customer, "details" | "paid_until" | "daily_qty" | "rate" | "monthly_fee" | "plan_id">>;
 
 const day = (iso: string | null | undefined) => (iso ? dateText(new Date(`${iso.slice(0, 10)}T00:00:00`), { day: "numeric", month: "short" }) : "");
@@ -198,13 +198,15 @@ export function messageVars(
     const validUntil = bill?.status === "paid" && bill.period_end ? bill.period_end : (customer.paid_until ?? bill?.period_end ?? null);
     const amount = opts.amount ?? (bill ? left || bill.amount : (customer.monthly_fee ?? 0));
     const month = bill?.month ?? monthStart();
+    // a running khata that's paid so far: "Rs 440 added since 15 Dec"
+    const added = bill && !opts.amount ? addedSince(bill) : null;
     return {
         name: customer.name,
         student: customer.name,
         class: detail("grade"),
         route: detail("route"),
         // a month with a school break says why the amount is lower
-        amount: amount ? `${formatRs(amount)}${!opts.amount && bd.vacation_days && bd.vacation_name ? ` (${bd.vacation_name} – reduced fee)` : ""}` : "",
+        amount: added ?? (amount ? `${formatRs(amount)}${!opts.amount && bd.vacation_days && bd.vacation_name ? ` (${bd.vacation_name} – reduced fee)` : ""}` : ""),
         paid_amount: paid ? formatRs(paid) : "",
         left: bill && left ? formatRs(left) : "",
         month: monthLabel(month, { month: "long" }),
@@ -251,7 +253,8 @@ export function messageFor(business: Biz, purpose: Purpose, customer: CustomerLi
     if (bill && bd?.qty_total != null && bd.rate != null && /\{rate\}\s*=\s*\{amount\}/.test(template)) {
         const milk = Math.round(bd.qty_total * bd.rate);
         const left = leftToPay({ status: bill.status, amount: bill.amount, paid_amount: bill.paid_amount ?? null });
-        vars.amount = left && left !== milk ? `${formatRs(milk)} (${formatRs(left)} to pay)` : formatRs(milk);
+        const added = addedSince({ ...bill, paid_at: bill.paid_at ?? null });
+        vars.amount = added ? `${formatRs(milk)} (${added})` : left && left !== milk ? `${formatRs(milk)} (${formatRs(left)} to pay)` : formatRs(milk);
     }
     return fill(template, vars);
 }

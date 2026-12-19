@@ -11,7 +11,6 @@ import { useBusiness } from "@/lib/business";
 import { useLive } from "@/lib/live";
 import { useBillActions } from "@/lib/useBills";
 import { useToast } from "@/lib/useToast";
-import { leftToPay } from "@/lib/payments";
 import { receiptAction, rejectedAction } from "@/lib/wa-actions";
 import { formatRs, hasOpenClaim, initials, monthLabel, paidViaLabel, timeAgo, type Bill, type Customer } from "@/lib/bills";
 
@@ -90,7 +89,7 @@ export default function VerifyPage() {
     const { toast, show, clear } = useToast();
     const { business } = useBusiness();
     const customerOf = useCallback((b: Bill) => items?.find((x) => x.bill.id === b.id)?.customer, [items]);
-    const { confirmClaim, rejectClaim, restore } = useBillActions(patchBill, customerOf);
+    const { confirmClaim, rejectClaim, restore, collected } = useBillActions(patchBill, customerOf);
 
     // answered claims leave the list; Undo brings them back
     const open = useMemo(() => (items ?? []).filter((x) => hasOpenClaim(x.bill)), [items]);
@@ -107,7 +106,7 @@ export default function VerifyPage() {
                         if (!(await restore(bill))) show("Couldn't undo. Try again.");
                     },
                 },
-                receiptAction(business, customerOf(bill), bill, leftToPay(bill)),
+                receiptAction(business, customerOf(bill), bill, collected(bill)),
             );
         else show("Couldn't confirm. Try again.");
         return ok;

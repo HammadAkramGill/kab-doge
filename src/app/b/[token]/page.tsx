@@ -5,6 +5,7 @@ import Logo from "@/components/Logo";
 import PublicBill from "@/components/PublicBill";
 import { fetchPublicBill } from "@/lib/public-bill";
 import { formatRs, monthLabel } from "@/lib/bills-format";
+import { paidUpLines } from "@/lib/bill-lines";
 import { SITE_URL } from "@/lib/site";
 
 type Props = { params: Promise<{ token: string }> };
@@ -17,9 +18,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const view = await getBill(token);
     if (!view) return { title: "Bill not found · Kab Doge?", robots: { index: false, follow: false } };
 
+    const soFar = paidUpLines(view);
     const title = `Fee bill – ${view.business.name}`;
     const month = monthLabel(view.month, { month: "long", year: "numeric" });
-    const description = [view.customerName, `${month} fee`, formatRs(view.amount), view.status === "paid" ? "Paid" : "Tap to see how to pay"]
+    const description = [view.customerName, `${month} fee`, formatRs(view.amount), view.status === "paid" ? "Paid" : soFar ? [soFar.paid, soFar.added].filter(Boolean).join(" · ") : "Tap to see how to pay"]
         .filter(Boolean)
         .join(" · ");
     // the bill itself as the preview picture (WhatsApp, iMessage)

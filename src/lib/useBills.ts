@@ -5,12 +5,13 @@ import { useBusiness } from "./business";
 import { logActivity } from "./activity";
 import { BILLS_EVENT, useLive } from "./live";
 import { syncPaidUntil } from "./billing";
-import { billPayments, leftToPay, rebill, recordPayment, reversePaymentRow, type Payment } from "./payments";
+import { billPayments, leftToPay, owedAtClaim, paidSoFar, rebill, recordPayment, reversePaymentRow, type Payment } from "./payments";
 import {
     addMonths,
     billState,
     CLAIM_CLEARED,
     ensureMonthBills,
+    khataRunning,
     monthStart,
     rejectClaimPatch,
     reversePatch,
@@ -172,18 +173,23 @@ export function useBillActions(
             once(`${kind}:${bill.id}`, async () => {
                 const customer = customerOf(bill);
                 if (!customer) return false;
-                const amount = opts.amount ?? leftToPay(bill);
+                // a running khata may have grown since the parent said they paid
+                const owed = kind === "verified" ? await owedAtClaim(bill).catch(() => bill.amount) : bill.amount;
+                const due = owed - paidSoFar(bill);
+                const amount = opts.amount ?? (due > 0 ? due : leftToPay(bill));
                 if (!(amount > 0)) return false;
                 let rec: Awaited<ReturnType<typeof recordPayment>>;
                 try {
-                    rec = await recordPayment(bill, customer, amount, via, opts.collectedBy ?? null);
+                    rec = await recordPayment(bill, customer, amount, via, opts.collectedBy ?? null, owed);
                 } catch {
                     return false;
                 }
+                // a running milk khata stays open: deliveries keep adding to it until the 1st
+                const running = khataRunning(bill);
                 const patch: Partial<Bill> = rec.full
-                    ? { status: "paid", paid_at: opts.paidAt ?? new Date().toISOString(), paid_via: via, paid_amount: rec.paidAmount }
-                    : { paid_amount: rec.paidAmount };
-                if (!opts.keepClaim) Object.assign(patch, CLAIM_CLEARED);
+                    ? { status: running ? "pending" : "paid", paid_at: opts.paidAt ?? new Date().toISOString(), paid_via: via, paid_amount: rec.paidAmount }
+                    : { paid_amount: rec.paidAmount, ...(running ? {} : { paid_at: null, paid_via: null }) };
+                if (!opts.keepClaim || running) Object.assign(patch, CLAIM_CLEARED);
                 const ok = await change(bill, patch);
                 if (!ok) {
                     await rec.undoInsert();
@@ -226,7 +232,10 @@ export function useBillActions(
             } catch {
                 return false;
             }
-            const patch: Partial<Bill> = r.full ? { paid_amount: r.paidAmount } : { ...reversePatch(), paid_amount: r.paidAmount };
+            const patch: Partial<Bill> =
+                r.full && !khataRunning(bill)
+                    ? { paid_amount: r.paidAmount }
+                    : { ...reversePatch(), paid_amount: r.paidAmount, ...(r.paidUpBy ? { paid_at: r.paidUpBy.created_at, paid_via: r.paidUpBy.via } : {}) };
             const ok = await change(bill, patch);
             setCredit(bill, r.credit);
             if (ok && log) await logActivity("reversed", { bill: { id: bill.id, amount: row.amount }, customer, meta: { via: row.via } });
@@ -251,7 +260,7 @@ export function useBillActions(
                     return false;
                 }
                 const patch: Partial<Bill> = { extras, amount, paid_amount: r.paidAmount };
-                if (r.full && bill.status !== "paid") Object.assign(patch, { status: "paid", paid_at: new Date().toISOString(), paid_via: bill.paid_via ?? "advance" });
+                if (r.full && bill.status !== "paid" && !khataRunning(bill)) Object.assign(patch, { status: "paid", paid_at: new Date().toISOString(), paid_via: bill.paid_via ?? "advance" });
                 if (!r.full && bill.status === "paid") Object.assign(patch, { status: "pending", paid_at: null, paid_via: null });
                 const ok = await change(bill, patch, { ...billState(bill), amount: bill.amount, extras: bill.extras ?? null });
                 setCredit(bill, r.credit);
@@ -262,6 +271,8 @@ export function useBillActions(
 
     return {
         setExtras,
+        /** what the last Collect or Confirm on this bill took (pass the bill as it was before) */
+        collected: useCallback((bill: Bill) => lastPayment.current.get(bill.id)?.amount ?? leftToPay(bill), []),
         /** the owner's Collect: the whole amount left unless `amount` says otherwise (clears any claim) */
         markPaid: useCallback(
             (bill: Bill, via: string, opts?: { amount?: number; collectedBy?: string | null }) => collect(bill, "paid", via, opts),

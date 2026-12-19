@@ -1,9 +1,9 @@
 import { dateText } from "./intl";
 import { supabase } from "./supabase";
 import type { Business } from "./business";
-import { addMonths, billBadge, billDueDate, billStatus, formatRs, hasOpenClaim, monthLabel, monthStart, paidViaLabel, payMethods, shortDate } from "./bills-format";
+import { addedSince, addMonths, billBadge, billDueDate, billStatus, formatRs, hasOpenClaim, isSettled, khataRunning, monthLabel, monthStart, paidUp, paidViaLabel, payMethods, shortDate } from "./bills-format";
 
-export { addMonths, billBadge, billDueDate, billStatus, formatRs, hasOpenClaim, monthLabel, monthStart, paidViaLabel, payMethods, shortDate };
+export { addedSince, addMonths, billBadge, billDueDate, billStatus, formatRs, hasOpenClaim, isSettled, khataRunning, monthLabel, monthStart, paidUp, paidViaLabel, payMethods, shortDate };
 
 export type Customer = {
     id: string;

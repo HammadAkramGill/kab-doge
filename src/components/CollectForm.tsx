@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { formatRs, payMethods, type Bill } from "@/lib/bills";
+import { formatRs, khataRunning, payMethods, type Bill } from "@/lib/bills";
 import { leftToPay } from "@/lib/payments";
 import Busy from "@/components/Busy";
 
@@ -16,7 +16,7 @@ export default function CollectForm({
     onCollect,
     tone = "white",
 }: {
-    bill: Pick<Bill, "status" | "amount" | "paid_amount">;
+    bill: Pick<Bill, "status" | "month" | "amount" | "paid_amount" | "breakdown">;
     /** businesses.settings.collectors: the chip row shows only when there are some */
     collectors?: string[];
     onCollect: (input: CollectInput) => Promise<void>;
@@ -66,7 +66,7 @@ export default function CollectForm({
                 )}
             </label>
             {valid && amount < left && <p className="-mt-1 text-[13px] font-medium text-due tabular-nums">Part payment · {formatRs(left - amount)} still left</p>}
-            {valid && amount > left && <p className="-mt-1 text-[13px] font-medium text-paid tabular-nums">{formatRs(amount - left)} goes to their advance for next bills</p>}
+            {valid && amount > left && <p className="-mt-1 text-[13px] font-medium text-paid tabular-nums">{formatRs(amount - left)} {khataRunning(bill) ? "extra, for their next deliveries" : "goes to their advance for next bills"}</p>}
 
             <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Paid with">
                 {payMethods.map((m) => (

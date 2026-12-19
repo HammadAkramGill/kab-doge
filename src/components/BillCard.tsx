@@ -5,7 +5,7 @@ import { billBadge, billDueDate, formatRs, hasOpenClaim, initials, paidViaLabel,
 import { copyableNumber, displayNumber, kindInfo } from "@/lib/methods";
 import { copyText } from "@/lib/share";
 import type { Breakdown, Extra } from "@/lib/bills";
-import { billFacts, billTitle, moneyLines, partLine } from "@/lib/bill-lines";
+import { billFacts, billTitle, moneyLines, paidUpLines, partLine } from "@/lib/bill-lines";
 
 export type BillMethod = { kind: string; title: string | null; number: string | null; is_default: boolean; qr_url: string | null };
 
@@ -64,12 +64,15 @@ export default function BillCard({ view, onCopied, claimExtra, justConfirmed }: 
         created_at: view.createdAt,
         claimed_at: view.claimedAt,
         claim_rejected_at: view.claimRejectedAt,
+        paid_at: view.paidAt,
         breakdown: view.breakdown,
         period_end: view.periodEnd,
     };
     const facts = billFacts(view);
     const money = moneyLines(view);
     const part = partLine(view);
+    // milk, paid before the month is over
+    const soFar = paidUpLines(view);
     const checking = hasOpenClaim(asBill);
     const rejected = view.status !== "paid" && !checking && !!view.claimRejectedAt;
     const badge = billBadge(asBill, view.business.due_day);
@@ -126,6 +129,23 @@ export default function BillCard({ view, onCopied, claimExtra, justConfirmed }: 
                             </span>
                         </p>
                     </div>
+                ) : soFar && !checking ? (
+                    <div className="mt-5 rounded-[22px] bg-mint p-4 flex items-center gap-3">
+                        <span className={`size-11 shrink-0 rounded-full bg-paid text-white flex items-center justify-center ${justConfirmed ? "tick-pop" : ""}`}>
+                            <Check size={22} strokeWidth={2.6} className="relative z-10" />
+                        </span>
+                        <p className="min-w-0 text-[15px] font-semibold text-paid tabular-nums" role={justConfirmed ? "status" : undefined}>
+                            {justConfirmed && <span className="block">Payment confirmed by {view.business.name}</span>}
+                            <span className="block">
+                                {soFar.paid}
+                                {view.paidVia ? ` via ${paidViaLabel(view.paidVia)}` : ""}
+                            </span>
+                            <span className="block mt-0.5 text-[13px] font-medium text-ink/60">
+                                {soFar.added ? `${soFar.added}. ` : ""}
+                                {soFar.final}.
+                            </span>
+                        </p>
+                    </div>
                 ) : (
                     badge.kind === "late" && <p className="mt-2 text-[14px] font-medium text-late">Was due on {dueDate}</p>
                 )}
@@ -157,7 +177,7 @@ export default function BillCard({ view, onCopied, claimExtra, justConfirmed }: 
                 )}
             </div>
 
-            {view.status !== "paid" && !checking && (methods.length > 0 || qr) && (
+            {view.status !== "paid" && !checking && (!soFar || soFar.added) && (methods.length > 0 || qr) && (
                 <div className="border-t border-line p-5 lg:p-6">
                     <h2 className="text-[17px] font-bold">How to pay</h2>
 

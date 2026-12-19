@@ -5,7 +5,7 @@ import { billPayments, paidSoFar, type Payment } from "./payments";
 import type { Bill } from "./bills";
 
 /** One collection in a month's report: a payment row, or a bill paid before payments existed. */
-export type Money = { bill: Bill; amount: number; via: string | null; by: string | null };
+export type Money = { bill: Bill; amount: number; via: string | null; by: string | null; at: string | null };
 
 /**
  * Everything collected against these bills: their payments that aren't taken back, plus bills
@@ -37,9 +37,9 @@ export function useMonthPayments(bills: Bill[]) {
         for (const p of rows.payments) {
             withRows.add(p.bill_id);
             const bill = byId.get(p.bill_id);
-            if (bill && !p.reversed_at) out.push({ bill, amount: p.amount, via: p.via, by: p.collected_by });
+            if (bill && !p.reversed_at) out.push({ bill, amount: p.amount, via: p.via, by: p.collected_by, at: p.created_at });
         }
-        for (const b of bills) if (!withRows.has(b.id) && paidSoFar(b) > 0) out.push({ bill: b, amount: paidSoFar(b), via: b.paid_via, by: null });
+        for (const b of bills) if (!withRows.has(b.id) && paidSoFar(b) > 0) out.push({ bill: b, amount: paidSoFar(b), via: b.paid_via, by: null, at: b.paid_at });
         return out;
     }, [ids, rows, bills]);
 }

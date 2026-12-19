@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 import { addMonths, monthStart, type Bill, type Breakdown, type Customer, type Extra } from "./bills";
 import { ADVANCE_DAYS, billingCycle, readVacations, typeConfig, unitLabel, type BusinessSettings } from "./business-types";
+import { billPayments } from "./payments";
 import type { Plan } from "./plans";
 
 /** Billing per business type. Pure parts first (easy to reason about), then the Supabase parts. */
@@ -331,7 +332,7 @@ function withCredit(p: Pick<BillPlan, "month" | "amount" | "breakdown">, credit:
     return { month: p.month, amount, breakdown, ...paid };
 }
 
-/** Takes the advance used by newly made bills off each customer's credit. */
+/** Takes the advance used by newly made bills off each customer's credit (a minus adds to it). */
 async function spendCredit(list: Customer[], made: { customer_id: string; breakdown: Breakdown | null }[]) {
     const used = new Map<string, number>();
     for (const b of made) if (b.breakdown?.credit_used) used.set(b.customer_id, (used.get(b.customer_id) ?? 0) + b.breakdown.credit_used);
@@ -355,20 +356,49 @@ async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data
     }
 }
 
-/** Milk: make this month's khata, bring the running one up to date, and finish any earlier unpaid ones. */
+type KhataBill = Pick<Bill, "id" | "customer_id" | "month" | "amount" | "status" | "breakdown" | "extras" | "paid_amount" | "paid_at" | "paid_via">;
+
+/**
+ * Khatas marked paid mid-month by an earlier version stopped counting there. They open again, with
+ * the money on them, and anything that went from them to the customer's advance is put back.
+ */
+async function reopenKhatas(bills: KhataBill[], list: Customer[]) {
+    const rows = await billPayments(bills.map((b) => b.id));
+    for (const b of bills) {
+        const c = list.find((x) => x.id === b.customer_id);
+        if (!c) continue;
+        const counted = b.paid_amount || b.amount;
+        const total = rows.filter((p) => p.bill_id === b.id && !p.reversed_at).reduce((n, p) => n + Number(p.amount), 0);
+        const back = Math.min(Math.max(0, total - counted), c.credit ?? 0);
+        const patch = { status: "pending" as const, paid_amount: counted + back, paid_at: b.paid_at ?? new Date().toISOString() };
+        const { data } = await supabase.from("bills").update(patch).eq("id", b.id).eq("status", "paid").select("id");
+        if (!data?.length) continue; // another tab did it
+        Object.assign(b, patch);
+        if (!back) continue;
+        c.credit = (c.credit ?? 0) - back;
+        await supabase.from("customers").update({ credit: c.credit }).eq("id", c.id);
+    }
+}
+
+/**
+ * Milk: make this month's khata, bring the running one up to date (also after it's been paid part
+ * way through the month), and finish any earlier ones: what was paid comes off the final amount,
+ * the rest is a normal due bill, and money left over becomes advance.
+ */
 async function syncKhata(business: Biz, list: Customer[], ctx: Ctx) {
     const month = monthStart(ctx.today);
-    type Have = Pick<Bill, "id" | "customer_id" | "month" | "amount" | "status" | "breakdown" | "extras" | "paid_amount">;
-    const bills = await allRows<Have>((from, to) =>
+    const bills = await allRows<KhataBill>((from, to) =>
         supabase
             .from("bills")
-            .select("id, customer_id, month, amount, status, breakdown, extras, paid_amount")
+            .select("id, customer_id, month, amount, status, breakdown, extras, paid_amount, paid_at, paid_via")
             .eq("business_id", business.id)
             .gte("month", addMonths(month, -5))
             .lte("month", month)
             .order("id")
             .range(from, to),
     );
+    const stopped = bills.filter((b) => b.status === "paid" && b.month >= addMonths(month, -1) && b.breakdown?.final === false && !b.breakdown.opening_balance);
+    if (stopped.length) await reopenKhatas(stopped, list);
     // earlier khatas that were never totalled (the app wasn't opened after the month ended)
     const unfinished = bills.filter((b) => b.month < month && b.status !== "paid" && b.breakdown?.final === false).map((b) => b.month);
     const months = [...new Set([...unfinished, month])].sort();
@@ -403,12 +433,33 @@ async function syncKhata(business: Biz, list: Customer[], ctx: Ctx) {
             const p = withExtras(planned, have.extras ?? []);
             // a paid or finished khata stays as it is, and so does an imported opening balance
             if (have.status === "paid" || have.breakdown?.final || have.breakdown?.opening_balance) continue;
-            if (p.breakdown.final && credit > 0) {
-                // settled: the advance comes off now that the month's total is known
-                const row = withCredit(p, credit, have.paid_amount ?? 0);
-                credit -= row.breakdown.credit_used ?? 0;
-                updates.push(supabase.from("bills").update({ amount: row.amount, breakdown: row.breakdown, discount: p.discount ?? 0, ...("status" in row ? { status: row.status, paid_at: row.paid_at, paid_via: row.paid_via } : {}) }).eq("id", have.id));
-                settled.push({ customer_id: c.id, breakdown: row.breakdown });
+            const paid = have.paid_amount ?? 0;
+            if (p.breakdown.final && (credit > 0 || paid > 0)) {
+                // the month's total is known: what they paid counts, then the advance comes off the rest
+                const row = withCredit(p, credit, paid);
+                const over = Math.max(0, paid - row.amount);
+                const used = (row.breakdown.credit_used ?? 0) - over;
+                credit -= used;
+                const covered = paid > 0 && paid >= row.amount && !row.breakdown.credit_used;
+                const patch = {
+                    amount: row.amount,
+                    breakdown: row.breakdown,
+                    discount: p.discount ?? 0,
+                    ...("status" in row ? { status: row.status, paid_at: row.paid_at, paid_via: row.paid_via } : {}),
+                    ...(covered ? { status: "paid", paid_at: have.paid_at ?? new Date().toISOString(), paid_via: have.paid_via, paid_amount: row.amount } : {}),
+                };
+                updates.push(
+                    supabase
+                        .from("bills")
+                        .update(patch)
+                        .eq("id", have.id)
+                        .eq("status", "pending")
+                        .select("id")
+                        // the advance only moves if the bill really changed
+                        .then(({ data }) => {
+                            if (data?.length && used) settled.push({ customer_id: c.id, breakdown: { credit_used: used } });
+                        }),
+                );
                 continue;
             }
             if (have.amount !== p.amount || JSON.stringify(have.breakdown) !== JSON.stringify(p.breakdown))

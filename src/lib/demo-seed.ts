@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { PAID_UP } from "./payments";
 import { addMonths, monthStart } from "./bills";
 import { defaultDueDay, typeConfig, type BusinessSettings, type TypeKey } from "./business-types";
 import { defaultSettings } from "@/components/TypeSetup";
@@ -129,6 +130,8 @@ export async function seedDemo(type: TypeKey): Promise<SeedResult> {
 
     const bills: BillRow[] = [];
     const pays: PayRow[] = [];
+    /** milk: this month's days that differ from usual */
+    const dels: Record<string, unknown>[] = [];
     const key = (cid: string, month: string) => `${cid}|${month}`;
     const via = (i: number, k: number) => VIA[(i + k) % VIA.length];
     const collector = (i: number, k: number) => ((i + k) % 5 === 0 ? "Asad" : null);
@@ -273,7 +276,6 @@ export async function seedDemo(type: TypeKey): Promise<SeedResult> {
             }
         }
         // this month's deliveries: a few skipped and extra days
-        const dels: Record<string, unknown>[] = [];
         for (let i = 0; i < N; i++)
             for (let d = 1; d <= today.getDate(); d++) {
                 const h = (i * 7 + d * 3) % 17;
@@ -308,10 +310,18 @@ export async function seedDemo(type: TypeKey): Promise<SeedResult> {
         const toPay = (running ?? []).filter((b) => weekly.has(b.customer_id as string) && (b.amount as number) > 0);
         await Promise.all(
             toPay.map(async (b, n) => {
-                const at = ago(60 * (3 + n * 9));
-                await supabase.from("bills").update({ status: "paid", paid_at: at, paid_via: "cash", paid_amount: b.amount }).eq("id", b.id);
-                await supabase.from("payments").insert({ business_id: bid, bill_id: b.id, customer_id: b.customer_id, amount: b.amount, via: "cash", collected_by: "Asad", note: null, created_at: at });
-                recentPaid.push({ ...b, paid_at: at, paid_via: "cash" });
+                // every other one paid two days ago, so their khata has grown since ("Rs 440 added since 15 Dec")
+                const back = n % 2 === 0 && today.getDate() > 4 ? 2 : 0;
+                const c = cs.find((x) => x.id === b.customer_id)!;
+                let since = 0;
+                for (let d = today.getDate() - back + 1; d <= today.getDate(); d++)
+                    since += Number(dels.find((x) => x.customer_id === c.id && x.day === `${thisMonth.slice(0, 8)}${pad(d)}`)?.qty ?? c.daily_qty);
+                const amount = (b.amount as number) - Math.round(since * (settings.milk_rate ?? 220));
+                if (amount <= 0) return;
+                const at = back ? ago(60 * 24 * back) : ago(60 * (3 + n * 9));
+                await supabase.from("bills").update({ paid_at: at, paid_via: "cash", paid_amount: amount }).eq("id", b.id);
+                await supabase.from("payments").insert({ business_id: bid, bill_id: b.id, customer_id: b.customer_id, amount, via: "cash", collected_by: "Asad", note: PAID_UP, created_at: at });
+                recentPaid.push({ ...b, amount, paid_at: at, paid_via: "cash" });
             }),
         );
     }

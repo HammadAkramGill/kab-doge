@@ -121,6 +121,7 @@ New columns (business_types_and_extras.sql):
 - **`breakdown`**: how the total was made: `base`, `credit_used`, `plan`, `period_months`, `vacation` (`"half"`), `opening_balance`, and for milk `qty_total`, `unit`, `rate`, `days`, `skipped_days`, `final` (false while the month is still running).
 - **`extras`**: one-time charges, `[{ label, amount }]` (Installation, Admission fee, Late fee).
 - **`paid_amount`**: the sum of the bill's payments that aren't reversed. `status` is `paid` once `paid_amount >= amount`; between 0 and `amount` the app shows **Partial**. Old paid bills without payment rows count as fully paid.
+- **A running milk khata** (`breakdown.final` is false) stays `pending` even when it's paid, so deliveries keep adding to it. `paid_at` is when it was last paid in full, and until the 1st the app shows **Paid so far**. `paid_amount` may be more than `amount`. On the 1st the rest becomes a normal due bill, and money left over goes to `customers.credit`.
 - **`period_end`** (gym, ISP): the last day this bill pays for.
 
 ### payment_methods
