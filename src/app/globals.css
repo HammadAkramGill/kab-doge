@@ -228,7 +228,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
 
   .bell:hover svg,
- z .bell:hover .bell-badge {
+  .bell:hover .bell-badge {
     animation: none
   }
 }
