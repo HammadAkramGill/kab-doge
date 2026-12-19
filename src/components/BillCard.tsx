@@ -78,7 +78,7 @@ export default function BillCard({ view, onCopied, claimExtra, justConfirmed }: 
     const qr = billQr(view);
 
     return (
-        <article className="rounded-[30px] bg-white border border-line shadow-[0_24px_50px_-30px_rgba(0,0,0,.35)] print:shadow-none overflow-hidden">
+        <article className="rounded-[30px] bg-white border border-line lg:shadow-[0_24px_50px_-30px_rgba(0,0,0,.35)] print:shadow-none overflow-hidden">
             <div className="p-5 lg:p-6">
                 {/* the business is the brand on its own bills */}
                 <div className="flex items-center gap-3">

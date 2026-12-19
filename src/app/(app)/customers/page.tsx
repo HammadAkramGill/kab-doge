@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, Search, Upload } from "lucide-react";
@@ -8,6 +8,8 @@ import StatusPill from "@/components/StatusPill";
 import Toast, { type ToastData } from "@/components/Toast";
 import { useBusiness } from "@/lib/business";
 import { useType } from "@/lib/useType";
+import { useGradual } from "@/lib/useGradual";
+import { useWide } from "@/lib/useWide";
 import { usePlans } from "@/lib/plans";
 import { detailLine, isSuspended } from "@/lib/customer-info";
 import { leftToPay, type Payment } from "@/lib/payments";
@@ -92,6 +94,76 @@ function Avatar({ name, kind, size = "size-11" }: { name: string; kind?: Kind; s
     );
 }
 
+type PhoneRowProps = {
+    r: Row;
+    i: number;
+    line: string;
+    amount: number;
+    month: string;
+    dueDay: number;
+    /** just added: lit up for a moment */
+    fresh: boolean;
+    onOpen: (customerId: string) => void;
+};
+
+/** One customer on the phone. Rendered again only when something shown on it changed. */
+const PhoneRow = memo(
+    function PhoneRow({ r, i, line, amount, month, dueDay, fresh, onOpen }: PhoneRowProps) {
+        return (
+            <li className={`list-row -mx-3 px-3 ${i < 8 ? "in" : ""}`} style={i < 8 ? { animationDelay: `${i * 10}ms` } : undefined}>
+                <button
+                    type="button"
+                    onClick={() => onOpen(r.c.id)}
+                    className={`row press relative isolate w-[calc(100%+24px)] -mx-3 px-3 rounded-2xl flex items-center gap-3 py-3 text-left cursor-pointer ${i ? "border-t border-line" : ""}`}
+                >
+                    {fresh && <span aria-hidden className="flash" />}
+                    <Avatar name={r.c.name} kind={r.kind} />
+                    <span className="flex-1 min-w-0">
+                        <span className="flex items-center gap-2 min-w-0">
+                            <span className="text-base font-semibold truncate">{r.c.name}</span>
+                            <RowPill r={r} month={month} />
+                        </span>
+                        {line && <span className="block text-[13px] text-muted truncate">{line}</span>}
+                    </span>
+                    <span className="flex flex-col items-end gap-1.5">
+                        <span className="text-[15px] font-bold tabular-nums whitespace-nowrap">{formatRs(amount)}</span>
+                        <MonthDots past={r.past} dueDay={dueDay} />
+                    </span>
+                </button>
+            </li>
+        );
+    },
+    (a, b) =>
+        a.r.c === b.r.c &&
+        a.r.kind === b.r.kind &&
+        a.r.label === b.r.label &&
+        a.r.past.every((p, n) => p.bill === b.r.past[n].bill && p.month === b.r.past[n].month) &&
+        a.i === b.i &&
+        a.line === b.line &&
+        a.amount === b.amount &&
+        a.month === b.month &&
+        a.dueDay === b.dueDay &&
+        a.fresh === b.fresh &&
+        a.onOpen === b.onOpen,
+);
+
+const PhoneList = memo(function PhoneList({
+    rows,
+    highlight,
+    lineOf,
+    amountOf,
+    ...rest
+}: { rows: Row[]; highlight: string | null; lineOf: (c: Customer) => string; amountOf: (r: Row) => number } & Pick<PhoneRowProps, "month" | "dueDay" | "onOpen">) {
+    const shown = useGradual(rows.length);
+    return (
+        <ul className="mt-3">
+            {rows.slice(0, shown).map((r, i) => (
+                <PhoneRow key={r.c.id} r={r} i={i} line={lineOf(r.c)} amount={amountOf(r)} fresh={highlight === r.c.id} {...rest} />
+            ))}
+        </ul>
+    );
+});
+
 function EmptyState() {
     const t = useType();
     const tiles = ["bg-sky", "bg-mint", "bg-butter", "bg-coral", "bg-ink", "bg-mist"];
@@ -102,7 +174,7 @@ function EmptyState() {
                     <span
                         key={t}
                         className={`in size-16 rounded-[20px] ${t} flex items-center justify-center ${i === 1 ? "translate-y-3" : ""} ${i === 4 ? "-translate-y-3" : ""}`}
-                        style={{ animationDelay: `${80 + i * 50}ms` }}
+                        style={{ animationDelay: `${30 + i * 20}ms` }}
                     >
                         {t === "bg-ink" && <Plus size={26} strokeWidth={2} className="text-white" />}
                     </span>
@@ -132,11 +204,14 @@ export default function CustomersPage() {
     const lineOf = useCallback((c: Customer) => detailLine(t, c, plans, settings), [t, plans, settings]);
     const khata = t.billing === "khata";
     /** the regular fee; milk has none, so this month's running khata */
-    const amountOf = (r: Row) => (khata ? (r.bill?.amount ?? 0) : r.c.monthly_fee);
+    const amountOf = useCallback((r: Row) => (khata ? (r.bill?.amount ?? 0) : r.c.monthly_fee), [khata]);
+    const wide = useWide();
     const [customers, setCustomers] = useState<Customer[] | null>(null);
     const [bills, setBills] = useState<Bill[]>([]);
     const [error, setError] = useState("");
     const [query, setQuery] = useState("");
+    // typing stays quick: the list catches up a moment later
+    const search = useDeferredValue(query);
     const [filter, setFilter] = useState<Filter>("all");
     const [highlight, setHighlight] = useState<string | null>(null);
     const [toast, setToast] = useState<ToastData | null>(null);
@@ -240,7 +315,7 @@ export default function CustomersPage() {
     }, [rows]);
 
     const visible = useMemo(() => {
-        const q = query.trim().toLowerCase();
+        const q = search.trim().toLowerCase();
         const qDigits = q.replace(/\D/g, "");
         return rows.filter((r) => {
             if (filter !== "all" && r.kind !== filter) return false;
@@ -249,7 +324,7 @@ export default function CustomersPage() {
             if (lineOf(r.c).toLowerCase().includes(q)) return true;
             return qDigits.length > 0 && (r.c.phone ?? "").replace(/\D/g, "").includes(qDigits);
         });
-    }, [rows, filter, query, lineOf]);
+    }, [rows, filter, search, lineOf]);
 
     function showToast(message: string, action?: ToastData["action"], extra?: ToastData["extra"]) {
         toastCount.current += 1;
@@ -358,7 +433,7 @@ export default function CustomersPage() {
 
             {customers && customers.length > 0 && (
                 <>
-                    <div className="in mt-4 flex flex-col lg:flex-row-reverse lg:items-center gap-3" style={{ animationDelay: "60ms" }}>
+                    <div className="in mt-4 flex flex-col lg:flex-row-reverse lg:items-center gap-3" style={{ animationDelay: "20ms" }}>
                         <label className="relative lg:ml-auto lg:w-[220px] xl:w-[260px] shrink-0">
                             <span className="sr-only">Search customers</span>
                             <Search size={18} strokeWidth={1.9} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
@@ -385,7 +460,7 @@ export default function CustomersPage() {
                                         type="button"
                                         aria-pressed={on}
                                         onClick={() => setFilter(f.value)}
-                                        className={`press h-10 shrink-0 px-4 rounded-full border text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors duration-300 ease-ios ${tone}`}
+                                        className={`press h-10 shrink-0 px-4 rounded-full border text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors duration-250 ease-ios ${tone}`}
                                     >
                                         {f.value === "late" && (t.billing === "period" || t.billing === "advance") ? "Expired" : f.label}
                                         <span className={`tabular-nums ${on ? "opacity-70" : "text-muted"}`}>{counts[f.value]}</span>
@@ -400,34 +475,11 @@ export default function CustomersPage() {
                     )}
 
                     {/* phone: list */}
-                    <ul className="mt-3 lg:hidden">
-                        {visible.map((r, i) => (
-                            <li key={r.c.id} className="in" style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}>
-                                <button
-                                    type="button"
-                                    onClick={() => setSelectedId(r.c.id)}
-                                    className={`row press w-[calc(100%+24px)] -mx-3 px-3 rounded-2xl flex items-center gap-3 py-3 text-left cursor-pointer ${i ? "border-t border-line" : ""} ${highlight === r.c.id ? "bg-mint" : ""}`}
-                                >
-                                <Avatar name={r.c.name} kind={r.kind} />
-                                <span className="flex-1 min-w-0">
-                                    <span className="flex items-center gap-2 min-w-0">
-                                        <span className="text-base font-semibold truncate">{r.c.name}</span>
-                                        <RowPill r={r} month={month} />
-                                    </span>
-                                    {lineOf(r.c) && <span className="block text-[13px] text-muted truncate">{lineOf(r.c)}</span>}
-                                </span>
-                                <span className="flex flex-col items-end gap-1.5">
-                                    <span className="text-[15px] font-bold tabular-nums whitespace-nowrap">{formatRs(amountOf(r))}</span>
-                                    <MonthDots past={r.past} dueDay={dueDay} />
-                                </span>
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
+                    {!wide && <PhoneList rows={visible} highlight={highlight} lineOf={lineOf} amountOf={amountOf} month={month} dueDay={dueDay} onOpen={setSelectedId} />}
 
                     {/* laptop: table */}
-                    {visible.length > 0 && (
-                        <div className="in hidden lg:block mt-5 rounded-[28px] border border-line p-2" style={{ animationDelay: "120ms" }}>
+                    {wide && visible.length > 0 && (
+                        <div className="in mt-5 rounded-[28px] border border-line p-2" style={{ animationDelay: "40ms" }}>
                             <table className="w-full text-left border-separate border-spacing-0">
                                 <thead>
                                     <tr className="text-[13px] text-muted">

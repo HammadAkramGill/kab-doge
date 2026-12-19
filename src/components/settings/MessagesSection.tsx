@@ -129,7 +129,7 @@ export default function MessagesSection({ business, toast }: { business: Busines
                                     role="tab"
                                     aria-selected={on}
                                     onClick={() => setPurpose(p)}
-                                    className={`press h-10 shrink-0 px-4 rounded-full text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors duration-300 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`}
+                                    className={`press h-10 shrink-0 px-4 rounded-full text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors duration-250 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`}
                                 >
                                     {purposeLabel[p].label}
                                     {changed && <span className={`size-1.5 rounded-full ${on ? "bg-white" : "bg-ink/50"}`} aria-label="changed" />}
@@ -144,7 +144,7 @@ export default function MessagesSection({ business, toast }: { business: Busines
                                 type="button"
                                 aria-pressed={lang === l}
                                 onClick={() => switchLang(l)}
-                                className={`press h-8 px-3 rounded-full cursor-pointer transition-colors duration-300 ease-ios ${lang === l ? "bg-white shadow-[0_1px_2px_rgba(0,0,0,.08)]" : "text-muted"}`}
+                                className={`press h-8 px-3 rounded-full cursor-pointer transition-colors duration-250 ease-ios ${lang === l ? "bg-white shadow-[0_1px_2px_rgba(0,0,0,.08)]" : "text-muted"}`}
                             >
                                 {l === "ur" ? "Roman Urdu" : "English"}
                             </button>

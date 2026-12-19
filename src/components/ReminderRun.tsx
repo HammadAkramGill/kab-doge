@@ -101,7 +101,7 @@ export default function ReminderRun({ items, business, title = "Send reminders",
                                 </span>
                                 <span className="flex-1 h-1.5 rounded-full bg-mist overflow-hidden">
                                     <span
-                                        className="block h-full rounded-full bg-[#34C76F] transition-transform duration-500 ease-ios"
+                                        className="block h-full rounded-full bg-[#34C76F] transition-transform duration-250 ease-ios"
                                         style={{ transform: `translateX(${((index + 1) / queue.length) * 100 - 100}%)` }}
                                     />
                                 </span>
@@ -117,7 +117,7 @@ export default function ReminderRun({ items, business, title = "Send reminders",
                             )}
 
                             {queue.length === 0 ? null : (
-                                <div key={item.bill.id} className="in" style={{ animationDuration: ".45s" }}>
+                                <div key={item.bill.id} className="in">
                                     <div className="mt-5 flex items-center gap-3">
                                         <span className={`size-12 shrink-0 rounded-full ${kindStyle[billStatus(item.bill, business.due_day)].bg} flex items-center justify-center text-[14px] font-semibold`}>
                                             {initials(item.customer.name)}

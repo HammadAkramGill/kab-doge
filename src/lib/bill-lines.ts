@@ -1,3 +1,4 @@
+import { dateText } from "./intl";
 import type { BillView } from "@/components/BillCard";
 import { formatRs, monthLabel } from "./bills-format";
 import { typeConfig } from "./business-types";
@@ -5,8 +6,8 @@ import { typeConfig } from "./business-types";
 /** What a bill says beyond the amount, by business type. Shared by the bill page, its image and the owner's preview. */
 
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : Array.isArray(v) ? v.filter((x) => typeof x === "string").join(", ") : "");
-const day = (iso: string) => new Date(iso.slice(0, 10) + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-const short = (iso: string) => new Date(iso.slice(0, 10) + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const day = (iso: string) => dateText(new Date(iso.slice(0, 10) + "T00:00:00"), { day: "numeric", month: "short", year: "numeric" });
+const short = (iso: string) => dateText(new Date(iso.slice(0, 10) + "T00:00:00"), { day: "numeric", month: "short" });
 const qty = (n: number) => String(Math.round(n * 100) / 100);
 /** "17:00" → "5:00 pm" */
 const clock = (hhmm: string) => {

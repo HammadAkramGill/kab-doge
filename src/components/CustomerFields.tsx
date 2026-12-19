@@ -9,7 +9,7 @@ import { phoneLabel, qty } from "@/lib/customer-info";
 
 export const fieldCls = "h-14 w-full rounded-[18px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-muted";
 const chip = (on: boolean) =>
-    `press h-11 px-4 rounded-full text-[15px] font-semibold whitespace-nowrap cursor-pointer transition-colors duration-300 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`;
+    `press h-11 px-4 rounded-full text-[15px] font-semibold whitespace-nowrap cursor-pointer transition-colors duration-250 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`;
 const quickFees = [1500, 2000, 3000, 5000];
 
 type Addon = { name: string; price: number };
@@ -344,7 +344,7 @@ export default function CustomerFields({
                                             setFeeChip(v);
                                             set({ fee: String(v) });
                                         }}
-                                        className={`press h-12 rounded-full text-[15px] font-semibold tabular-nums whitespace-nowrap cursor-pointer transition-colors duration-300 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`}
+                                        className={`press h-12 rounded-full text-[15px] font-semibold tabular-nums whitespace-nowrap cursor-pointer transition-colors duration-250 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`}
                                     >
                                         {v === quickFees[0] ? formatRs(v) : v.toLocaleString("en-US")}
                                     </button>
@@ -404,8 +404,8 @@ export default function CustomerFields({
                         <span className="block text-[15px] font-semibold">Charge full fee in vacations</span>
                         <span className="block text-[13px] text-muted">For example, a {t.key === "school_van" ? "child who still uses the van for summer camp" : "student who keeps coming in the break"}.</span>
                     </span>
-                    <span className={`relative shrink-0 w-12 h-7 rounded-full transition-colors duration-300 ease-ios ${draft.vacationFull ? "bg-paid" : "bg-[#D6D6D2]"}`}>
-                        <span className={`absolute top-1 left-1 size-5 rounded-full bg-white shadow transition-transform duration-300 ease-ios ${draft.vacationFull ? "translate-x-5" : ""}`} />
+                    <span className={`relative shrink-0 w-12 h-7 rounded-full transition-colors duration-250 ease-ios ${draft.vacationFull ? "bg-paid" : "bg-[#D6D6D2]"}`}>
+                        <span className={`absolute top-1 left-1 size-5 rounded-full bg-white shadow transition-transform duration-250 ease-ios ${draft.vacationFull ? "translate-x-5" : ""}`} />
                     </span>
                 </button>
             )}

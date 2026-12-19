@@ -128,7 +128,7 @@ export default function VerifyPage() {
                     <span className="h-8 px-3 rounded-full bg-sky text-[15px] font-bold tabular-nums flex items-center self-center">{open.length}</span>
                 )}
             </header>
-            <p className="in mt-1 text-[15px] text-muted" style={{ animationDelay: "40ms" }}>
+            <p className="in mt-1 text-[15px] text-muted" style={{ animationDelay: "10ms" }}>
                 Parents who say they&apos;ve paid. Check your account, then confirm.
             </p>
 
@@ -166,7 +166,7 @@ export default function VerifyPage() {
                         {open.map((x, i) => {
                             const on = selected?.bill.id === x.bill.id;
                             return (
-                                <li key={x.bill.id} className="in" style={{ animationDelay: `${80 + i * 40}ms` }}>
+                                <li key={x.bill.id} className="in" style={{ animationDelay: `${Math.min(30 + i * 15, 150)}ms` }}>
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -175,7 +175,7 @@ export default function VerifyPage() {
                                             if (!window.matchMedia("(min-width: 1024px)").matches) setSheetAt(i);
                                         }}
                                         aria-current={on ? "true" : undefined}
-                                        className={`well w-full rounded-[24px] p-3 flex items-center gap-3 text-left cursor-pointer transition-colors duration-300 ease-ios ${on ? "lg:bg-sky" : "bg-mist"} max-lg:bg-sky`}
+                                        className={`well w-full rounded-[24px] p-3 flex items-center gap-3 text-left cursor-pointer transition-colors duration-250 ease-ios ${on ? "lg:bg-sky" : "bg-mist"} max-lg:bg-sky`}
                                     >
                                         <Thumb bill={x.bill} />
                                         <span className="flex-1 min-w-0">

@@ -107,7 +107,7 @@ export default function ImportCustomersPage() {
             </header>
 
             {!result && (
-                <div className="in mt-7 grid gap-4 lg:grid-cols-2 lg:gap-6 max-w-4xl" style={{ animationDelay: "60ms" }}>
+                <div className="in mt-7 grid gap-4 lg:grid-cols-2 lg:gap-6 max-w-4xl" style={{ animationDelay: "20ms" }}>
                     <section className="rounded-[28px] bg-sky p-5 lg:p-7">
                         <p className="text-[13px] font-semibold text-ink/60">Step 1</p>
                         <h2 className="mt-1 text-[20px] font-bold tracking-tight">Get the template</h2>
@@ -147,7 +147,7 @@ export default function ImportCustomersPage() {
             )}
 
             {result && (
-                <div className="in mt-6 max-w-5xl" style={{ animationDuration: ".4s" }}>
+                <div className="in mt-6 max-w-5xl">
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="h-9 px-3.5 rounded-full bg-mist text-[14px] font-semibold flex items-center max-w-full truncate">{fileName}</span>
                         <span className="h-9 px-3.5 rounded-full bg-mint text-paid text-[14px] font-bold flex items-center tabular-nums">{ready.length} ready</span>
@@ -215,7 +215,7 @@ export default function ImportCustomersPage() {
                             type="button"
                             disabled={busy || !ready.length}
                             onClick={importAll}
-                            className="press h-14 w-full lg:w-auto lg:px-10 rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-default shadow-[0_10px_30px_-12px_rgba(0,0,0,.45)]"
+                            className="press h-14 w-full lg:w-auto lg:px-10 rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-default lg:shadow-[0_10px_30px_-12px_rgba(0,0,0,.45)]"
                         >
                             {busy ? <Busy>{progress || "Importing"}</Busy> : ready.length ? `Import ${ready.length} ${ready.length === 1 ? t.person.toLowerCase() : people}` : "Nothing to import"}
                         </button>

@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Toast from "@/components/Toast";
 import { supabase } from "./supabase";
@@ -91,7 +91,8 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
                 }
             }
             seen.current.newest = rows[0]?.created_at ?? before ?? "";
-            setLatest(rows);
+            // checked every 20 s: the same rows as before don't render the app again
+            setLatest((old) => (old && JSON.stringify(old) === JSON.stringify(rows) ? old : rows));
         }
         // more claims but no "claimed" row (an older claim_payment that doesn't log): name the newest one
         if (moreClaims) {
@@ -210,8 +211,13 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
             .then(() => load());
     }, [business, load]);
 
+    const value = useMemo(
+        () => ({ claims, unread, latest, version, refresh, markRead, markAllRead, readNow }),
+        [claims, unread, latest, version, refresh, markRead, markAllRead, readNow],
+    );
+
     return (
-        <LiveContext.Provider value={{ claims, unread, latest, version, refresh, markRead, markAllRead, readNow }}>
+        <LiveContext.Provider value={value}>
             {children}
             <Toast toast={toast} onDone={clear} duration={7000} />
         </LiveContext.Provider>

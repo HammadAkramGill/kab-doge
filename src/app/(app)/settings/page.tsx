@@ -13,6 +13,7 @@ import { LegalLinks, MadeBy } from "@/components/LegalLinks";
 import Toast from "@/components/Toast";
 import { useBusiness } from "@/lib/business";
 import { useToast } from "@/lib/useToast";
+import { useWide } from "@/lib/useWide";
 
 function sectionsFor(type: string | null) {
     const typeLabel = typeSectionLabel(type);
@@ -37,8 +38,10 @@ export default function SettingsPage() {
     // while a clicked section scrolls into view, the scroll listener leaves the highlight alone
     const jumping = useRef<string | null>(null);
 
-    // highlight the section in view (laptop side list)
+    // highlight the section in view (laptop side list; phones don't have one, so nothing is measured there)
+    const wide = useWide();
     useEffect(() => {
+        if (!wide) return;
         const update = () => {
             if (jumping.current) return;
             const els = [...document.querySelectorAll<HTMLElement>("[data-section]")];
@@ -58,7 +61,7 @@ export default function SettingsPage() {
             window.removeEventListener("scroll", update);
             window.removeEventListener("resize", update);
         };
-    }, [business?.id]);
+    }, [business?.id, wide]);
 
     const content = useRef<HTMLDivElement>(null);
     const stopJump = useRef<() => void>(() => {});
@@ -150,7 +153,7 @@ export default function SettingsPage() {
                             href={`#${s.id}`}
                             onClick={(e) => jumpTo(e, s.id)}
                             aria-current={active === s.id ? "true" : undefined}
-                            className={`side-link relative isolate h-11 px-4 rounded-full text-[15px] font-semibold flex items-center transition-colors duration-300 ease-ios ${active === s.id ? "bg-ink text-white" : "text-muted hover:text-ink"}`}
+                            className={`side-link relative isolate h-11 px-4 rounded-full text-[15px] font-semibold flex items-center transition-colors duration-250 ease-ios ${active === s.id ? "bg-ink text-white" : "text-muted hover:text-ink"}`}
                         >
                             {active !== s.id && <span aria-hidden className="side-hover absolute inset-0 -z-10 rounded-full bg-mist" />}
                             {s.label}
@@ -158,7 +161,7 @@ export default function SettingsPage() {
                     ))}
                 </nav>
 
-                <div ref={content} className="in flex flex-col gap-4 lg:gap-6 min-w-0" style={{ animationDelay: "60ms" }}>
+                <div ref={content} className="in flex flex-col gap-4 lg:gap-6 min-w-0" style={{ animationDelay: "20ms" }}>
                     <BusinessSection business={business} toast={show} />
                     <TypeSection key={business.type ?? ""} business={business} toast={show} />
                     <VacationsSection key={`v-${business.type ?? ""}`} business={business} toast={show} />

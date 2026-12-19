@@ -1,3 +1,4 @@
+import { dateText } from "./intl";
 import { billDueDate, billStatus, formatRs, monthLabel, monthStart, shortDate, type Bill, type Customer } from "./bills";
 import { typeConfig, unitLabel, type BusinessSettings, type TypeKey } from "./business-types";
 import { expiryText } from "./billing";
@@ -174,7 +175,7 @@ export function fill(template: string, vars: Record<string, string | undefined>)
 type BillLike = Pick<Bill, "amount" | "month" | "token" | "status"> & Partial<Pick<Bill, "paid_amount" | "breakdown" | "period_end" | "created_at">>;
 type CustomerLike = Pick<Customer, "name"> & Partial<Pick<Customer, "details" | "paid_until" | "daily_qty" | "rate" | "monthly_fee" | "plan_id">>;
 
-const day = (iso: string | null | undefined) => (iso ? new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "");
+const day = (iso: string | null | undefined) => (iso ? dateText(new Date(`${iso.slice(0, 10)}T00:00:00`), { day: "numeric", month: "short" }) : "");
 
 /** paid: what was just collected; amount: the regular fee in place of the bill's (welcome); validUntil: in place of paid_until. */
 type MessageOpts = { paid?: number; planName?: string | null; amount?: number; validUntil?: string | null };

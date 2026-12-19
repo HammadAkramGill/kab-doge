@@ -58,14 +58,14 @@ export default function DemoPage() {
             <Link href="/" aria-label="Kab Doge? home" className="in press self-start size-13 rounded-full bg-mist flex items-center justify-center">
                 <Logo />
             </Link>
-            <h1 className="in mt-8 text-[34px] lg:text-[44px] leading-[1.05] font-bold tracking-[-1.6px]" style={{ animationDelay: "60ms" }}>
+            <h1 className="in mt-8 text-[34px] lg:text-[44px] leading-[1.05] font-bold tracking-[-1.6px]" style={{ animationDelay: "20ms" }}>
                 Try Kab Doge? as…
             </h1>
-            <p className="in mt-3 max-w-xl text-[17px] leading-relaxed text-muted" style={{ animationDelay: "100ms" }}>
+            <p className="in mt-3 max-w-xl text-[17px] leading-relaxed text-muted" style={{ animationDelay: "30ms" }}>
                 Pick a business. You get your own copy with sample customers and bills. No sign-up, and nothing you do here reaches anyone.
             </p>
             {real !== null && (
-                <p className="in mt-3 text-[15px] font-medium" style={{ animationDelay: "120ms" }}>
+                <p className="in mt-3 text-[15px] font-medium" style={{ animationDelay: "40ms" }}>
                     You&apos;re signed in{real ? ` as ${real}` : ""}. Trying the demo signs you out here; your account isn&apos;t changed.
                 </p>
             )}
@@ -74,7 +74,7 @@ export default function DemoPage() {
                 {DEMO_TYPES.map((d, i) => {
                     const t = typeConfig(d.type);
                     return (
-                        <li key={d.type} className={`in lg:col-span-2 ${i === 3 ? "lg:col-start-2" : ""}`} style={{ animationDelay: `${140 + i * 50}ms` }}>
+                        <li key={d.type} className={`in lg:col-span-2 ${i === 3 ? "lg:col-start-2" : ""}`} style={{ animationDelay: `${50 + i * 20}ms` }}>
                             <button
                                 type="button"
                                 data-tap={d.type}
@@ -108,7 +108,7 @@ export default function DemoPage() {
                     {error}
                 </p>
             )}
-            <p className="in mt-6 text-[14px] text-muted" style={{ animationDelay: "420ms" }}>
+            <p className="in mt-6 text-[14px] text-muted" style={{ animationDelay: "140ms" }}>
                 Your demo is private and removed after 24 hours. Ready for the real thing?{" "}
                 <Link href="/login?mode=signup" className="font-semibold text-ink underline underline-offset-[3px]">
                     Create an account

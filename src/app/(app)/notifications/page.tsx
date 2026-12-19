@@ -126,12 +126,12 @@ export default function NotificationsPage() {
             )}
 
             {groups.map((g, gi) => (
-                <section key={g.title} className="in mt-6" style={{ animationDelay: `${60 + gi * 60}ms` }}>
+                <section key={g.title} className="in mt-6" style={{ animationDelay: `${Math.min(20 + gi * 20, 100)}ms` }}>
                     <h2 className="text-[13px] font-semibold text-muted">{g.title}</h2>
                     <div className="mt-1">
                         {g.items.map((a, i) => (
+                            <div key={a.id} className="list-row -mx-3 px-3">
                             <NotificationRow
-                                key={a.id}
                                 a={a}
                                 first={i === 0}
                                 unread={!readNow(a)}
@@ -141,6 +141,7 @@ export default function NotificationsPage() {
                                     if (href) router.push(href);
                                 }}
                             />
+                            </div>
                         ))}
                     </div>
                 </section>

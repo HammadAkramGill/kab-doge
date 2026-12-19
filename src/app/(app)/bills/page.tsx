@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Link2, MessageCircle, Search } from "lucide-react";
 import CollectionsReport from "@/components/CollectionsReport";
 import { usePlans } from "@/lib/plans";
@@ -15,6 +15,8 @@ import { supabase } from "@/lib/supabase";
 import { useBills } from "@/lib/useBills";
 import { leftToPay, paidSoFar, type Payment } from "@/lib/payments";
 import { useType } from "@/lib/useType";
+import { useGradual } from "@/lib/useGradual";
+import { useWide } from "@/lib/useWide";
 import { useToast } from "@/lib/useToast";
 import { collectedText, receiptAction, rejectedAction } from "@/lib/wa-actions";
 import { avatarTone, kindStyle, type Kind } from "@/lib/status";
@@ -44,6 +46,47 @@ function note(bill: Bill, now: Date) {
     return bill.reminded_at ? `Reminded ${timeAgo(bill.reminded_at, now)}` : "Not reminded yet";
 }
 
+type PhoneRowProps = { r: Row; i: number; now: Date; onOpen: (billId: string) => void };
+
+/** One bill on the phone. Rendered again only when the bill, its customer or its status changed. */
+const PhoneRow = memo(
+    function PhoneRow({ r, i, now, onOpen }: PhoneRowProps) {
+        return (
+            <li className={`list-row ${i < 8 ? "in" : ""}`} style={i < 8 ? { animationDelay: `${i * 10}ms` } : undefined}>
+                <button
+                    type="button"
+                    onClick={() => onOpen(r.bill.id)}
+                    className="press well w-full rounded-[22px] border border-line p-4 flex items-center gap-3 text-left cursor-pointer"
+                >
+                    <span className={`size-11 shrink-0 rounded-full ${avatarTone(r.kind)} flex items-center justify-center text-[13px] font-semibold`}>
+                        {initials(r.customer.name)}
+                    </span>
+                    <span className="flex-1 min-w-0">
+                        <span className="block text-base font-semibold truncate">{r.customer.name}</span>
+                        <span className="block text-[13px] text-muted truncate">{note(r.bill, now)}</span>
+                    </span>
+                    <span className="flex flex-col items-end gap-1.5">
+                        <span className="text-[15px] font-bold tabular-nums whitespace-nowrap">{formatRs(r.bill.amount)}</span>
+                        <StatusPill kind={r.kind} label={r.label} />
+                    </span>
+                </button>
+            </li>
+        );
+    },
+    (a, b) => a.r.bill === b.r.bill && a.r.customer === b.r.customer && a.r.kind === b.r.kind && a.r.label === b.r.label && a.i === b.i && a.now === b.now && a.onOpen === b.onOpen,
+);
+
+const PhoneList = memo(function PhoneList({ rows, now, onOpen }: { rows: Row[]; now: Date; onOpen: (billId: string) => void }) {
+    const shown = useGradual(rows.length);
+    return (
+        <ul className="mt-4 flex flex-col gap-2.5">
+            {rows.slice(0, shown).map((r, i) => (
+                <PhoneRow key={r.bill.id} r={r} i={i} now={now} onOpen={onOpen} />
+            ))}
+        </ul>
+    );
+});
+
 export default function BillsPage() {
     const t = useType();
     const { plans } = usePlans();
@@ -52,6 +95,9 @@ export default function BillsPage() {
     const [month, setMonth] = useState(current);
     const [filter, setFilter] = useState<Filter>("all");
     const [query, setQuery] = useState("");
+    // typing stays quick: the list catches up a moment later
+    const search = useDeferredValue(query);
+    const wide = useWide();
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [run, setRun] = useState<{ title: string; items: ReminderItem[] } | null>(null);
     const [methods, setMethods] = useState<BillMethod[]>([]);
@@ -104,16 +150,17 @@ export default function BillsPage() {
 
     const monthBills = useMemo(() => rows.map((r) => r.bill), [rows]);
     const money = useMonthPayments(monthBills);
+    const customerOf = useCallback((b: Bill) => customerById.get(b.customer_id), [customerById]);
 
     const visible = useMemo(() => {
-        const q = query.trim().toLowerCase();
+        const q = search.trim().toLowerCase();
         const digits = q.replace(/\D/g, "");
         return rows.filter((r) => {
             if (filter !== "all" && r.kind !== filter) return false;
             if (!q) return true;
             return r.customer.name.toLowerCase().includes(q) || (digits.length > 0 && (r.customer.phone ?? "").includes(digits));
         });
-    }, [rows, filter, query]);
+    }, [rows, filter, search]);
 
     // reminders skip parents whose payment is waiting to be checked
     const unpaid = rows.filter((r) => r.bill.status !== "paid" && r.kind !== "verify");
@@ -197,7 +244,7 @@ export default function BillsPage() {
             )}
 
             {/* summary strip */}
-            <div className="in mt-4 grid grid-cols-3 gap-2 lg:gap-4" style={{ animationDelay: "60ms" }}>
+            <div className="in mt-4 grid grid-cols-3 gap-2 lg:gap-4" style={{ animationDelay: "20ms" }}>
                 {(
                     [
                         { key: "paid", label: "Collected", bg: "bg-mint", text: "text-paid" },
@@ -231,7 +278,7 @@ export default function BillsPage() {
             {!loading && <CollectedBy money={money} collectors={business?.settings?.collectors ?? []} />}
 
             {/* chips + search */}
-            <div className="in mt-4 flex flex-col lg:flex-row-reverse lg:items-center gap-3" style={{ animationDelay: "100ms" }}>
+            <div className="in mt-4 flex flex-col lg:flex-row-reverse lg:items-center gap-3" style={{ animationDelay: "30ms" }}>
                 <label className="relative lg:ml-auto lg:w-[220px] xl:w-[260px] shrink-0">
                     <span className="sr-only">Search bills</span>
                     <Search size={18} strokeWidth={1.9} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
@@ -258,7 +305,7 @@ export default function BillsPage() {
                                 type="button"
                                 aria-pressed={on}
                                 onClick={() => setFilter(f.value)}
-                                className={`press h-10 shrink-0 px-4 rounded-full border text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors duration-300 ease-ios ${tone}`}
+                                className={`press h-10 shrink-0 px-4 rounded-full border text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors duration-250 ease-ios ${tone}`}
                             >
                                 {f.value === "late" && plansType ? "Expired" : f.label}
                                 <span className={`tabular-nums ${on ? "opacity-70" : "text-muted"}`}>{n}</span>
@@ -284,33 +331,11 @@ export default function BillsPage() {
             )}
 
             {/* phone: cards */}
-            <ul className="mt-4 flex flex-col gap-2.5 lg:hidden">
-                {visible.map((r, i) => (
-                    <li key={r.bill.id} className="in" style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}>
-                        <button
-                            type="button"
-                            onClick={() => setSelectedId(r.bill.id)}
-                            className="press well w-full rounded-[22px] border border-line p-4 flex items-center gap-3 text-left cursor-pointer"
-                        >
-                            <span className={`size-11 shrink-0 rounded-full ${avatarTone(r.kind)} flex items-center justify-center text-[13px] font-semibold`}>
-                                {initials(r.customer.name)}
-                            </span>
-                            <span className="flex-1 min-w-0">
-                                <span className="block text-base font-semibold truncate">{r.customer.name}</span>
-                                <span className="block text-[13px] text-muted truncate">{note(r.bill, now)}</span>
-                            </span>
-                            <span className="flex flex-col items-end gap-1.5">
-                                <span className="text-[15px] font-bold tabular-nums whitespace-nowrap">{formatRs(r.bill.amount)}</span>
-                                <StatusPill kind={r.kind} label={r.label} />
-                            </span>
-                        </button>
-                    </li>
-                ))}
-            </ul>
+            {!wide && <PhoneList rows={visible} now={now} onOpen={setSelectedId} />}
 
             {/* laptop: table */}
-            {visible.length > 0 && (
-                <div className="in hidden lg:block mt-5 rounded-[28px] border border-line p-2" style={{ animationDelay: "140ms" }}>
+            {wide && visible.length > 0 && (
+                <div className="in mt-5 rounded-[28px] border border-line p-2" style={{ animationDelay: "50ms" }}>
                     <table className="w-full text-left border-separate border-spacing-0">
                         <thead>
                             <tr className="text-[13px] text-muted">
@@ -408,7 +433,7 @@ export default function BillsPage() {
                 </div>
             )}
 
-            {!loading && rows.length > 0 && <CollectionsReport month={month} bills={monthBills} customerOf={(b) => customerById.get(b.customer_id)} money={money} t={t} plans={plans} />}
+            {!loading && rows.length > 0 && <CollectionsReport month={month} bills={monthBills} customerOf={customerOf} money={money} t={t} plans={plans} />}
 
             {selected && business && (
                 <BillPreviewSheet

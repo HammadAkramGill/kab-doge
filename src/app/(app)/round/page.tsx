@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft, Minus, Plus } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -10,6 +10,68 @@ import { isoDay } from "@/lib/billing";
 import { dayDeliveries, setDelivery } from "@/lib/deliveries";
 import { unitLabel } from "@/lib/business-types";
 import { qty as fmt } from "@/lib/customer-info";
+import { useGradual } from "@/lib/useGradual";
+
+/** One household. Rendered again only when its own delivery changes. */
+const RoundRow = memo(function RoundRow({ c, i, q, unit, onMark }: { c: Customer; i: number; q: number | undefined; unit: string; onMark: (c: Customer, q: number) => void }) {
+    const usual = c.daily_qty ?? 0;
+    const state = q === undefined ? "todo" : q === 0 ? "skipped" : q > usual ? "extra" : "delivered";
+    const tone = state === "skipped" ? "bg-coral" : state === "todo" ? "bg-white border border-line" : "bg-mint";
+    const where = [typeof c.details?.address === "string" ? c.details.address : "", typeof c.details?.delivery === "string" ? c.details.delivery : ""].filter(Boolean).join(" · ");
+    return (
+        <li className={`list-row ${i < 8 ? "in" : ""} rounded-[22px] ${tone} p-3 pl-4 flex flex-col sm:flex-row sm:items-center gap-3`} style={i < 8 ? { animationDelay: `${i * 15}ms` } : undefined}>
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+                <span className="size-10 shrink-0 rounded-full bg-white/70 flex items-center justify-center text-[13px] font-semibold">{initials(c.name)}</span>
+                <span className="min-w-0">
+                    <span className="block text-base font-semibold truncate">{c.name}</span>
+                    <span className="block text-[13px] text-muted truncate">
+                        {state === "todo"
+                            ? `${fmt(usual)} ${unit}${where ? ` · ${where}` : ""}`
+                            : state === "skipped"
+                              ? "Skipped today"
+                              : `${fmt(q!)} ${unit} delivered${state === "extra" ? " · extra" : ""}`}
+                    </span>
+                </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+                {state === "todo" ? (
+                    <>
+                        <button type="button" onClick={() => onMark(c, 0)} className="press h-11 px-4 rounded-full bg-mist text-[14px] font-semibold cursor-pointer">
+                            Skipped
+                        </button>
+                        <button type="button" onClick={() => onMark(c, usual + 0.5)} className="press h-11 px-4 rounded-full bg-mist text-[14px] font-semibold cursor-pointer">
+                            Extra
+                        </button>
+                        <button type="button" onClick={() => onMark(c, usual)} className="press h-11 px-4 rounded-full bg-ink text-white text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer">
+                            <Check size={16} strokeWidth={2.4} /> Delivered
+                        </button>
+                    </>
+                ) : (
+                    <>
+                        <button
+                            type="button"
+                            aria-label={`Half ${unit} less for ${c.name}`}
+                            disabled={!q}
+                            onClick={() => onMark(c, Math.max(0, (q ?? 0) - 0.5))}
+                            className="press size-11 rounded-full bg-white/70 flex items-center justify-center cursor-pointer disabled:opacity-40"
+                        >
+                            <Minus size={17} />
+                        </button>
+                        <span className="w-14 text-center text-[17px] font-bold tabular-nums">{fmt(q ?? 0)}</span>
+                        <button
+                            type="button"
+                            aria-label={`Half ${unit} more for ${c.name}`}
+                            onClick={() => onMark(c, (q ?? 0) + 0.5)}
+                            className="press size-11 rounded-full bg-white/70 flex items-center justify-center cursor-pointer"
+                        >
+                            <Plus size={17} />
+                        </button>
+                    </>
+                )}
+            </div>
+        </li>
+    );
+});
 
 /** Milk: today's households, ticked off one by one. Each tap saves that day's delivery. */
 export default function RoundPage() {
@@ -72,6 +134,14 @@ export default function RoundPage() {
         }
     }
 
+    // one function for every row, so marking one household doesn't render the others
+    const latest = useRef(mark);
+    useEffect(() => {
+        latest.current = mark;
+    });
+    const onMark = useCallback((c: Customer, q: number) => latest.current(c, q), []);
+    const shown = useGradual(list.length);
+
     if (business && t.billing !== "khata") {
         return (
             <main className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
@@ -95,7 +165,7 @@ export default function RoundPage() {
             </header>
 
             {customers && list.length > 0 && (
-                <div className="in mt-5 rounded-[24px] bg-butter px-5 py-4 flex items-center justify-between" style={{ animationDelay: "60ms" }}>
+                <div className="in mt-5 rounded-[24px] bg-butter px-5 py-4 flex items-center justify-between" style={{ animationDelay: "20ms" }}>
                     <div>
                         <p className="text-[22px] font-bold tabular-nums tracking-tight">
                             {done} of {list.length}
@@ -135,66 +205,9 @@ export default function RoundPage() {
             )}
 
             <ul className="mt-5 flex flex-col gap-2 pb-6">
-                {list.map((c, i) => {
-                    const usual = c.daily_qty ?? 0;
-                    const q = today.get(c.id);
-                    const state = q === undefined ? "todo" : q === 0 ? "skipped" : q > usual ? "extra" : "delivered";
-                    const tone = state === "skipped" ? "bg-coral" : state === "todo" ? "bg-white border border-line" : "bg-mint";
-                    const where = [typeof c.details?.address === "string" ? c.details.address : "", typeof c.details?.delivery === "string" ? c.details.delivery : ""].filter(Boolean).join(" · ");
-                    return (
-                        <li key={c.id} className={`in rounded-[22px] ${tone} p-3 pl-4 flex flex-col sm:flex-row sm:items-center gap-3 transition-colors duration-300 ease-ios`} style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
-                            <div className="flex items-center gap-3 flex-1 min-w-0">
-                                <span className="size-10 shrink-0 rounded-full bg-white/70 flex items-center justify-center text-[13px] font-semibold">{initials(c.name)}</span>
-                                <span className="min-w-0">
-                                    <span className="block text-base font-semibold truncate">{c.name}</span>
-                                    <span className="block text-[13px] text-muted truncate">
-                                        {state === "todo"
-                                            ? `${fmt(usual)} ${unit}${where ? ` · ${where}` : ""}`
-                                            : state === "skipped"
-                                              ? "Skipped today"
-                                              : `${fmt(q!)} ${unit} delivered${state === "extra" ? " · extra" : ""}`}
-                                    </span>
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                                {state === "todo" ? (
-                                    <>
-                                        <button type="button" onClick={() => mark(c, 0)} className="press h-11 px-4 rounded-full bg-mist text-[14px] font-semibold cursor-pointer">
-                                            Skipped
-                                        </button>
-                                        <button type="button" onClick={() => mark(c, usual + 0.5)} className="press h-11 px-4 rounded-full bg-mist text-[14px] font-semibold cursor-pointer">
-                                            Extra
-                                        </button>
-                                        <button type="button" onClick={() => mark(c, usual)} className="press h-11 px-4 rounded-full bg-ink text-white text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer">
-                                            <Check size={16} strokeWidth={2.4} /> Delivered
-                                        </button>
-                                    </>
-                                ) : (
-                                    <>
-                                        <button
-                                            type="button"
-                                            aria-label={`Half ${unit} less for ${c.name}`}
-                                            disabled={!q}
-                                            onClick={() => mark(c, Math.max(0, (q ?? 0) - 0.5))}
-                                            className="press size-11 rounded-full bg-white/70 flex items-center justify-center cursor-pointer disabled:opacity-40"
-                                        >
-                                            <Minus size={17} />
-                                        </button>
-                                        <span className="w-14 text-center text-[17px] font-bold tabular-nums">{fmt(q ?? 0)}</span>
-                                        <button
-                                            type="button"
-                                            aria-label={`Half ${unit} more for ${c.name}`}
-                                            onClick={() => mark(c, (q ?? 0) + 0.5)}
-                                            className="press size-11 rounded-full bg-white/70 flex items-center justify-center cursor-pointer"
-                                        >
-                                            <Plus size={17} />
-                                        </button>
-                                    </>
-                                )}
-                            </div>
-                        </li>
-                    );
-                })}
+                {list.slice(0, shown).map((c, i) => (
+                    <RoundRow key={c.id} c={c} i={i} q={today.get(c.id)} unit={unit} onMark={onMark} />
+                ))}
             </ul>
         </main>
     );

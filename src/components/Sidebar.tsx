@@ -27,7 +27,7 @@ export default function Sidebar() {
     const { claims } = useLive();
 
     return (
-        <aside className="hidden lg:flex fixed inset-y-0 left-0 z-40 w-64 flex-col border-r border-line bg-white px-5 py-7">
+        <aside className="fixed-bar hidden lg:flex fixed inset-y-0 left-0 z-40 w-64 flex-col border-r border-line bg-white px-5 py-7">
             <Link href="/home" className="side-logo flex items-center gap-2.5 px-2 w-fit">
                 <Logo size={32} />
                 <span className="text-[17px] font-semibold tracking-tight">Kab Doge?</span>
@@ -37,7 +37,7 @@ export default function Sidebar() {
                 {/* sliding black pill behind the active link */}
                 <span
                     aria-hidden
-                    className="absolute left-0 right-0 top-0 h-12 rounded-full bg-ink transition-[transform,opacity] duration-500 ease-ios"
+                    className="absolute left-0 right-0 top-0 h-12 rounded-full bg-ink transition-[transform,opacity] duration-250 ease-ios"
                     style={{
                         transform: `translateY(${Math.max(active, 0) * STEP}px)`,
                         opacity: active < 0 ? 0 : 1,
@@ -50,7 +50,7 @@ export default function Sidebar() {
                             key={href}
                             href={href}
                             aria-current={on ? "page" : undefined}
-                            className={`side-link press relative z-10 h-12 flex items-center gap-3 rounded-full px-4 text-[15px] font-medium transition-colors duration-300 ease-ios ${on ? "text-white" : "text-muted hover:text-ink"
+                            className={`side-link press relative z-10 h-12 flex items-center gap-3 rounded-full px-4 text-[15px] font-medium transition-colors duration-250 ease-ios ${on ? "text-white" : "text-muted hover:text-ink"
                                 }`}
                         >
                             {!on && <span aria-hidden className="side-hover absolute inset-0 -z-10 rounded-full bg-mist" />}

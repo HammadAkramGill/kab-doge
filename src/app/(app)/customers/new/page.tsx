@@ -141,7 +141,7 @@ export default function NewCustomerPage() {
                 <h1 className="text-[28px] lg:text-[34px] font-bold tracking-[-1.2px]">Add {t.person.toLowerCase()}</h1>
             </header>
 
-            <form onSubmit={submit} noValidate className="in mt-7 lg:mt-9 max-w-lg flex flex-col gap-6" style={{ animationDelay: "60ms" }}>
+            <form onSubmit={submit} noValidate className="in mt-7 lg:mt-9 max-w-lg flex flex-col gap-6" style={{ animationDelay: "20ms" }}>
                 <CustomerFields t={t} draft={draft} set={set} plans={plans} settings={settings} quickChips firstCharge />
 
                 <StartBillingChoice value={start} onChange={setStart} month={month} />

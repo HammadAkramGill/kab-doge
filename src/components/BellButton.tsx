@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, ChevronRight } from "lucide-react";
+import { SHEET_MS } from "@/lib/useSheetMotion";
 import Sheet from "./Sheet";
 import NotificationRow from "./NotificationRow";
 import { useLive } from "@/lib/live";
@@ -89,7 +90,7 @@ export default function BellButton() {
                     role="dialog"
                     aria-label="Notifications"
                     className="in absolute z-40 right-0 top-16 w-[400px] max-h-[70dvh] overflow-y-auto rounded-[26px] bg-white p-5 pt-4 shadow-[0_24px_50px_-16px_rgba(0,0,0,.35)] ring-1 ring-black/5"
-                    style={{ animationDuration: ".35s" }}
+                   
                 >
                     <h2 className="mb-1 text-[17px] font-bold">Notifications</h2>
                     {list((href) => {
@@ -104,7 +105,7 @@ export default function BellButton() {
                     {(close) =>
                         list((href) => {
                             close();
-                            if (href) setTimeout(() => router.push(href), 460);
+                            if (href) setTimeout(() => router.push(href), SHEET_MS + 30);
                         })
                     }
                 </Sheet>

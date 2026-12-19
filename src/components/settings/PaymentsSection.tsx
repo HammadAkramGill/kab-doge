@@ -164,7 +164,7 @@ export default function PaymentsSection({ business, toast }: { business: Busines
                             </button>
                             <span
                                 onClick={() => setQrMenu(false)}
-                                className={`absolute inset-0 bg-ink/55 flex items-center justify-center gap-2.5 transition-opacity duration-300 ease-ios group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto ${qrMenu ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+                                className={`absolute inset-0 bg-ink/55 flex items-center justify-center gap-2.5 transition-opacity duration-250 ease-ios group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto ${qrMenu ? "opacity-100" : "opacity-0 pointer-events-none"}`}
                             >
                                 <button
                                     type="button"
@@ -222,8 +222,8 @@ export default function PaymentsSection({ business, toast }: { business: Busines
                             className="shrink-0 flex items-center gap-2 cursor-pointer"
                         >
                             <span className="text-[13px] font-semibold hidden sm:inline">Show on bills</span>
-                            <span className={`relative w-12 h-7 rounded-full transition-colors duration-300 ease-ios ${showQr ? "bg-paid" : "bg-[#D6D6D2]"}`}>
-                                <span className={`absolute top-1 left-1 size-5 rounded-full bg-white shadow transition-transform duration-300 ease-ios ${showQr ? "translate-x-5" : ""}`} />
+                            <span className={`relative w-12 h-7 rounded-full transition-colors duration-250 ease-ios ${showQr ? "bg-paid" : "bg-[#D6D6D2]"}`}>
+                                <span className={`absolute top-1 left-1 size-5 rounded-full bg-white shadow transition-transform duration-250 ease-ios ${showQr ? "translate-x-5" : ""}`} />
                             </span>
                         </button>
                     </div>

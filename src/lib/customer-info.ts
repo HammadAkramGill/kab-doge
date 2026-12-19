@@ -1,3 +1,4 @@
+import { dateText } from "./intl";
 import type { Customer } from "./bills";
 import { typeConfig, unitLabel, type BusinessSettings, type FieldDef, type TypeConfig } from "./business-types";
 import type { Kind } from "./status";
@@ -11,7 +12,7 @@ export function qty(n: number) {
 
 /** "12 Mar 2026" */
 export function dayLabel(iso: string) {
-    return new Date(iso + (iso.length === 10 ? "T00:00:00" : "")).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    return dateText(new Date(iso + (iso.length === 10 ? "T00:00:00" : "")), { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** "7:30 am" from "07:30" */

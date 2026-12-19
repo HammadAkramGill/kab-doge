@@ -4,7 +4,7 @@ import { defaultVacations, readVacations, type BusinessSettings, type PlanPreset
 
 export const inputCls = "h-12 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-muted";
 const chip = (on: boolean) =>
-    `press h-10 px-4 rounded-full text-[14px] font-semibold cursor-pointer transition-colors duration-300 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`;
+    `press h-10 px-4 rounded-full text-[14px] font-semibold cursor-pointer transition-colors duration-250 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`;
 
 /** Whole rupees from a text field: "3,000" → 3000, "" → 0 */
 export function rupees(v: string) {

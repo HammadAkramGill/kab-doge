@@ -262,7 +262,7 @@ export default function HomePage() {
 
             {/* parents say they've paid: check before anything else */}
             {claimItems.length > 0 && (
-                <div className="in mx-5 mt-4 rounded-[24px] bg-sky p-3.5 pl-4 flex items-center gap-3" style={{ animationDelay: "40ms" }}>
+                <div className="in mx-5 mt-4 rounded-[24px] bg-sky p-3.5 pl-4 flex items-center gap-3" style={{ animationDelay: "10ms" }}>
                     <span className="flex -space-x-2 shrink-0" aria-hidden>
                         {claimItems.slice(0, 3).map(({ bill, customer }, i) => (
                             <span key={bill.id} style={{ zIndex: 3 - i }} className="relative size-9 rounded-full bg-white ring-2 ring-sky flex items-center justify-center text-[12px] font-semibold">
@@ -292,8 +292,8 @@ export default function HomePage() {
             <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-6 lg:gap-y-6 lg:px-5 lg:mt-6">
                 {/* Hero card: top on mobile, left column on laptop */}
                 <section
-                    className="in relative z-20 mx-5 mt-4 lg:m-0 lg:col-start-1 lg:row-start-1 lg:row-span-2 rounded-[30px] bg-ink text-white p-5 lg:p-7 shadow-[0_24px_44px_-24px_rgba(0,0,0,.55)] flex flex-col"
-                    style={{ animationDelay: "80ms" }}
+                    className="in relative z-20 mx-5 mt-4 lg:m-0 lg:col-start-1 lg:row-start-1 lg:row-span-2 rounded-[30px] bg-ink text-white p-5 lg:p-7 shadow-[0_6px_12px_-8px_rgba(0,0,0,.4)] lg:shadow-[0_24px_44px_-24px_rgba(0,0,0,.55)] flex flex-col"
+                    style={{ animationDelay: "30ms" }}
                 >
                     <div className="flex justify-between items-center gap-2">
                         <MonthSwitcher month={month} onChange={setMonth} tone="dark" />
@@ -350,7 +350,7 @@ export default function HomePage() {
                                         >
                                             <div
                                                 className={`grow-bar w-full rounded-[8.5px] ${on ? "bg-[#4ADE80]" : "bg-[#4ADE80]/30"}`}
-                                                style={{ height: `${fill * 100}%`, animationDelay: `${250 + i * 60}ms` }}
+                                                style={{ height: `${fill * 100}%`, animationDelay: `${80 + i * 20}ms` }}
                                             />
                                         </div>
                                     </div>
@@ -375,7 +375,7 @@ export default function HomePage() {
 
                 {/* Needs you today: swipe on mobile, 3 columns across the bottom on laptop */}
                 <section className="lg:col-span-2 lg:row-start-3">
-                    <div className="in mx-5 lg:mx-0 mt-5 lg:mt-0 mb-2.5 flex justify-between items-baseline" style={{ animationDelay: "300ms" }}>
+                    <div className="in mx-5 lg:mx-0 mt-5 lg:mt-0 mb-2.5 flex justify-between items-baseline" style={{ animationDelay: "100ms" }}>
                         <h2 className="text-xl font-bold tracking-tight">Needs you today</h2>
                         <span className="text-sm text-muted lg:hidden">Swipe</span>
                     </div>
@@ -394,11 +394,11 @@ export default function HomePage() {
                                 </span>
                                 </>
                             );
-                            const style = { animationDelay: `${360 + i * 70}ms` };
+                            const style = { animationDelay: `${100 + i * 20}ms` };
                             return href ? (
                                 <Link key={key} href={href} className={cls} style={style}>{body}</Link>
                             ) : (
-                                <button key={key} type="button" onClick={onClick} className={cls} style={style}>{body}</button>
+                                <button key={key} type="button" disabled={loading} onClick={onClick} className={cls} style={style}>{body}</button>
                             );
                         })}
                     </div>
@@ -408,7 +408,7 @@ export default function HomePage() {
                 <div className="mx-5 mt-5 lg:m-0 lg:col-start-2 lg:row-start-1 grid grid-cols-4 lg:gap-3 lg:rounded-[28px] lg:bg-white lg:border lg:border-line lg:p-5 lg:content-center">
                     {actions.map(({ bg, Icon, label, href, onClick }, i) => {
                         const cls = "in press flex flex-col items-center gap-2 text-[13px] font-semibold cursor-pointer";
-                        const style = { animationDelay: `${520 + i * 40}ms` };
+                        const style = { animationDelay: `${120 + i * 15}ms` };
                         const body = (
                             <>
                                 <span className={`well size-[62px] rounded-[22px] ${bg} flex items-center justify-center`}>
@@ -420,13 +420,14 @@ export default function HomePage() {
                         return href ? (
                             <Link key={label} href={href} className={cls} style={style}>{body}</Link>
                         ) : (
-                            <button key={label} type="button" onClick={onClick} className={cls} style={style}>{body}</button>
+                            // not before the bills are in: they'd say everyone has paid
+                            <button key={label} type="button" disabled={loading} onClick={onClick} className={cls} style={style}>{body}</button>
                         );
                     })}
                 </div>
 
                 {/* Just now: right column on laptop */}
-                <section className="in mx-5 mt-5 lg:m-0 lg:col-start-2 lg:row-start-2 lg:rounded-[28px] lg:border lg:border-line lg:p-5" style={{ animationDelay: "620ms" }}>
+                <section className="in mx-5 mt-5 lg:m-0 lg:col-start-2 lg:row-start-2 lg:rounded-[28px] lg:border lg:border-line lg:p-5" style={{ animationDelay: "210ms" }}>
                     <h2 className="text-[15px] font-bold">Just now</h2>
                     {loading || latest === null ? (
                         <div className="mt-2 flex flex-col gap-2">

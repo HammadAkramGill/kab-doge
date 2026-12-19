@@ -142,7 +142,7 @@ export default function MethodSheet({ businessId, method, isFirst, onClose, onCh
                                         setKind(k.value);
                                         setError("");
                                     }}
-                                    className={`press h-11 rounded-full text-[13px] font-semibold cursor-pointer transition-colors duration-300 ease-ios ${kind === k.value ? "bg-ink text-white" : "bg-mist text-ink"}`}
+                                    className={`press h-11 rounded-full text-[13px] font-semibold cursor-pointer transition-colors duration-250 ease-ios ${kind === k.value ? "bg-ink text-white" : "bg-mist text-ink"}`}
                                 >
                                     {k.label}
                                 </button>

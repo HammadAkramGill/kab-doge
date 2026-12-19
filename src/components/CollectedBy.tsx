@@ -18,7 +18,7 @@ export default function CollectedBy({ money, collectors }: { money: Money[] | nu
     const top = Math.max(1, ...list.map(([, t]) => t.sum));
 
     return (
-        <section aria-label="Collected by" className="in mt-4 rounded-[22px] lg:rounded-[26px] border border-line p-4 lg:p-5" style={{ animationDelay: "80ms" }}>
+        <section aria-label="Collected by" className="in mt-4 rounded-[22px] lg:rounded-[26px] border border-line p-4 lg:p-5" style={{ animationDelay: "30ms" }}>
             <h2 className="text-[13px] lg:text-[14px] font-semibold text-muted">Collected by</h2>
             <ul className="no-scrollbar -mx-4 px-4 lg:mx-0 lg:px-0 mt-2 flex gap-2 overflow-x-auto">
                 {list.map(([who, t]) => (

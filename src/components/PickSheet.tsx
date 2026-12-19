@@ -7,6 +7,7 @@ import PersonRow from "./PersonRow";
 import StatusPill from "./StatusPill";
 import { billBadge, formatRs, monthLabel, type Bill, type Customer } from "@/lib/bills";
 import { leftToPay } from "@/lib/payments";
+import { useGradual } from "@/lib/useGradual";
 import { billLink } from "@/lib/reminder";
 import { shareOrCopy } from "@/lib/share";
 import type { Business } from "@/lib/business";
@@ -37,6 +38,8 @@ export default function PickSheet({ mode, items, business, onClose, onPay, onSha
         );
     }, [items, query]);
 
+    const shown = useGradual(visible.length);
+
     async function share(item: PickItem) {
         const month = monthLabel(item.bill.month, { month: "long" });
         const result = await shareOrCopy({
@@ -54,7 +57,7 @@ export default function PickSheet({ mode, items, business, onClose, onPay, onSha
         <Sheet title={title} subtitle={subtitle} onClose={onClose}>
             {(close) =>
                 picked ? (
-                    <div className="in" style={{ animationDuration: ".4s" }}>
+                    <div className="in">
                         <button onClick={() => setPicked(null)} className="press -ml-1 h-9 pr-3 rounded-full text-[14px] font-semibold text-muted flex items-center gap-1 cursor-pointer">
                             <ChevronLeft size={18} /> Everyone
                         </button>
@@ -101,9 +104,9 @@ export default function PickSheet({ mode, items, business, onClose, onPay, onSha
                             <p className="py-8 text-center text-[15px] text-muted">No one matches.</p>
                         ) : (
                             <div className="mt-2">
-                                {visible.map((it, i) => (
+                                {visible.slice(0, shown).map((it, i) => (
+                                    <div key={it.bill.id} className="list-row -mx-3 px-3">
                                     <PersonRow
-                                        key={it.bill.id}
                                         first={i === 0}
                                         name={it.customer.name}
                                         {...billBadge(it.bill, business.due_day)}
@@ -111,6 +114,7 @@ export default function PickSheet({ mode, items, business, onClose, onPay, onSha
                                         amount={formatRs(it.bill.amount)}
                                         onClick={() => (mode === "pay" ? setPicked(it) : share(it))}
                                     />
+                                    </div>
                                 ))}
                             </div>
                         )}

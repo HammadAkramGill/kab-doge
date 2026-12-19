@@ -22,7 +22,7 @@ export default function PreviewPanel({ floating, children }: { floating?: React.
 /** The sample Home hero card: this month's total, the % in, six months of bars. */
 export function HeroCard() {
     return (
-                <div className="in relative w-full rounded-[30px] bg-[#161615] border border-white/10 p-6 shadow-[0_30px_60px_-30px_rgba(0,0,0,.8)]" style={{ animationDelay: "200ms" }}>
+                <div className="in relative w-full rounded-[30px] bg-[#161615] border border-white/10 p-6 shadow-[0_30px_60px_-30px_rgba(0,0,0,.8)]" style={{ animationDelay: "70ms" }}>
                     <div className="flex justify-between items-center">
                         <span className="h-8 px-3 rounded-full bg-white/10 text-[13px] font-semibold flex items-center">December 2026</span>
                         <span className="h-8 px-3 rounded-full bg-[#4ADE80] text-ink text-[13px] font-bold flex items-center tabular-nums">73% in</span>
@@ -39,7 +39,7 @@ export function HeroCard() {
                                     <div className={`flex-1 w-full flex items-end ${now ? "rounded-[10px] border-[1.5px] border-dashed border-[#4A4A48]" : ""}`}>
                                         <div
                                             className={`grow-bar w-full rounded-[9px] ${now ? "bg-[#4ADE80]" : "bg-[#2E2E2C]"}`}
-                                            style={{ height: `${(v / 90) * 100}%`, animationDelay: `${350 + i * 60}ms` }}
+                                            style={{ height: `${(v / 90) * 100}%`, animationDelay: `${120 + i * 20}ms` }}
                                         />
                                     </div>
                                     <span className={`text-[11px] font-semibold ${now ? "text-white" : "text-[#8A8A86]"}`}>{months[i]}</span>

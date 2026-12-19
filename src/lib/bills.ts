@@ -1,3 +1,4 @@
+import { dateText } from "./intl";
 import { supabase } from "./supabase";
 import type { Business } from "./business";
 import { addMonths, billBadge, billDueDate, billStatus, formatRs, hasOpenClaim, monthLabel, monthStart, paidViaLabel, payMethods, shortDate } from "./bills-format";
@@ -217,7 +218,7 @@ export function timeAgo(iso: string, now: Date = new Date()) {
     const days = Math.ceil((startOfToday - then.getTime()) / 86400000);
     if (days <= 1) return "yesterday";
     if (days < 7) return `${days} days ago`;
-    return then.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    return dateText(then, { day: "numeric", month: "short" });
 }
 
 export function isToday(iso: string | null, now: Date = new Date()) {

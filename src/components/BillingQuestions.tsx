@@ -58,7 +58,7 @@ export default function BillingQuestions({ t, dueDay, settings, onChange, size }
         const { cycle, day } = billingCycle(settings);
         const pick = (c: "fixed" | "anniversary") => onChange(dueDay, { ...settings, billing_cycle: c, billing_day: day });
         const opt = (on: boolean) =>
-            `press min-h-13 rounded-[16px] px-3.5 py-2 text-left text-[14px] leading-tight font-semibold cursor-pointer transition-colors duration-300 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`;
+            `press min-h-13 rounded-[16px] px-3.5 py-2 text-left text-[14px] leading-tight font-semibold cursor-pointer transition-colors duration-250 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`;
         return (
             <>
                 <fieldset className="flex flex-col gap-1.5">

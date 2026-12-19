@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { MessageCircle, Phone, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import StatusPill from "./StatusPill";
@@ -8,6 +8,7 @@ import ReverseConfirm from "./ReverseConfirm";
 import ClaimCard from "./ClaimCard";
 import { logActivity } from "@/lib/activity";
 import { useFocusTrap } from "@/lib/useFocusTrap";
+import { SHEET_MS, useSheetMotion } from "@/lib/useSheetMotion";
 import StartBillingChoice, { billFrom, type StartChoice } from "./StartBillingChoice";
 import { avatarTone } from "@/lib/status";
 import { formatPhone, telLink, waLink } from "@/lib/phone";
@@ -71,11 +72,7 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
     const facts = detailRows(t, customer, plans, settings);
     const [deleting, setDeleting] = useState(false);
     const [reversing, setReversing] = useState<{ bill: Bill; payment?: Payment } | null>(null);
-    const [shown, setShown] = useState(false);
-    const [dragY, setDragY] = useState(0);
-    const [dragging, setDragging] = useState(false);
-    const dragStart = useRef<number | null>(null);
-    const box = useRef<HTMLDivElement>(null);
+    const { box, visible: shown, close, handle } = useSheetMotion(onClose);
     useFocusTrap(box);
     const [history, setHistory] = useState<Bill[] | null>(null);
     const [mode, setMode] = useState<"view" | "edit" | "stop">("view");
@@ -97,30 +94,6 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
         onSaved(updated);
         logActivity("customer_edited", { customer: updated, meta: { suspended: next } });
     }
-
-    // slide in on mount
-    useEffect(() => {
-        const raf = requestAnimationFrame(() => setShown(true));
-        return () => cancelAnimationFrame(raf);
-    }, []);
-
-    function close() {
-        setShown(false);
-        setTimeout(onClose, 450);
-    }
-
-    // Escape closes; the page behind doesn't scroll while open
-    useEffect(() => {
-        const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
-        window.addEventListener("keydown", onKey);
-        const prev = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-        return () => {
-            window.removeEventListener("keydown", onKey);
-            document.body.style.overflow = prev;
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
 
     // every payment on those bills (part payments, and ones taken back)
     const [payments, setPayments] = useState<Payment[]>([]);
@@ -165,24 +138,6 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
         return ok;
     }
 
-    // drag the handle down to close (phone)
-    function onPointerDown(e: React.PointerEvent) {
-        dragStart.current = e.clientY;
-        setDragging(true);
-        (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    }
-    function onPointerMove(e: React.PointerEvent) {
-        if (dragStart.current === null) return;
-        setDragY(Math.max(0, e.clientY - dragStart.current));
-    }
-    function onPointerUp() {
-        if (dragStart.current === null) return;
-        dragStart.current = null;
-        setDragging(false);
-        if (dragY > 110) close();
-        setDragY(0);
-    }
-
     const tel = telLink(customer.phone);
     const wa = waLink(customer.phone);
 
@@ -191,7 +146,7 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
             <div
                 aria-hidden
                 onClick={close}
-                className={`fixed inset-0 z-[60] bg-black/30 transition-opacity duration-500 ease-ios ${shown ? "opacity-100" : "opacity-0"}`}
+                className={`fixed inset-0 z-[60] bg-black/30 transition-opacity duration-250 ease-ios ${shown ? "opacity-100" : "opacity-0"}`}
             />
             <div
                 ref={box}
@@ -199,16 +154,12 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                 aria-modal="true"
                 aria-labelledby="sheet-name"
                 tabIndex={-1}
-                className={`outline-none fixed z-[60] inset-x-0 bottom-0 max-h-[90dvh] lg:inset-x-auto lg:right-0 lg:top-0 lg:max-h-none lg:w-[420px] flex flex-col rounded-t-[30px] lg:rounded-none lg:rounded-l-[30px] bg-white shadow-[0_-20px_50px_-20px_rgba(0,0,0,.35)] ${dragging ? "" : "transition-[translate] duration-500 ease-ios"} ${shown ? "translate-y-0 lg:translate-x-0" : "translate-y-full lg:translate-y-0 lg:translate-x-full"}`}
-                style={dragY ? { transform: `translateY(${dragY}px)` } : undefined}
+                className={`outline-none fixed z-[60] inset-x-0 bottom-0 max-h-[90dvh] lg:inset-x-auto lg:right-0 lg:top-0 lg:max-h-none lg:w-[420px] flex flex-col rounded-t-[30px] lg:rounded-none lg:rounded-l-[30px] bg-white lg:shadow-[0_-20px_50px_-20px_rgba(0,0,0,.35)] transition-[translate,transform] duration-250 ease-ios ${shown ? "translate-y-0 lg:translate-x-0" : "translate-y-full lg:translate-y-0 lg:translate-x-full"}`}
             >
                 {/* handle (phone) */}
                 <div
                     className="lg:hidden h-7 shrink-0 flex justify-center pt-2.5 touch-none cursor-grab"
-                    onPointerDown={onPointerDown}
-                    onPointerMove={onPointerMove}
-                    onPointerUp={onPointerUp}
-                    onPointerCancel={onPointerUp}
+                    {...handle}
                 >
                     <span className="w-10 h-1.5 rounded-full bg-line" />
                 </div>
@@ -461,7 +412,7 @@ function DeleteConfirm({ customer, onCancel, onDeleted }: { customer: Customer; 
             if (result === "ok") {
                 logActivity("customer_deleted", { customer });
                 close();
-                setTimeout(onDeleted, 460);
+                setTimeout(onDeleted, SHEET_MS + 30);
             } else if (result === "denied") setError("Your database doesn't allow deleting yet, so nothing was deleted.");
             else setError("Couldn't delete. Check your internet and try again.");
         } catch {

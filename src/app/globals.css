@@ -24,7 +24,7 @@ body {
 }
 
 .press {
-  transition: transform .5s var(--ease-ios);
+  transition: transform .25s var(--ease-ios);
 }
 
 .press:active {
@@ -66,7 +66,7 @@ body {
 }
 
 .in {
-  animation: rise .7s var(--ease-ios) backwards;
+  animation: rise .25s var(--ease-ios) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -84,7 +84,7 @@ body {
 
 .grow-bar {
   transform-origin: bottom;
-  animation: grow .8s var(--ease-ios) both;
+  animation: grow .25s var(--ease-ios) both;
 }
 
 /* loading: soft breathing logo, no spinner */
@@ -152,12 +152,6 @@ body {
   }
 }
 
-@keyframes tick-draw {
-  to {
-    stroke-dashoffset: 0
-  }
-}
-
 @keyframes tick-ring {
   from {
     transform: scale(1);
@@ -172,7 +166,7 @@ body {
 
 .tick-pop {
   position: relative;
-  animation: tick-in .55s var(--ease-ios) both
+  animation: tick-in .25s var(--ease-ios) both
 }
 
 .tick-pop::after {
@@ -181,14 +175,8 @@ body {
   inset: 0;
   border-radius: 9999px;
   background: var(--color-paid);
-  animation: tick-ring .8s .15s var(--ease-ios) both;
+  animation: tick-ring .25s .15s var(--ease-ios) both;
   pointer-events: none
-}
-
-.tick-pop svg path {
-  stroke-dasharray: 30;
-  stroke-dashoffset: 30;
-  animation: tick-draw .45s .3s ease-out forwards
 }
 
 @keyframes badge-pop {
@@ -197,31 +185,32 @@ body {
   }
 }
 
-.bell {
-  transition: background-color .3s var(--ease-ios)
-}
-
 .bell svg {
   transform-origin: 50% 3px
 }
 
 .bell-badge {
-  transition: transform .3s var(--ease-ios)
-}
-
-.well {
-  transition: box-shadow .35s var(--ease-ios), background-color .35s var(--ease-ios), filter .35s var(--ease-ios);
-}
-
-.well svg {
-  transition: transform .35s var(--ease-ios)
-}
-
-.row {
-  transition: background-color .25s var(--ease-ios)
+  transition: transform .25s var(--ease-ios)
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .bell,
+  .row {
+    transition: background-color .25s var(--ease-ios)
+  }
+
+  .press.row {
+    transition: transform .25s var(--ease-ios), background-color .25s var(--ease-ios)
+  }
+
+  .well {
+    transition: transform .25s var(--ease-ios), box-shadow .25s var(--ease-ios), background-color .25s var(--ease-ios), filter .25s var(--ease-ios)
+  }
+
+  .well svg {
+    transition: transform .25s var(--ease-ios)
+  }
+
   .bell:hover {
     background: #EAEAE7
   }
@@ -231,7 +220,7 @@ body {
   }
 
   .bell:hover .bell-badge {
-    animation: badge-pop .5s var(--ease-ios)
+    animation: badge-pop .25s var(--ease-ios)
   }
 
   /* pressed-in look, no lift */
@@ -264,16 +253,16 @@ body {
 .side-hover {
   opacity: 0;
   transform: scale(.96);
-  transition: opacity .3s var(--ease-ios), transform .3s var(--ease-ios);
+  transition: opacity .25s var(--ease-ios), transform .25s var(--ease-ios);
 }
 
 .side-icon,
 .side-plus {
-  transition: transform .35s var(--ease-ios)
+  transition: transform .25s var(--ease-ios)
 }
 
 .side-add {
-  transition: background-color .3s var(--ease-ios), box-shadow .3s var(--ease-ios)
+  transition: background-color .25s var(--ease-ios), box-shadow .25s var(--ease-ios)
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -418,7 +407,7 @@ select:focus-visible,
 
 /* Login: the heading and fields cross-fade when switching Sign in / Create account */
 .swap {
-  animation: swap-in 0.35s cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation: swap-in 0.25s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
 @keyframes swap-in {
@@ -460,11 +449,11 @@ select:focus-visible,
 
 @media (hover: hover) and (pointer: fine) {
   .sign-out {
-    transition: transform .5s var(--ease-ios), box-shadow .3s var(--ease-ios);
+    transition: transform .25s var(--ease-ios), box-shadow .25s var(--ease-ios);
   }
 
   .sign-out svg {
-    transition: transform .3s var(--ease-ios);
+    transition: transform .25s var(--ease-ios);
   }
 
   .sign-out:hover:not(:focus-visible) {
@@ -478,11 +467,49 @@ select:focus-visible,
 
 /* A full-screen cover fades in over the page */
 .cover {
-  animation: cover-in .3s var(--ease-ios) both;
+  animation: cover-in .25s var(--ease-ios) both;
 }
 
 @keyframes cover-in {
   from {
+    opacity: 0;
+  }
+}
+
+/*
+ * Phones: only transform and opacity animate. A colour or shadow that fades is painted again on every frame, which
+ * iPhones drop frames on, so those change at once there (the laptop keeps its soft hovers).
+ */
+@media not all and (hover: hover) and (pointer: fine) {
+  .transition-colors {
+    transition-property: none;
+  }
+}
+
+/* Tab bar, sidebar, toasts: their own layer, so scrolling under them doesn't paint them again */
+.fixed-bar {
+  transform: translateZ(0);
+}
+
+/* A row of a long list: not laid out or painted while it's off the screen (72px is a guess until it's been seen) */
+.list-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
+  overflow-clip-margin: 6px;
+}
+
+/* The row of someone just added lights up for a moment */
+.flash {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--color-mint);
+  animation: cover-in .25s var(--ease-ios), flash-out .25s 2.3s var(--ease-ios) forwards;
+}
+
+@keyframes flash-out {
+  to {
     opacity: 0;
   }
 }

@@ -22,14 +22,14 @@ export default function TabBar() {
 
     return (
         <div
-            className="lg:hidden fixed inset-x-0 bottom-0 z-50 pointer-events-none bg-gradient-to-t from-white via-white/80 to-transparent pt-10"
+            className="fixed-bar lg:hidden fixed inset-x-0 bottom-0 z-50 pointer-events-none"
             style={{ paddingBottom: "max(env(safe-area-inset-bottom), 20px)" }}
         >
-            <div className="mx-auto max-w-md px-5 flex items-center justify-between pointer-events-auto">
-                <nav className="relative flex gap-1 p-1.5 rounded-full bg-ink shadow-[0_12px_30px_-10px_rgba(0,0,0,.45)]">
+            <div className="mx-auto max-w-md px-5 flex items-center justify-between">
+                <nav className="pointer-events-auto relative flex gap-1 p-1.5 rounded-full bg-ink shadow-[0_4px_10px_rgba(0,0,0,.18)]">
                     <span
                         aria-hidden
-                        className="absolute top-1.5 left-1.5 size-14 rounded-full bg-white transition-transform duration-500 ease-ios"
+                        className="absolute top-1.5 left-1.5 size-14 rounded-full bg-white transition-transform duration-250 ease-ios"
                         style={{ transform: `translateX(${active * 60}px)` }}
                     />
                     {tabs.map((tab, i) => {
@@ -40,7 +40,7 @@ export default function TabBar() {
                                 href={tab.href}
                                 aria-label={tab.href === "/bills" && claims > 0 ? `${tab.label}, ${claims} to verify` : tab.href === "/customers" ? t.people : tab.label}
                                 aria-current={i === active ? "page" : undefined}
-                                className={`press relative z-10 size-14 rounded-full flex items-center justify-center transition-colors duration-300 ${i === active ? "text-ink" : "text-white"}`}
+                                className={`press relative z-10 size-14 rounded-full flex items-center justify-center transition-colors duration-250 ${i === active ? "text-ink" : "text-white"}`}
                             >
                                 <Icon size={22} strokeWidth={1.8} />
                                 {tab.href === "/bills" && claims > 0 && (
@@ -53,7 +53,7 @@ export default function TabBar() {
                 <Link
                     href="/customers/new"
                     aria-label={`Add ${t.person.toLowerCase()}`}
-                    className="press size-[68px] rounded-full bg-ink text-white flex items-center justify-center shadow-[0_12px_30px_-10px_rgba(0,0,0,.45)]"
+                    className="press pointer-events-auto size-[68px] rounded-full bg-ink text-white flex items-center justify-center shadow-[0_4px_10px_rgba(0,0,0,.18)]"
                 >
                     <Plus size={26} strokeWidth={2} />
                 </Link>

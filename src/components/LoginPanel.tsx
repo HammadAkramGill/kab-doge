@@ -41,7 +41,7 @@ export default function LoginPanel({ mode }: { mode: "signin" | "signup" }) {
 function Layer({ show, children }: { show: boolean; children: React.ReactNode }) {
     return (
         <div
-            className={`absolute inset-0 flex flex-col items-center justify-center p-12 transition-[opacity,translate] duration-500 ease-ios ${
+            className={`absolute inset-0 flex flex-col items-center justify-center p-12 transition-[opacity,translate] duration-250 ease-ios ${
                 show ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2 pointer-events-none"
             }`}
         >
@@ -79,7 +79,7 @@ function ReminderPreview({ show }: { show: boolean }) {
                 </div>
             </div>
             {/* the payment that follows */}
-            <div className={`absolute -bottom-7 -left-8 w-[310px] transition-[opacity,translate] duration-500 ease-ios ${show ? "opacity-100 translate-y-0 delay-300" : "opacity-0 translate-y-4"} rounded-[22px] bg-white text-ink p-3.5 flex items-center gap-3 shadow-[0_24px_40px_-18px_rgba(0,0,0,.6)]`}>
+            <div className={`absolute -bottom-7 -left-8 w-[310px] transition-[opacity,translate] duration-250 ease-ios ${show ? "opacity-100 translate-y-0 delay-150" : "opacity-0 translate-y-4"} rounded-[22px] bg-white text-ink p-3.5 flex items-center gap-3 shadow-[0_24px_40px_-18px_rgba(0,0,0,.6)]`}>
                 <span className="size-10 rounded-full bg-mint text-paid text-[13px] font-bold flex items-center justify-center">AK</span>
                 <span className="flex-1 min-w-0">
                     <span className="flex items-center gap-1.5">

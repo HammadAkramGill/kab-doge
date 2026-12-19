@@ -41,7 +41,7 @@ export default function Toast({
             setVisible(true);
         });
         const hide = setTimeout(() => setVisible(false), duration);
-        const done = setTimeout(onDone, duration + 400);
+        const done = setTimeout(onDone, duration + 260);
         return () => {
             cancelAnimationFrame(raf);
             clearTimeout(hide);
@@ -59,11 +59,11 @@ export default function Toast({
         <div
             role="status"
             aria-live="polite"
-            className={`fixed z-[70] left-1/2 -translate-x-1/2 print:hidden ${plain ? "bottom-[max(env(safe-area-inset-bottom),24px)]" : "lg:left-[calc(50%+128px)] bottom-[calc(max(env(safe-area-inset-bottom),20px)+96px)] lg:bottom-8"} ${overSheet ? "max-lg:top-[calc(env(safe-area-inset-top)+16px)] max-lg:bottom-auto" : ""} transition-[opacity,translate] duration-400 ease-ios ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3 pointer-events-none"}`}
+            className={`fixed-bar fixed z-[70] left-1/2 -translate-x-1/2 print:hidden ${plain ? "bottom-[max(env(safe-area-inset-bottom),24px)]" : "lg:left-[calc(50%+128px)] bottom-[calc(max(env(safe-area-inset-bottom),20px)+96px)] lg:bottom-8"} ${overSheet ? "max-lg:top-[calc(env(safe-area-inset-top)+16px)] max-lg:bottom-auto" : ""} transition-[opacity,translate] duration-250 ease-ios ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3 pointer-events-none"}`}
         >
             {/* with two buttons a phone puts the message on its own line, so it isn't cut short */}
             <div
-                className={`pl-5 pr-2 max-w-[calc(100vw-24px)] bg-ink text-white flex items-center gap-2 shadow-[0_16px_34px_-14px_rgba(0,0,0,.55)] whitespace-nowrap ${shown.extra ? "max-sm:w-[calc(100vw-24px)] max-sm:flex-wrap max-sm:justify-end max-sm:rounded-[24px] max-sm:py-2.5 sm:h-12 sm:rounded-full" : "h-12 rounded-full"}`}
+                className={`pl-5 pr-2 max-w-[calc(100vw-24px)] bg-ink text-white flex items-center gap-2 lg:shadow-[0_16px_34px_-14px_rgba(0,0,0,.55)] whitespace-nowrap ${shown.extra ? "max-sm:w-[calc(100vw-24px)] max-sm:flex-wrap max-sm:justify-end max-sm:rounded-[24px] max-sm:py-2.5 sm:h-12 sm:rounded-full" : "h-12 rounded-full"}`}
             >
                 <span className={`min-w-0 truncate text-[15px] font-semibold mr-1 ${shown.extra ? "max-sm:basis-full max-sm:pt-0.5 max-sm:pb-1" : ""}`}>{shown.message}</span>
                 {shown.extra && (

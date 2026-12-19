@@ -1,3 +1,4 @@
+import { dateText, grouped } from "./intl";
 import { kindStyle, type Kind } from "./status";
 /** Pure date and money helpers. No Supabase here, so server components can use them. */
 
@@ -17,12 +18,12 @@ export function addMonths(month: string, n: number) {
 /** "Dec 2026" */
 export function monthLabel(month: string, opts: Intl.DateTimeFormatOptions = { month: "short", year: "numeric" }) {
     const [y, m] = month.split("-").map(Number);
-    return new Date(y, m - 1, 1).toLocaleDateString("en-US", opts);
+    return dateText(new Date(y, m - 1, 1), opts, "en-US");
 }
 
 /** 3000 → "Rs 3,000" */
 export function formatRs(n: number) {
-    return `Rs ${Math.round(n).toLocaleString("en-US")}`;
+    return `Rs ${grouped(Math.round(n))}`;
 }
 
 /**
@@ -43,7 +44,7 @@ export function billDueDate(bill: { month: string; created_at?: string | null; b
 
 /** "25 Dec" */
 export function shortDate(d: Date | string) {
-    return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    return dateText(new Date(d), { day: "numeric", month: "short" });
 }
 
 export const payMethods = [

@@ -35,7 +35,7 @@ export default function Page() {
                 <span className="in size-13 rounded-full bg-mist flex items-center justify-center">
                     <Logo />
                 </span>
-                <h1 className="in mt-14 lg:mt-12 text-[44px] lg:text-[56px] leading-[1.1] font-bold tracking-[-2px] lg:tracking-[-2.6px]" style={{ animationDelay: "70ms" }}>
+                <h1 className="in mt-14 lg:mt-12 text-[44px] lg:text-[56px] leading-[1.1] font-bold tracking-[-2px] lg:tracking-[-2.6px]" style={{ animationDelay: "20ms" }}>
                     <span className="relative z-10">Monthly fees,</span>
                     <br />
                     {/* the highlight sits behind the text, so descenders from the line above stay visible */}
@@ -46,15 +46,15 @@ export default function Page() {
                     <br />
                     <span className="relative z-10 text-[#8A8A86]">No register.</span>
                 </h1>
-                <p className="in mt-6 text-[17px] leading-relaxed text-muted" style={{ animationDelay: "140ms" }}>
+                <p className="in mt-6 text-[17px] leading-relaxed text-muted" style={{ animationDelay: "50ms" }}>
                     {SITE_LINE}
                 </p>
                 <TypeChips className="in mt-4" />
-                <div className="in mt-auto lg:mt-10 pt-8 lg:pt-0 flex flex-col lg:flex-row gap-3" style={{ animationDelay: "210ms" }}>
+                <div className="in mt-auto lg:mt-10 pt-8 lg:pt-0 flex flex-col lg:flex-row gap-3" style={{ animationDelay: "70ms" }}>
                     <GetStartedLink />
                     <TryDemoLink />
                 </div>
-                <footer className="in mt-6 lg:mt-12 flex flex-col gap-1 text-center lg:text-left" style={{ animationDelay: "260ms" }}>
+                <footer className="in mt-6 lg:mt-12 flex flex-col gap-1 text-center lg:text-left" style={{ animationDelay: "90ms" }}>
                     <MadeBy />
                     <LegalLinks />
                 </footer>

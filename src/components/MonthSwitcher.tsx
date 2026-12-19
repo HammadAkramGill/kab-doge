@@ -34,16 +34,16 @@ export default function MonthSwitcher({ month, onChange, tone = "light" }: { mon
                 aria-haspopup="menu"
                 aria-expanded={open}
                 onClick={() => setOpen((o) => !o)}
-                className={`press h-8 px-3 rounded-full ${button} transition-colors duration-300 text-[13px] font-semibold flex items-center gap-1 whitespace-nowrap cursor-pointer`}
+                className={`press h-8 px-3 rounded-full ${button} transition-colors duration-250 text-[13px] font-semibold flex items-center gap-1 whitespace-nowrap cursor-pointer`}
             >
                 {monthLabel(month, { month: "long", year: "numeric" })}
-                <ChevronDown size={14} className={`transition-transform duration-300 ease-ios ${open ? "rotate-180" : ""}`} />
+                <ChevronDown size={14} className={`transition-transform duration-250 ease-ios ${open ? "rotate-180" : ""}`} />
             </button>
             {open && (
                 <div
                     role="menu"
-                    className="in absolute z-40 left-0 top-10 w-[200px] rounded-[20px] bg-white text-ink p-1.5 shadow-[0_20px_40px_-12px_rgba(0,0,0,.35)] ring-1 ring-black/5"
-                    style={{ animationDuration: ".35s" }}
+                    className="in absolute z-40 left-0 top-10 w-[200px] rounded-[20px] bg-white text-ink p-1.5 shadow-[0_4px_12px_rgba(0,0,0,.16)] lg:shadow-[0_20px_40px_-12px_rgba(0,0,0,.35)] ring-1 ring-black/5"
+                   
                 >
                     {months.map((m) => {
                         const on = m === month;

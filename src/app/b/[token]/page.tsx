@@ -65,13 +65,13 @@ function Invalid() {
             <span className="in size-16 rounded-full bg-mist flex items-center justify-center">
                 <Logo size={36} />
             </span>
-            <h1 className="in mt-6 text-[28px] leading-tight font-bold tracking-[-1px]" style={{ animationDelay: "60ms" }}>
+            <h1 className="in mt-6 text-[28px] leading-tight font-bold tracking-[-1px]" style={{ animationDelay: "20ms" }}>
                 This bill link isn&apos;t valid
             </h1>
-            <p className="in mt-2 text-[16px] text-muted max-w-[300px]" style={{ animationDelay: "100ms" }}>
+            <p className="in mt-2 text-[16px] text-muted max-w-[300px]" style={{ animationDelay: "30ms" }}>
                 It may have been typed wrong or cut short. Ask whoever sent it to share it again.
             </p>
-            <Link href="/" className="in mt-10 text-[13px] font-semibold text-muted" style={{ animationDelay: "140ms" }}>
+            <Link href="/" className="in mt-10 text-[13px] font-semibold text-muted" style={{ animationDelay: "50ms" }}>
                 Sent with <span className="text-ink">Kab Doge?</span>
             </Link>
         </main>

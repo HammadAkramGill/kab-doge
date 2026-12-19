@@ -23,9 +23,10 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active = true) 
 
         // the dialog itself (give it tabIndex={-1}): screen readers read its title, and phones
         // don't pop the keyboard up for a text field; Tab goes on to the first control
-        const raf = requestAnimationFrame(() => {
+        // once it has slid in: focusing lays the page out, which would hold up the first frames
+        const t = setTimeout(() => {
             if (!box.contains(document.activeElement)) box.focus({ preventScroll: true });
-        });
+        }, 260);
 
         function onKey(e: KeyboardEvent) {
             if (e.key !== "Tab" || !box || stack[stack.length - 1] !== box) return;
@@ -48,7 +49,7 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active = true) 
         document.addEventListener("keydown", onKey);
 
         return () => {
-            cancelAnimationFrame(raf);
+            clearTimeout(t);
             document.removeEventListener("keydown", onKey);
             stack.splice(stack.indexOf(box), 1);
             if (opener?.isConnected) opener.focus({ preventScroll: true });

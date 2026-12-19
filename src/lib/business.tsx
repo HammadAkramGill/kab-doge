@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import { setDemoLinks } from "./reminder";
@@ -90,8 +90,10 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
         return () => data.subscription.unsubscribe();
     }, [load]);
 
+    const value = useMemo(() => ({ user, business, loading, refresh, leaving, setLeaving }), [user, business, loading, refresh, leaving, setLeaving]);
+
     return (
-        <BusinessContext.Provider value={{ user, business, loading, refresh, leaving, setLeaving }}>
+        <BusinessContext.Provider value={value}>
             {children}
         </BusinessContext.Provider>
     );

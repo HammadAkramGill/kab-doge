@@ -132,7 +132,7 @@ export default function PublicBill({ view: initial, token }: { view: BillView; t
                 />
             </div>
 
-            <div className="in mt-4 flex flex-col gap-2 print:hidden" style={{ animationDelay: "90ms" }}>
+            <div className="in mt-4 flex flex-col gap-2 print:hidden" style={{ animationDelay: "30ms" }}>
                 {unpaid && !checking && (
                     <button
                         type="button"
