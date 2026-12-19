@@ -1,13 +1,20 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { BusinessProvider } from "@/lib/business";
+import { SITE_LINE, TYPES_LINE } from "@/lib/site";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
   title: "Kab Doge?",
-  description: "Monthly fees, collected. No register needed.",
+  description: `Monthly fees, collected. ${SITE_LINE} ${TYPES_LINE}`,
+  openGraph: {
+    title: "Kab Doge? – monthly fees, collected",
+    description: `${SITE_LINE} ${TYPES_LINE}`,
+    siteName: "Kab Doge?",
+    type: "website",
+  },
   appleWebApp: { capable: true, title: "Kab Doge?", statusBarStyle: "default" },
 };
 

@@ -10,7 +10,7 @@ export default function LoginPanel({ mode }: { mode: "signin" | "signup" }) {
         <aside className="hidden lg:block relative m-4 rounded-[30px] bg-ink text-white overflow-hidden" aria-hidden>
             <Layer show={mode === "signin"}>
                 <div className="w-full max-w-[380px]">
-                    <HeroCard tag={false} />
+                    <HeroCard />
                 </div>
                 <p className="mt-10 max-w-[380px] text-center text-[22px] font-semibold leading-snug tracking-tight">
                     Who paid, who&apos;s due, who&apos;s late.

@@ -5,6 +5,7 @@ import Link from "next/link";
 import Logo from "@/components/Logo";
 import Busy from "@/components/Busy";
 import LoginPanel from "@/components/LoginPanel";
+import TypeChips from "@/components/TypeChips";
 import Splash, { OPENING_KEY } from "@/components/Splash";
 import { LegalLinks } from "@/components/LegalLinks";
 import { supabase } from "@/lib/supabase";
@@ -184,6 +185,7 @@ export default function LoginScreen({ initialMode }: { initialMode: Mode }) {
                 <div key={mode} className="swap mt-10 lg:mt-12">
                     <h1 className="text-[36px] lg:text-[44px] leading-[1.05] font-bold tracking-[-1.8px] text-balance">{copy.title}</h1>
                     <p className="mt-3 text-[17px] text-muted">{copy.line}</p>
+                    {mode === "signup" && <TypeChips small className="mt-4" />}
                 </div>
 
                 <form onSubmit={submit} noValidate className="mt-9 flex flex-col gap-3">
