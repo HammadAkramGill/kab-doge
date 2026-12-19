@@ -10,7 +10,7 @@ import { kindInfo, maskedNumber } from "@/lib/methods";
 import { pill } from "@/lib/status";
 import type { PaymentMethod } from "@/lib/bills";
 import Busy from "@/components/Busy";
-import { PICTURE_ACCEPT, PictureError, UPLOAD_OFFLINE, compressPicture, isNetworkError, uploadErrorText } from "@/lib/image-upload";
+import { PICTURE_ACCEPT, PictureError, UPLOAD_OFFLINE, compressPicture, isNetworkError, logUploadError, uploadErrorText } from "@/lib/image-upload";
 
 /** ".../object/public/qr/<business>/<file>.png" → "<business>/<file>.png", the file's path in the bucket */
 function qrPath(url: string | null) {
@@ -81,7 +81,7 @@ export default function PaymentsSection({ business, toast }: { business: Busines
             const picture = await compressPicture(file);
             const path = `${business.id}/${Date.now()}.jpg`;
             const up = await supabase.storage.from("qr").upload(path, picture, { upsert: true, contentType: picture.type });
-            if (up.error) return setQrError(uploadErrorText(up.error));
+            if (up.error) return setQrError(uploadErrorText(up.error) + logUploadError("qr upload", up.error));
             const url = supabase.storage.from("qr").getPublicUrl(path).data.publicUrl;
 
             // the QR lives on the default method; make one if there is none

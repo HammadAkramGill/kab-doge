@@ -55,6 +55,20 @@ export function isNetworkError(e: unknown) {
     return /failed to fetch|load failed|networkerror|network request failed|network connection was lost|internet connection appears to be offline/i.test(msg);
 }
 
+/** Storage's access rule said no. For a payment screenshot that means the bill is paid or gone. */
+export function isRefused(e: unknown) {
+    const { message = "", status, statusCode } = (e ?? {}) as { message?: string; status?: number; statusCode?: string };
+    return status === 403 || statusCode === "403" || /row-level security/i.test(message);
+}
+
+/** The real reason, for the console; in dev it's also added to what's on screen. */
+export function logUploadError(where: string, e: unknown) {
+    const { name, message, status, statusCode } = (e ?? {}) as { name?: string; message?: string; status?: number; statusCode?: string };
+    const reason = [statusCode ?? status, name, message ?? String(e)].filter(Boolean).join(" ");
+    console.error(`[${where}] ${reason}`);
+    return process.env.NODE_ENV === "production" ? "" : ` (${reason})`;
+}
+
 /** Why storage refused a file, in words for the person uploading. */
 export function uploadErrorText(e: unknown) {
     if (e instanceof PictureError) return e.message;

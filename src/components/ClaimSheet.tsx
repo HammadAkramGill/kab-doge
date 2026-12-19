@@ -2,11 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 import { ImagePlus, RefreshCw } from "lucide-react";
 import Sheet from "./Sheet";
-import type { BillMethod } from "./BillCard";
+import type { BillMethod, BillView } from "./BillCard";
 import { supabase } from "@/lib/supabase";
 import { payMethods } from "@/lib/bills";
+import { fetchPublicBill } from "@/lib/public-bill";
 import Busy from "@/components/Busy";
-import { PICTURE_ACCEPT, UPLOAD_OFFLINE, compressPicture, isNetworkError, uploadErrorText } from "@/lib/image-upload";
+import { PICTURE_ACCEPT, PictureError, UPLOAD_OFFLINE, compressPicture, isNetworkError, isRefused, logUploadError, uploadErrorText } from "@/lib/image-upload";
 
 /** proofs/<token>/<timestamp>.jpg: the bucket lets anyone add files under an unpaid bill's token */
 function newProofPath(token: string) {
@@ -21,6 +22,8 @@ type Props = {
     methods: BillMethod[];
     onClose: () => void;
     onSent: (claim: SentClaim) => void;
+    /** The bill turned out to be paid already: show it as it is now. */
+    onPaid: (fresh: BillView) => void;
 };
 
 /** The ways the business takes, default first; all four if it hasn't listed any. */
@@ -31,7 +34,7 @@ function claimChoices(methods: BillMethod[]) {
 }
 
 /** "How did you pay?": method, a screenshot of the payment (not for cash), an optional note → claim_payment. */
-export default function ClaimSheet({ token, businessName, methods, onClose, onSent }: Props) {
+export default function ClaimSheet({ token, businessName, methods, onClose, onSent, onPaid }: Props) {
     const choices = claimChoices(methods);
     const [via, setVia] = useState<string>(choices[0].value);
     const [note, setNote] = useState("");
@@ -62,7 +65,8 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
         try {
             setProof(await compressPicture(file));
         } catch (e) {
-            setError(uploadErrorText(e));
+            const detail = logUploadError("picture", e);
+            setError((e instanceof PictureError ? e.message : "Couldn't open that picture. Try a screenshot instead.") + detail);
         } finally {
             setStep(null);
         }
@@ -79,10 +83,16 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
             if (proof) {
                 setStep("uploading");
                 proofPath = newProofPath(token);
-                const up = await supabase.storage.from("proofs").upload(proofPath, proof, { contentType: proof.type });
+                const up = await supabase.storage.from("proofs").upload(proofPath, proof, { contentType: "image/jpeg", upsert: false });
                 if (up.error) {
-                    if (process.env.NODE_ENV !== "production") console.error("[proofs] upload failed", proofPath, up.error);
-                    return setError(uploadErrorText(up.error));
+                    const detail = logUploadError("proofs upload", up.error);
+                    // uploads are only allowed while the bill is open, so see what became of it
+                    if (isRefused(up.error)) {
+                        const fresh = await fetchPublicBill(token);
+                        if (fresh?.status === "paid") return onPaid(fresh);
+                        if (!fresh) return setError("This bill link isn't valid any more. Ask for a new one." + detail);
+                    }
+                    return setError(uploadErrorText(up.error) + detail);
                 }
                 setStep(null);
             }

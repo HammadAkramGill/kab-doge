@@ -103,6 +103,11 @@ export default function PublicBill({ view: initial, token }: { view: BillView; t
         setView((v) => ({ ...v, claimedAt: new Date().toISOString(), claimVia: claim.via, claimRejectedAt: null }));
         show(`Sent to ${view.business.name}`);
     }
+    function onPaid(fresh: BillView) {
+        setView(fresh);
+        setClaiming(false);
+        show("This bill is already paid");
+    }
     const tel = telLink(view.business.whatsapp);
 
     return (
@@ -168,8 +173,9 @@ export default function PublicBill({ view: initial, token }: { view: BillView; t
                 <LegalLinks className="mt-1" />
             </footer>
 
-            {claiming && (
-                <ClaimSheet token={token} businessName={view.business.name} methods={view.methods} onClose={() => setClaiming(false)} onSent={onSent} />
+            {/* goes away by itself if the bill is paid meanwhile: storage takes no screenshots for a paid bill */}
+            {claiming && unpaid && (
+                <ClaimSheet token={token} businessName={view.business.name} methods={view.methods} onClose={() => setClaiming(false)} onSent={onSent} onPaid={onPaid} />
             )}
 
             <Toast toast={toast} onDone={clear} duration={2500} plain />
