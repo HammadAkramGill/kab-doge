@@ -11,6 +11,7 @@ import { normalizePhone } from "@/lib/phone";
 import { businessTypes as types, ordinal, typeConfig, type BusinessSettings, type PlanPreset } from "@/lib/business-types";
 import { insertPlans } from "@/lib/plans";
 import { AdmissionSettings, MilkSettings, PlanPresetsEditor, VacationSettings, defaultSettings } from "@/components/TypeSetup";
+import Busy from "@/components/Busy";
 
 const field = "h-14 rounded-[18px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-muted";
 
@@ -211,7 +212,7 @@ export default function SetupPage() {
                     disabled={busy}
                     className="press h-14 rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:cursor-default"
                 >
-                    {busy ? "…" : step === 1 && t.extra ? "Next" : "Start collecting"}
+                    {busy ? <Busy>{step === 1 && t.extra ? "One moment" : "Setting up"}</Busy> : step === 1 && t.extra ? "Next" : "Start collecting"}
                 </button>
             </form>
             <LegalLinks className="mt-8 text-center" />

@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useBusiness } from "@/lib/business";
-import Splash from "./Splash";
+import Splash, { OPENING_KEY } from "./Splash";
 
 /**
  * Backup for src/proxy.ts on owner screens. Shows only the pulsing logo until the
@@ -20,5 +20,13 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     }, [loading, user, business, router, pathname]);
 
     if (loading || !user || !business) return <Splash />;
+    return <Opened>{children}</Opened>;
+}
+
+/** The app has opened: forget the "Opening your dashboard…" hint set at sign-in. */
+function Opened({ children }: { children: React.ReactNode }) {
+    useEffect(() => {
+        sessionStorage.removeItem(OPENING_KEY);
+    }, []);
     return <>{children}</>;
 }

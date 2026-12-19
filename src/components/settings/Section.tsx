@@ -1,3 +1,5 @@
+import Busy from "@/components/Busy";
+
 /** One settings card, with an anchor the side list (lg) scrolls to. */
 export default function Section({ id, title, subtitle, children }: { id: string; title: string; subtitle?: string; children: React.ReactNode }) {
     return (
@@ -19,7 +21,7 @@ export function SaveBar({ busy, onCancel, label = "Save" }: { busy: boolean; onC
                 Cancel
             </button>
             <button type="submit" disabled={busy} className="press h-12 flex-1 lg:flex-none lg:px-8 rounded-full bg-ink text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default">
-                {busy ? "…" : label}
+                {busy ? <Busy>Saving</Busy> : label}
             </button>
         </div>
     );

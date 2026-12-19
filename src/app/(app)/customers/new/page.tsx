@@ -13,6 +13,7 @@ import { useType } from "@/lib/useType";
 import { usePlans } from "@/lib/plans";
 import CustomerFields, { draftAmount, draftFrom, draftToPatch, type Draft } from "@/components/CustomerFields";
 import StartBillingChoice, { billFrom, type StartChoice } from "@/components/StartBillingChoice";
+import Busy from "@/components/Busy";
 
 export default function NewCustomerPage() {
     const router = useRouter();
@@ -156,7 +157,7 @@ export default function NewCustomerPage() {
                     disabled={busy}
                     className="press h-14 lg:w-fit lg:px-10 rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:cursor-default"
                 >
-                    {busy ? "…" : Number.isInteger(amount) && amount > 0 ? `Save · ${formatRs(amount)}${t.plans ? "" : " a month"}` : `Save ${t.person.toLowerCase()}`}
+                    {busy ? <Busy>Saving</Busy> : Number.isInteger(amount) && amount > 0 ? `Save · ${formatRs(amount)}${t.plans ? "" : " a month"}` : `Save ${t.person.toLowerCase()}`}
                 </button>
             </form>
         </main>

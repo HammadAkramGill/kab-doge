@@ -5,6 +5,7 @@ import Sheet from "./Sheet";
 import type { BillMethod } from "./BillCard";
 import { supabase } from "@/lib/supabase";
 import { payMethods } from "@/lib/bills";
+import Busy from "@/components/Busy";
 
 const PROOF_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 const MAX_PROOF = 2 * 1024 * 1024;
@@ -169,7 +170,7 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
                     </p>
 
                     <button type="submit" disabled={busy} className="press h-14 w-full rounded-full bg-[#188846] text-white text-base font-semibold px-5 cursor-pointer disabled:cursor-default">
-                        <span className="block truncate">{busy ? "Sending…" : `Send to ${businessName}`}</span>
+                        <span className="block truncate">{busy ? <Busy>Sending</Busy> : `Send to ${businessName}`}</span>
                     </button>
                 </form>
             )}

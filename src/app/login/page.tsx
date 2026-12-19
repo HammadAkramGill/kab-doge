@@ -4,10 +4,12 @@ import { useRouter } from "next/navigation";
 import Logo from "@/components/Logo";
 import Link from "next/link";
 import PreviewPanel from "@/components/PreviewPanel";
+import Splash, { OPENING_KEY } from "@/components/Splash";
 import { LegalLinks } from "@/components/LegalLinks";
 import { supabase } from "@/lib/supabase";
 import { useBusiness } from "@/lib/business";
 import { safeNext } from "@/lib/next-path";
+import Busy from "@/components/Busy";
 
 type Mode = "signin" | "signup";
 
@@ -55,6 +57,7 @@ export default function LoginPage() {
      */
     function go(to: string) {
         setLeaving(true);
+        sessionStorage.setItem(OPENING_KEY, "1");
         window.location.assign(to);
     }
 
@@ -96,6 +99,8 @@ export default function LoginPage() {
 
     return (
         <main className="min-h-dvh lg:grid lg:grid-cols-2">
+            {/* signed in: a calm white screen until the next page has loaded, so it never looks frozen */}
+            {leaving && <Splash cover message="Opening your dashboard…" />}
             <div className="min-h-dvh w-full max-w-md mx-auto flex flex-col px-5 pt-[calc(env(safe-area-inset-top)+16px)] pb-10 lg:justify-center lg:py-12">
                 <span className="in size-13 rounded-full bg-mist flex items-center justify-center">
                     <Logo />
@@ -144,7 +149,7 @@ export default function LoginPage() {
                         disabled={busy || leaving}
                         className="press mt-2 h-14 rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:cursor-default"
                     >
-                        {busy || leaving ? "…" : signin ? "Sign in" : "Create account"}
+                        {busy || leaving ? <Busy>{signin ? "Signing in" : "Creating account"}</Busy> : signin ? "Sign in" : "Create account"}
                     </button>
                     {!signin && (
                         <p className="text-center text-[13px] text-muted">

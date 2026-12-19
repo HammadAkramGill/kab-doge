@@ -331,3 +331,60 @@ select:focus-visible,
   outline: none;
   box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgb(11 11 11 / .4);
 }
+
+/* Busy dots: three dots bouncing 0.15s apart (components/Busy.tsx) */
+.dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.dots > span {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: dot-bounce 0.9s ease-in-out infinite;
+}
+
+.dots > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.dots > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes dot-bounce {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+@keyframes dot-fade {
+  0%, 100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* reduced motion: no bounce, a gentle fade still shows it's working (beats the global animation: none) */
+@media (prefers-reduced-motion: reduce) {
+  .dots > span {
+    animation: dot-fade 1.2s ease-in-out infinite !important;
+  }
+  .dots > span:nth-child(2) {
+    animation-delay: 0.15s !important;
+  }
+  .dots > span:nth-child(3) {
+    animation-delay: 0.3s !important;
+  }
+}

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Sheet from "./Sheet";
 import { formatRs, monthLabel, type Bill } from "@/lib/bills";
+import Busy from "@/components/Busy";
 
 type Props = {
     bill: Bill;
@@ -47,7 +48,7 @@ export default function ReverseConfirm({ bill, amount, customerName, onCancel, o
                             disabled={busy}
                             className="press h-13 rounded-full bg-late text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default"
                         >
-                            {busy ? "…" : "Reverse"}
+                            {busy ? <Busy>Reversing</Busy> : "Reverse"}
                         </button>
                     </div>
                 </div>

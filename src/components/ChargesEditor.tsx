@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { formatRs, type Extra } from "@/lib/bills";
+import Busy from "@/components/Busy";
 
 const presets = ["Late fee", "Installation", "Admission fee", "Books", "Exam fee"];
 
@@ -127,7 +128,7 @@ export default function ChargesEditor({ extras, onChange }: { extras: Extra[]; o
                             Cancel
                         </button>
                         <button type="submit" disabled={busy} className="press h-11 rounded-full bg-ink text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default">
-                            {busy ? "…" : "Add to bill"}
+                            {busy ? <Busy>Adding</Busy> : "Add to bill"}
                         </button>
                     </div>
                 </form>

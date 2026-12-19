@@ -11,6 +11,7 @@ import { usePlans } from "@/lib/plans";
 import { addMonths, ensureMonthBills, formatRs, monthStart } from "@/lib/bills";
 import { downloadCsv } from "@/lib/csv";
 import { columnsFor, readImport, templateCsv, type ImportResult } from "@/lib/import";
+import Busy from "@/components/Busy";
 
 export default function ImportCustomersPage() {
     const router = useRouter();
@@ -211,7 +212,7 @@ export default function ImportCustomersPage() {
                             onClick={importAll}
                             className="press h-14 w-full lg:w-auto lg:px-10 rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-default shadow-[0_10px_30px_-12px_rgba(0,0,0,.45)]"
                         >
-                            {busy ? progress || "…" : ready.length ? `Import ${ready.length} ${ready.length === 1 ? t.person.toLowerCase() : people}` : "Nothing to import"}
+                            {busy ? <Busy>{progress || "Importing"}</Busy> : ready.length ? `Import ${ready.length} ${ready.length === 1 ? t.person.toLowerCase() : people}` : "Nothing to import"}
                         </button>
                     </div>
                 </div>

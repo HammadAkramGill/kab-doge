@@ -4,6 +4,7 @@ import { Check, ImageOff } from "lucide-react";
 import Lightbox from "./Lightbox";
 import { supabase } from "@/lib/supabase";
 import { paidViaLabel, timeAgo, type Bill } from "@/lib/bills";
+import Busy from "@/components/Busy";
 
 type Props = {
     bill: Bill;
@@ -97,7 +98,7 @@ export default function ClaimCard({ bill, onConfirm, onReject, bigProof, custome
                 disabled={!!busy}
                 className="press mt-3 h-14 w-full rounded-full bg-[#188846] text-white text-base font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:cursor-default"
             >
-                {busy === "confirm" ? "…" : (
+                {busy === "confirm" ? <Busy>Confirming</Busy> : (
                     <>
                         <Check size={19} strokeWidth={2.4} /> Confirm paid
                     </>
@@ -109,7 +110,7 @@ export default function ClaimCard({ bill, onConfirm, onReject, bigProof, custome
                 disabled={!!busy}
                 className="press mt-2 h-12 w-full rounded-full bg-white text-[15px] font-semibold text-late cursor-pointer disabled:cursor-default"
             >
-                {busy === "reject" ? "…" : "Not received"}
+                {busy === "reject" ? <Busy>Saving</Busy> : "Not received"}
             </button>
 
             {full && proof.url && <Lightbox src={proof.url} alt={`${shotAlt}, full size`} onClose={() => setFull(false)} />}

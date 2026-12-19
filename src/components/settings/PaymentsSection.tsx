@@ -9,6 +9,7 @@ import { useBusiness, type Business } from "@/lib/business";
 import { kindInfo, maskedNumber } from "@/lib/methods";
 import { pill } from "@/lib/status";
 import type { PaymentMethod } from "@/lib/bills";
+import Busy from "@/components/Busy";
 
 const QR_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 const MAX_QR = 2 * 1024 * 1024;
@@ -206,7 +207,7 @@ export default function PaymentsSection({ business, toast }: { business: Busines
                     {uploading && (
                         <span className="absolute inset-0 bg-white/85 flex flex-col items-center justify-center gap-2" role="status">
                             <span className="pulse size-9 rounded-full bg-mint" />
-                            <span className="text-[12px] font-semibold">Uploading…</span>
+                            <span className="text-[12px] font-semibold"><Busy>Uploading</Busy></span>
                         </span>
                     )}
                 </div>
@@ -382,7 +383,7 @@ function RemoveQrConfirm({ onCancel, onRemove }: { onCancel: () => void; onRemov
                             disabled={busy}
                             className="press h-13 rounded-full bg-late text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default"
                         >
-                            {busy ? "…" : "Remove"}
+                            {busy ? <Busy>Removing</Busy> : "Remove"}
                         </button>
                     </div>
                 </div>

@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { methodKinds, displayNumber } from "@/lib/methods";
 import { normalizePhone } from "@/lib/phone";
 import type { PaymentMethod } from "@/lib/bills";
+import Busy from "@/components/Busy";
 
 type Props = {
     businessId: string;
@@ -170,7 +171,7 @@ export default function MethodSheet({ businessId, method, isFirst, onClose, onCh
                     {error && <p role="alert" className="-mt-2 text-sm font-medium text-late">{error}</p>}
 
                     <button type="submit" disabled={busy} className="press h-14 rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:cursor-default">
-                        {busy ? "…" : method ? "Save" : "Add"}
+                        {busy ? <Busy>Saving</Busy> : method ? "Save" : "Add"}
                     </button>
 
                     {method && !confirmDelete && (
@@ -207,7 +208,7 @@ export default function MethodSheet({ businessId, method, isFirst, onClose, onCh
                                     onClick={() => remove(close)}
                                     className="press flex-1 h-11 rounded-full bg-late text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default"
                                 >
-                                    {busy ? "…" : "Delete"}
+                                    {busy ? <Busy>Deleting</Busy> : "Delete"}
                                 </button>
                             </div>
                         </div>

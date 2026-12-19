@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { formatRs, payMethods, type Bill } from "@/lib/bills";
 import { leftToPay } from "@/lib/payments";
+import Busy from "@/components/Busy";
 
 export type CollectInput = { amount: number; via: string; collectedBy: string | null };
 
@@ -87,7 +88,7 @@ export default function CollectForm({
             )}
 
             <button type="submit" disabled={!valid || busy} className="press h-13 w-full rounded-full bg-ink text-white text-base font-semibold tabular-nums cursor-pointer disabled:cursor-default disabled:opacity-60">
-                {busy ? "…" : valid ? `Collect ${formatRs(amount)}` : "Collect"}
+                {busy ? <Busy>Collecting</Busy> : valid ? `Collect ${formatRs(amount)}` : "Collect"}
             </button>
         </form>
     );

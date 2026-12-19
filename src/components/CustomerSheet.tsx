@@ -35,6 +35,7 @@ import {
     type Bill,
     type Customer,
 } from "@/lib/bills";
+import Busy from "@/components/Busy";
 
 type Props = {
     customer: Customer;
@@ -398,7 +399,7 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                                             onClick={() => setSuspended(!customer.suspended)}
                                             className={`press shrink-0 h-10 px-4 rounded-full text-[14px] font-semibold cursor-pointer disabled:cursor-default ${customer.suspended ? "bg-white text-ink" : "bg-ink text-white"}`}
                                         >
-                                            {standingBusy ? "…" : customer.suspended ? "Reconnect" : "Suspend"}
+                                            {standingBusy ? <Busy>Saving</Busy> : customer.suspended ? "Reconnect" : "Suspend"}
                                         </button>
                                     )}
                                 </div>
@@ -489,7 +490,7 @@ function DeleteConfirm({ customer, onCancel, onDeleted }: { customer: Customer; 
                             disabled={busy}
                             className="press h-13 rounded-full bg-late text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default"
                         >
-                            {busy ? "…" : "Delete"}
+                            {busy ? <Busy>Deleting</Busy> : "Delete"}
                         </button>
                     </div>
                 </div>
@@ -598,7 +599,7 @@ function EditForm({
                     Cancel
                 </button>
                 <button type="submit" disabled={busy} className="press flex-1 h-12 rounded-full bg-ink text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default">
-                    {busy ? "…" : "Save"}
+                    {busy ? <Busy>Saving</Busy> : "Save"}
                 </button>
             </div>
         </form>
@@ -636,7 +637,7 @@ function StopConfirm({ customer, onCancel, onStopped }: { customer: Customer; on
                     Keep billing
                 </button>
                 <button onClick={stop} disabled={busy} className="press flex-1 h-11 rounded-full bg-late text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default">
-                    {busy ? "…" : "Stop billing"}
+                    {busy ? <Busy>Stopping</Busy> : "Stop billing"}
                 </button>
             </div>
         </div>

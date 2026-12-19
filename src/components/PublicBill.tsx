@@ -12,6 +12,7 @@ import { waMessageLink } from "@/lib/reminder";
 import { useToast } from "@/lib/useToast";
 import { billImageName, fetchBillImage, saveBillImage } from "@/lib/bill-image";
 import { fetchPublicBill } from "@/lib/public-bill";
+import Busy from "@/components/Busy";
 
 /** The parent's page: the bill, how to pay, and "I've paid" (sent to the owner to check). */
 export default function PublicBill({ view: initial, token }: { view: BillView; token: string }) {
@@ -151,7 +152,7 @@ export default function PublicBill({ view: initial, token }: { view: BillView; t
                         disabled={saving}
                         className={`press h-12 rounded-full border border-line text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:cursor-default ${tel ? "" : "col-start-1 col-span-2"}`}
                     >
-                        <Download size={17} strokeWidth={1.9} /> {saving ? "Saving…" : "Save bill"}
+                        <Download size={17} strokeWidth={1.9} /> {saving ? <Busy>Saving</Busy> : "Save bill"}
                     </button>
                 </div>
             </div>

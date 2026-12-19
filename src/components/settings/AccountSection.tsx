@@ -7,6 +7,7 @@ import Sheet from "../Sheet";
 import { supabase } from "@/lib/supabase";
 import { useBusiness, type Business } from "@/lib/business";
 import { deleteAccount, downloadBills, downloadCustomers } from "@/lib/account";
+import Busy from "@/components/Busy";
 
 /** Type the business name to confirm, then everything goes. */
 function DeleteAccountSheet({ business, onClose }: { business: Business; onClose: () => void }) {
@@ -76,7 +77,7 @@ function DeleteAccountSheet({ business, onClose }: { business: Business; onClose
                             disabled={!matches || busy}
                             className="press flex-1 h-12 rounded-full bg-late text-white text-[15px] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-default"
                         >
-                            {busy ? "Deleting…" : "Delete everything"}
+                            {busy ? <Busy>Deleting</Busy> : "Delete everything"}
                         </button>
                     </div>
                 </form>
@@ -152,7 +153,7 @@ export default function AccountSection({ email }: { email: string | undefined })
                             Stay
                         </button>
                         <button onClick={signOut} disabled={busy} className="press flex-1 h-11 rounded-full bg-ink text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default">
-                            {busy ? "…" : "Sign out"}
+                            {busy ? <Busy>Signing out</Busy> : "Sign out"}
                         </button>
                     </div>
                 </div>
@@ -171,7 +172,7 @@ export default function AccountSection({ email }: { email: string | undefined })
                             className="press h-11 rounded-full border border-line text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:cursor-default"
                         >
                             <Download size={17} strokeWidth={1.9} />
-                            {exporting === kind ? "…" : kind === "customers" ? "Customers" : "Bills"}
+                            {exporting === kind ? <Busy>Preparing</Busy> : kind === "customers" ? "Customers" : "Bills"}
                         </button>
                     ))}
                 </div>

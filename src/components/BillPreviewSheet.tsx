@@ -15,6 +15,7 @@ import { copyText } from "@/lib/share";
 import { logActivity } from "@/lib/activity";
 import { billImageName, fetchBillImage, saveBillImage } from "@/lib/bill-image";
 import type { Business } from "@/lib/business";
+import Busy from "@/components/Busy";
 
 type Props = {
     bill: Bill;
@@ -165,7 +166,7 @@ export default function BillPreviewSheet({ bill, customer, business, methods, on
                                 disabled={saving}
                                 className="press col-span-2 h-12 rounded-full border border-line text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:cursor-default"
                             >
-                                <Download size={17} strokeWidth={1.9} /> {saving ? "Saving…" : "Save as image"}
+                                <Download size={17} strokeWidth={1.9} /> {saving ? <Busy>Saving</Busy> : "Save as image"}
                             </button>
                         </div>
                     </div>
