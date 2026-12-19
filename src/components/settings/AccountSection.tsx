@@ -1,13 +1,14 @@
 "use client";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Download, LogOut, Smartphone, Trash2 } from "lucide-react";
 import Section from "./Section";
-import Expand from "../Expand";
+import Morph from "../Morph";
+import Sheet from "../Sheet";
 import { supabase } from "@/lib/supabase";
 import { useBusiness, type Business } from "@/lib/business";
 import { deleteAccount, downloadBills, downloadCustomers } from "@/lib/account";
 import { endDemo } from "@/lib/demo";
-import Busy from "@/components/Busy";
+import Busy, { Dots } from "@/components/Busy";
 import { canInstall, promptInstall, subscribeInstall } from "@/lib/install";
 
 /** Android Chrome: put the app on the Home Screen (only shown when Chrome offers it). */
@@ -30,19 +31,13 @@ function InstallApp() {
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Type the business name to confirm, then everything goes. */
-function DeleteAccountConfirm({ business, onClose }: { business: Business; onClose: () => void }) {
+function DeleteAccountSheet({ business, onClose }: { business: Business; onClose: () => void }) {
     const { setLeaving } = useBusiness();
     const [typed, setTyped] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
     const matches = norm(typed) === norm(business.name);
-
-    function close() {
-        setTyped("");
-        setError("");
-        onClose();
-    }
 
     async function remove() {
         if (!matches || busy) return;
@@ -69,58 +64,55 @@ function DeleteAccountConfirm({ business, onClose }: { business: Business; onClo
     }
 
     return (
-        <form
-            role="alertdialog"
-            aria-label="Delete your account?"
-            onSubmit={(e) => {
-                e.preventDefault();
-                remove();
-            }}
-            onKeyDown={(e) => {
-                if (e.key === "Escape" && !busy) close();
-            }}
-            className="rounded-[22px] bg-coral p-4"
-        >
-            <p className="text-[15px] font-semibold">Delete your account?</p>
-            <p className="mt-1 text-[14px] leading-relaxed text-ink/70">
-                This deletes <strong className="text-ink">{business.name}</strong> and everything in it: customers, bills, payment methods, your QR, payment screenshots and
-                activity. You can&apos;t undo this. Want a copy first? Download your customers and bills above.
-            </p>
-            <label className="mt-3 block">
-                <span className="block text-[14px] font-semibold">
-                    Type <span className="selectable">{business.name}</span> to confirm
-                </span>
-                <input
-                    value={typed}
-                    onChange={(e) => setTyped(e.target.value)}
-                    autoComplete="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    className="mt-1.5 h-12 w-full rounded-[16px] bg-white px-4 text-base outline-none ring-ink/80 focus:ring-2"
-                />
-            </label>
-            {error && <p role="alert" className="mt-2 text-sm font-medium text-late">{error}</p>}
-            <div className="mt-3 flex gap-2">
-                <button type="button" data-first onClick={close} disabled={busy} className="press flex-1 h-11 rounded-full bg-white text-[15px] font-semibold cursor-pointer disabled:cursor-default">
-                    Cancel
-                </button>
-                <button
-                    type="submit"
-                    disabled={!matches || busy}
-                    className={`press shrink-0 lg:flex-1 h-11 px-5 rounded-full bg-late text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default ${matches ? "" : "opacity-40"}`}
+        <Sheet title="Delete your account?" lg="dialog" onClose={onClose}>
+            {(close) => (
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        remove();
+                    }}
+                    className="flex flex-col gap-4"
                 >
-                    {busy ? <Busy>Deleting</Busy> : "Delete everything"}
-                </button>
-            </div>
-        </form>
+                    <p className="text-[15px] leading-relaxed">
+                        This deletes <strong>{business.name}</strong> and everything in it: customers, bills, payment methods, your QR, payment screenshots and activity. You
+                        can&apos;t undo this.
+                    </p>
+                    <p className="text-[14px] text-muted">Want a copy first? Download your customers and bills before you go.</p>
+                    <label className="block">
+                        <span className="block text-[14px] font-semibold">
+                            Type <span className="selectable">{business.name}</span> to confirm
+                        </span>
+                        <input
+                            value={typed}
+                            onChange={(e) => setTyped(e.target.value)}
+                            autoComplete="off"
+                            autoCapitalize="off"
+                            spellCheck={false}
+                            className="mt-1.5 h-12 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2"
+                        />
+                    </label>
+                    {error && <p role="alert" className="text-sm font-medium text-late">{error}</p>}
+                    <div className="flex gap-2">
+                        <button type="button" onClick={close} className="press flex-1 h-12 rounded-full bg-mist text-[15px] font-semibold cursor-pointer">
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={!matches || busy}
+                            className="press flex-1 h-12 rounded-full bg-late text-white text-[15px] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-default"
+                        >
+                            {busy ? <Busy>Deleting</Busy> : "Delete everything"}
+                        </button>
+                    </div>
+                </form>
+            )}
+        </Sheet>
     );
 }
 
 export default function AccountSection({ email }: { email: string | undefined }) {
     const { user, business, setLeaving } = useBusiness();
     const isDemo = !!business?.is_demo || !!user?.is_anonymous;
-    const signOutButton = useRef<HTMLButtonElement>(null);
-    const deleteButton = useRef<HTMLButtonElement>(null);
     const [confirming, setConfirming] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [exporting, setExporting] = useState<"customers" | "bills" | null>(null);
@@ -142,24 +134,18 @@ export default function AccountSection({ email }: { email: string | undefined })
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
 
-    // back to the button that opened it, once that one can be reached again
     function stay() {
         setConfirming(false);
         setError("");
-        requestAnimationFrame(() => signOutButton.current?.focus({ preventScroll: true }));
-    }
-    function keepAccount() {
-        setDeleting(false);
-        requestAnimationFrame(() => deleteButton.current?.focus({ preventScroll: true }));
     }
 
     async function endSession(): Promise<string | null> {
         try {
             // nobody can sign in to a demo again, so leaving one removes it (as the demo banner does)
             if (isDemo) await endDemo();
-            else if ((await supabase.auth.signOut()).error) return "Couldn't sign out. Check your internet and try again.";
+            else if ((await supabase.auth.signOut()).error) return "Couldn't sign out. Check your internet.";
             const { data } = await supabase.auth.getSession();
-            return data.session ? "Couldn't sign out. Check your internet and try again." : null;
+            return data.session ? "Couldn't sign out. Check your internet." : null;
         } catch {
             return "Can't reach the server. Check your internet.";
         }
@@ -171,7 +157,7 @@ export default function AccountSection({ email }: { email: string | undefined })
         setBusy(true);
         setError("");
         setLeaving("quiet");
-        const ended = Promise.race([endSession(), wait(20_000).then(() => "This is taking too long. Check your internet and try again.")]);
+        const ended = Promise.race([endSession(), wait(20_000).then(() => "Taking too long. Check your internet.")]);
         await wait(450);
         setLeaving("covered");
         const [problem] = await Promise.all([ended, wait(700)]);
@@ -186,56 +172,61 @@ export default function AccountSection({ email }: { email: string | undefined })
 
     return (
         <Section id="account" title="Account">
-            <div className="flex items-center gap-3">
+            {/* Sign out turns into Stay / Sign out in the same spot: the row and the hint's line never change size */}
+            <div className="relative flex items-center gap-3">
                 <div className="flex-1 min-w-0">
                     <p className="text-[13px] font-semibold text-muted">Signed in as</p>
                     {isDemo ? (
                         <p className="flex items-center gap-2 text-[16px] font-semibold">
                             <span className="truncate">Demo account</span>
-                            <span className="shrink-0 rounded-full bg-sky px-2.5 py-0.5 text-[12px]">Demo</span>
+                            <span className={`shrink-0 rounded-full bg-sky px-2.5 py-0.5 text-[12px] transition-opacity duration-220 ease-ios ${confirming ? "max-lg:opacity-0" : ""}`}>Demo</span>
                         </p>
                     ) : (
                         <p className="text-[16px] font-semibold truncate">{email || "—"}</p>
                     )}
                 </div>
-                <button
-                    ref={signOutButton}
-                    type="button"
-                    inert={confirming}
-                    aria-expanded={confirming}
-                    onClick={() => setConfirming(true)}
-                    className="press sign-out h-11 shrink-0 px-5 rounded-full border border-line text-[15px] font-semibold flex items-center gap-2 cursor-pointer"
-                >
-                    <LogOut size={17} strokeWidth={1.9} /> Sign out
-                </button>
-            </div>
-
-            <Expand open={confirming}>
-                <div className="pt-4">
-                    <div
-                        className="rounded-[22px] bg-mist p-4"
-                        role="alertdialog"
-                        aria-label="Sign out?"
-                        onKeyDown={(e) => {
-                            if (e.key === "Escape" && !busy) stay();
-                        }}
+                <Morph on={!confirming} className="shrink-0">
+                    <button
+                        type="button"
+                        data-first
+                        onClick={() => setConfirming(true)}
+                        className="press sign-out h-11 px-5 rounded-full border border-line text-[15px] font-semibold flex items-center gap-2 cursor-pointer"
                     >
-                        <p className="text-[15px] font-semibold">Sign out of Kab Doge?</p>
-                        <p className="mt-1 text-[14px] text-muted">
-                            {isDemo ? "This closes your demo and clears what's in it. You can start a new one any time." : "Your customers and bills stay saved. Sign in again any time."}
-                        </p>
-                        {error && <p role="alert" className="mt-2 text-sm font-medium text-late">{error}</p>}
-                        <div className="mt-3 flex gap-2">
-                            <button type="button" data-first onClick={stay} disabled={busy} className="press flex-1 h-11 rounded-full bg-white text-[15px] font-semibold cursor-pointer disabled:cursor-default">
-                                Stay
-                            </button>
-                            <button type="button" onClick={signOut} disabled={busy} className="press flex-1 h-11 rounded-full bg-ink text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default">
-                                {busy ? <Busy>Signing out</Busy> : "Sign out"}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </Expand>
+                        <LogOut size={17} strokeWidth={1.9} /> Sign out
+                    </button>
+                </Morph>
+                {/* wider than the button, so on a phone the end of a long email fades out under it */}
+                <Morph
+                    on={confirming}
+                    role="alertdialog"
+                    aria-label="Sign out of Kab Doge?"
+                    aria-describedby="sign-out-hint"
+                    onKeyDown={(e) => {
+                        if (e.key === "Escape" && !busy) stay();
+                    }}
+                    className="absolute right-0 inset-y-0 pl-8 flex items-center gap-2 bg-gradient-to-r from-transparent to-white to-[28px]"
+                >
+                    <button type="button" data-first onClick={stay} disabled={busy} className="press h-11 px-4 rounded-full bg-mist text-[15px] font-semibold cursor-pointer disabled:cursor-default">
+                        Stay
+                    </button>
+                    <button
+                        type="button"
+                        onClick={signOut}
+                        disabled={busy}
+                        data-busy={busy || undefined}
+                        aria-label={busy ? "Signing out" : undefined}
+                        className="press relative h-11 px-4 rounded-full bg-coral text-late text-[15px] font-semibold cursor-pointer disabled:cursor-default"
+                    >
+                        <span className="tap-label">Sign out</span>
+                        <span className="tap-dots">
+                            <Dots />
+                        </span>
+                    </button>
+                </Morph>
+            </div>
+            <p id="sign-out-hint" role={error ? "alert" : undefined} className={`mt-2 -mb-2 h-5 text-right text-[13px] leading-5 truncate transition-opacity duration-220 ease-ios ${error ? "font-medium text-late" : "text-muted"} ${confirming ? "" : "opacity-0"}`}>
+                {error || (isDemo ? "Your demo is cleared" : "Your data stays saved")}
+            </p>
 
             <InstallApp />
 
@@ -260,23 +251,18 @@ export default function AccountSection({ email }: { email: string | undefined })
             </div>
 
             <div className="mt-3 pt-5 border-t border-line">
-                <Expand open={!deleting}>
-                    {/* the padding leaves room for the focus ring */}
-                    <div className="p-1 -mx-1">
-                        <button
-                            ref={deleteButton}
-                            type="button"
-                            onClick={() => setDeleting(true)}
-                            disabled={!business}
-                            className="press h-11 -ml-1 px-1 rounded-full text-[15px] font-semibold text-late flex items-center gap-2 cursor-pointer"
-                        >
-                            <Trash2 size={17} strokeWidth={1.9} /> Delete my account
-                        </button>
-                        <p className="mt-0.5 text-[13px] text-muted">Removes your business and all its data for good.</p>
-                    </div>
-                </Expand>
-                <Expand open={deleting}>{business && <DeleteAccountConfirm business={business} onClose={keepAccount} />}</Expand>
+                <button
+                    type="button"
+                    onClick={() => setDeleting(true)}
+                    disabled={!business}
+                    className="press h-11 -ml-1 px-1 rounded-full text-[15px] font-semibold text-late flex items-center gap-2 cursor-pointer"
+                >
+                    <Trash2 size={17} strokeWidth={1.9} /> Delete my account
+                </button>
+                <p className="mt-0.5 text-[13px] text-muted">Removes your business and all its data for good.</p>
             </div>
+
+            {deleting && business && <DeleteAccountSheet business={business} onClose={() => setDeleting(false)} />}
         </Section>
     );
 }

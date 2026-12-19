@@ -26,7 +26,7 @@ export default function TabBar() {
             style={{ paddingBottom: "max(env(safe-area-inset-bottom), 20px)" }}
         >
             <div className="mx-auto max-w-md px-5 flex items-center justify-between pointer-events-auto">
-                <nav className="relative flex gap-1 p-1.5 rounded-full bg-ink/90 backdrop-blur-xl shadow-[0_12px_30px_-10px_rgba(0,0,0,.45)]">
+                <nav className="relative flex gap-1 p-1.5 rounded-full bg-ink shadow-[0_12px_30px_-10px_rgba(0,0,0,.45)]">
                     <span
                         aria-hidden
                         className="absolute top-1.5 left-1.5 size-14 rounded-full bg-white transition-transform duration-500 ease-ios"

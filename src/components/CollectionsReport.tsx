@@ -98,7 +98,7 @@ export default function CollectionsReport({
                         <span className="text-[14px] font-bold tabular-nums">{share}%</span>
                     </div>
                     <span className="mt-3 block h-3 rounded-full bg-white overflow-hidden" aria-hidden>
-                        <span className="block h-full rounded-full bg-[#34C76F] transition-[width] duration-700 ease-ios" style={{ width: `${share}%` }} />
+                        <span className="block h-full rounded-full bg-[#34C76F] transition-transform duration-700 ease-ios" style={{ transform: `translateX(${share - 100}%)` }} />
                     </span>
                     <dl className="mt-4 grid grid-cols-3 gap-2 text-[13px]">
                         <div>
@@ -148,7 +148,7 @@ export default function CollectionsReport({
                                         </span>
                                     </div>
                                     <span className="mt-1 block h-2 rounded-full bg-mist overflow-hidden" aria-hidden>
-                                        <span className="block h-full rounded-full bg-ink transition-[width] duration-700 ease-ios" style={{ width: `${Math.round((sum / top) * 100)}%` }} />
+                                        <span className="block h-full rounded-full bg-ink transition-transform duration-700 ease-ios" style={{ transform: `translateX(${Math.round((sum / top) * 100) - 100}%)` }} />
                                     </span>
                                 </li>
                             ))}

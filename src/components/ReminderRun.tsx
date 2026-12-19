@@ -101,8 +101,8 @@ export default function ReminderRun({ items, business, title = "Send reminders",
                                 </span>
                                 <span className="flex-1 h-1.5 rounded-full bg-mist overflow-hidden">
                                     <span
-                                        className="block h-full rounded-full bg-[#34C76F] transition-[width] duration-500 ease-ios"
-                                        style={{ width: `${((index + 1) / queue.length) * 100}%` }}
+                                        className="block h-full rounded-full bg-[#34C76F] transition-transform duration-500 ease-ios"
+                                        style={{ transform: `translateX(${((index + 1) / queue.length) * 100 - 100}%)` }}
                                     />
                                 </span>
                             </div>

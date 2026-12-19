@@ -1,6 +1,6 @@
 "use client";
-import { useRef, useState } from "react";
-import Expand from "../Expand";
+import { useState } from "react";
+import Morph from "../Morph";
 import Sheet from "../Sheet";
 import { field } from "./Section";
 import { supabase } from "@/lib/supabase";
@@ -35,11 +35,6 @@ export default function MethodSheet({ businessId, method, isFirst, onClose, onCh
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
-    const deleteButton = useRef<HTMLButtonElement>(null);
-    function keep() {
-        setConfirmDelete(false);
-        requestAnimationFrame(() => deleteButton.current?.focus({ preventScroll: true }));
-    }
     const wallet = kind === "easypaisa" || kind === "jazzcash";
 
     function cleanNumber(): string | null | false {
@@ -180,10 +175,11 @@ export default function MethodSheet({ businessId, method, isFirst, onClose, onCh
                         {busy ? <Busy>Saving</Busy> : method ? "Save" : "Add"}
                     </button>
 
+                    {/* Delete turns into Keep it / Delete in the same spot; the hint's line is always there */}
                     {method && (
                         <div className="-mt-2">
-                            <Expand open={!confirmDelete}>
-                                <div className="grid grid-cols-2 gap-2 p-1 -mx-1">
+                            <div className="grid">
+                                <Morph on={!confirmDelete} className="[grid-area:1/1] grid grid-cols-2 gap-2">
                                     <button
                                         type="button"
                                         disabled={method.is_default || busy}
@@ -193,34 +189,37 @@ export default function MethodSheet({ businessId, method, isFirst, onClose, onCh
                                         {method.is_default ? "Default" : "Make default"}
                                     </button>
                                     <button
-                                        ref={deleteButton}
                                         type="button"
+                                        data-first
                                         onClick={() => setConfirmDelete(true)}
                                         className="press h-12 rounded-full border border-line text-[15px] font-semibold text-late cursor-pointer"
                                     >
                                         Delete
                                     </button>
-                                </div>
-                            </Expand>
-                            <Expand open={confirmDelete}>
-                                <div className="rounded-[22px] bg-coral p-4" role="alertdialog" aria-label="Delete this payment method?">
-                                    <p className="text-[15px] font-semibold">Delete this payment method?</p>
-                                    <p className="mt-1 text-[14px] text-ink/70">It disappears from every bill straight away.</p>
-                                    <div className="mt-3 flex gap-2">
-                                        <button type="button" data-first onClick={keep} className="press flex-1 h-11 rounded-full bg-white text-[15px] font-semibold cursor-pointer">
-                                            Keep it
-                                        </button>
-                                        <button
-                                            type="button"
-                                            disabled={busy}
-                                            onClick={() => remove(close)}
-                                            className="press flex-1 h-11 rounded-full bg-late text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default"
-                                        >
-                                            {busy ? <Busy>Deleting</Busy> : "Delete"}
-                                        </button>
-                                    </div>
-                                </div>
-                            </Expand>
+                                </Morph>
+                                <Morph
+                                    on={confirmDelete}
+                                    role="alertdialog"
+                                    aria-label="Delete this payment method?"
+                                    aria-describedby="delete-method-hint"
+                                    className="[grid-area:1/1] grid grid-cols-2 gap-2"
+                                >
+                                    <button type="button" data-first onClick={() => setConfirmDelete(false)} className="press h-12 rounded-full bg-mist text-[15px] font-semibold cursor-pointer">
+                                        Keep it
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => remove(close)}
+                                        className="press h-12 rounded-full bg-late text-white text-[15px] font-semibold cursor-pointer disabled:cursor-default"
+                                    >
+                                        {busy ? <Busy>Deleting</Busy> : "Delete"}
+                                    </button>
+                                </Morph>
+                            </div>
+                            <p id="delete-method-hint" className={`mt-2 h-5 text-center text-[13px] leading-5 text-muted transition-opacity duration-220 ease-ios ${confirmDelete ? "" : "opacity-0"}`}>
+                                It disappears from every bill straight away.
+                            </p>
                         </div>
                     )}
                 </form>
