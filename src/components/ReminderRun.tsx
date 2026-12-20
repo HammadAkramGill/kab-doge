@@ -11,6 +11,9 @@ import { reminderFor } from "@/lib/templates";
 import { logActivity } from "@/lib/activity";
 import type { Business } from "@/lib/business";
 
+/** taps this close together (ms) are one double tap */
+const DOUBLE_TAP = 600;
+
 export type ReminderItem = { bill: Bill; customer: Customer };
 
 type Props = {
@@ -35,11 +38,18 @@ export default function ReminderRun({ items, business, title = "Send reminders",
     const done = index >= queue.length;
     const message = item ? reminderFor(business, item.customer, item.bill) : "";
 
-    // a double tap must not send twice or skip the next person
+    // the next person appears under the same button, so the rest of a double tap must not send to or skip them
     const lastSent = useRef<string | null>(null);
+    const lastTap = useRef(-Infinity);
+    function isRepeat(e: React.MouseEvent) {
+        const repeat = e.timeStamp - lastTap.current < DOUBLE_TAP;
+        if (repeat) lastTap.current = e.timeStamp;
+        return repeat;
+    }
 
-    function send() {
-        if (!item || lastSent.current === item.bill.id) return;
+    function send(e: React.MouseEvent) {
+        if (isRepeat(e) || !item || lastSent.current === item.bill.id) return;
+        lastTap.current = e.timeStamp;
         lastSent.current = item.bill.id;
         const url = waMessageLink(item.customer.phone, message);
         if (!url) return;
@@ -148,7 +158,7 @@ export default function ReminderRun({ items, business, title = "Send reminders",
                             >
                                 <MessageCircle size={19} strokeWidth={2} /> Send on WhatsApp
                             </button>
-                            <button onClick={() => setIndex((i) => i + 1)} className="press mt-2 h-12 w-full rounded-full text-[15px] font-semibold text-muted cursor-pointer">
+                            <button onClick={(e) => !isRepeat(e) && setIndex((i) => i + 1)} className="press mt-2 h-12 w-full rounded-full text-[15px] font-semibold text-muted cursor-pointer">
                                 Skip
                             </button>
                         </>
