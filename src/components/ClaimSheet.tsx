@@ -15,6 +15,9 @@ function newProofPath(token: string) {
     return `${token}/${Date.now()}.jpg`;
 }
 
+/** The database takes one claim per bill every 2 minutes. */
+const ALREADY_SENT = "You already sent this — the owner will check it soon.";
+
 export type SentClaim = { via: string };
 
 type Props = {
@@ -119,6 +122,11 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
                 const msg = rpcError.message.toLowerCase();
                 if (msg.includes("already paid")) return setError("This bill is already paid. Refresh the page to see it.");
                 if (msg.includes("not found") || msg.includes("invalid")) return setError("This bill link isn't valid any more. Ask for a new one.");
+                if (msg.includes("please wait")) {
+                    // marked "not received" in the meantime: this one is new, and it wasn't saved
+                    const fresh = await fetchPublicBill(token).catch(() => null);
+                    return setError(fresh?.claimRejectedAt ? "Please wait 2 minutes, then send it again." : ALREADY_SENT);
+                }
                 return setError(isNetworkError(rpcError) ? UPLOAD_OFFLINE : "Couldn't send it. Please try again.");
             }
             onSent({ via });
@@ -205,7 +213,11 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
                         />
                     </label>
 
-                    {error && <p role="alert" className="text-sm font-medium text-late">{error}</p>}
+                    {error === ALREADY_SENT ? (
+                        <p role="status" className="rounded-[16px] bg-mint px-4 py-3 text-sm font-medium text-paid">{error}</p>
+                    ) : (
+                        error && <p role="alert" className="text-sm font-medium text-late">{error}</p>
+                    )}
 
                     <Collapse open={!cash}>
                         <p className="text-[13px] text-muted text-center">
