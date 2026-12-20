@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { ImagePlus, RefreshCw } from "lucide-react";
+import Collapse from "./Collapse";
 import Sheet from "./Sheet";
 import type { BillMethod, BillView } from "./BillCard";
 import { supabase } from "@/lib/supabase";
@@ -33,7 +34,7 @@ function claimChoices(methods: BillMethod[]) {
     return listed.length ? [...listed].sort((a, b) => kinds.indexOf(a.value) - kinds.indexOf(b.value)) : [...payMethods];
 }
 
-/** "How did you pay?": method, a screenshot of the payment (not for cash), an optional note → claim_payment. */
+/** "How did you pay?": method, a screenshot of the payment (no box for cash), an optional note → claim_payment. */
 export default function ClaimSheet({ token, businessName, methods, onClose, onSent, onPaid }: Props) {
     const choices = claimChoices(methods);
     const [via, setVia] = useState<string>(choices[0].value);
@@ -46,6 +47,8 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
     const [error, setError] = useState("");
     const fileInput = useRef<HTMLInputElement>(null);
     const cash = via === "cash";
+    /** goes up when Cash is picked, so a picture still being prepared then is dropped */
+    const picks = useRef(0);
 
     // a local preview of the picked screenshot
     useEffect(() => {
@@ -62,14 +65,29 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
         if (!file || step || busy) return;
         setError("");
         setStep("preparing");
+        const mine = ++picks.current;
         try {
-            setProof(await compressPicture(file));
+            const picture = await compressPicture(file);
+            if (picks.current === mine) setProof(picture);
         } catch (e) {
+            if (picks.current !== mine) return;
             const detail = logUploadError("picture", e);
             setError((e instanceof PictureError ? e.message : "Couldn't open that picture. Try a screenshot instead.") + detail);
         } finally {
-            setStep(null);
+            if (picks.current === mine) setStep(null);
         }
+    }
+
+    function choose(next: string) {
+        if (busy) return;
+        setVia(next);
+        setError("");
+        if (next === "cash") {
+            // no screenshot with cash: the picture stays on the box only while it folds away
+            picks.current++;
+            setStep(null);
+            setProof(null);
+        } else if (cash) setPreview(null);
     }
 
     async function send(e: React.FormEvent, close: () => void) {
@@ -125,10 +143,7 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
                                     key={m.value}
                                     type="button"
                                     aria-pressed={on}
-                                    onClick={() => {
-                                        setVia(m.value);
-                                        setError("");
-                                    }}
+                                    onClick={() => choose(m.value)}
                                     className={`press h-11 px-1 rounded-full text-[14px] font-semibold truncate cursor-pointer transition-colors duration-200 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`}
                                 >
                                     {m.label}
@@ -137,21 +152,18 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
                         })}
                     </div>
 
-                    <div>
-                        <span className="block text-[14px] font-semibold">
-                            Screenshot of the payment
-                            {cash && <span className="font-normal text-muted"> · optional for cash</span>}
-                        </span>
+                    <Collapse open={!cash}>
+                        <span className="block text-[14px] font-semibold">Screenshot of the payment</span>
                         <button
                             type="button"
                             disabled={!!step || busy}
                             onClick={() => fileInput.current?.click()}
                             aria-label={proof ? "Change the screenshot" : "Add screenshot of the payment"}
                             className={`press relative mt-1.5 w-full rounded-[22px] overflow-hidden flex items-center justify-center cursor-pointer disabled:cursor-default ${
-                                proof && preview ? "h-56 bg-mist" : "h-36 border-2 border-dashed border-line text-muted"
+                                preview && (proof || cash) ? "h-56 bg-mist" : "h-36 border-2 border-dashed border-line text-muted"
                             }`}
                         >
-                            {proof && preview ? (
+                            {preview && (proof || cash) ? (
                                 <>
                                     {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the picked file */}
                                     <img src={preview} alt="Your payment screenshot" className="size-full object-contain p-2" />
@@ -178,7 +190,7 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
                             )}
                         </button>
                         <input ref={fileInput} type="file" accept={PICTURE_ACCEPT} className="hidden" onChange={pick} />
-                    </div>
+                    </Collapse>
 
                     <label className="block">
                         <span className="block text-[14px] font-semibold">
@@ -188,16 +200,18 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
                             value={note}
                             onChange={(e) => setNote(e.target.value)}
                             maxLength={120}
-                            placeholder="e.g. Paid from my brother's account"
+                            placeholder={cash ? "e.g. Gave cash to Sir on Monday" : "e.g. Paid from my brother's account"}
                             className="mt-1.5 h-12 w-full rounded-[16px] bg-mist px-4 text-base outline-none ring-ink/80 focus:ring-2 placeholder:text-muted"
                         />
                     </label>
 
                     {error && <p role="alert" className="text-sm font-medium text-late">{error}</p>}
 
-                    <p className="text-[13px] text-muted text-center">
-                        Your screenshot is shared only with {businessName} and deleted after they check it.
-                    </p>
+                    <Collapse open={!cash}>
+                        <p className="text-[13px] text-muted text-center">
+                            Your screenshot is shared only with {businessName} and deleted after they check it.
+                        </p>
+                    </Collapse>
 
                     <button type="submit" disabled={busy || !!step} className="press h-14 w-full rounded-full bg-[#188846] text-white text-base font-semibold px-5 cursor-pointer disabled:cursor-default">
                         <span className="block truncate">{busy ? <Busy>Sending</Busy> : `Send to ${businessName}`}</span>
