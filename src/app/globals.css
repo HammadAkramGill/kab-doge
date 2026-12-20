@@ -131,6 +131,7 @@ body {
 /* A page's entrance plays once (lib/useEntrance.ts): coming back to it, everything is simply there */
 [data-still] .in,
 [data-still] .reveal,
+[data-still] .back-in,
 [data-still] .grow-bar {
   animation: none;
 }
@@ -498,6 +499,53 @@ select:focus-visible,
 .morph[data-on] {
   opacity: 1;
   transform: none;
+}
+
+/* The "<" at the top left (components/BackButton.tsx) */
+.back-in {
+  animation: back-in .3s var(--ease-ios) backwards;
+}
+
+@keyframes back-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+
+.back {
+  position: relative;
+  transition: transform .2s var(--ease-ios);
+}
+
+/* 40px to look at, 48px to tap */
+.back::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+}
+
+.back:active {
+  transform: scale(.94);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .back {
+    transition: transform .2s var(--ease-ios), background-color .2s var(--ease-ios);
+  }
+
+  .back svg {
+    transition: transform .2s var(--ease-ios);
+  }
+
+  .back:hover {
+    background: #E6E6E3;
+  }
+
+  .back:hover svg {
+    transform: translateX(-2px);
+  }
 }
 
 /* Sign out: pressed in on tap, and the arrow leans towards the door with a mouse */

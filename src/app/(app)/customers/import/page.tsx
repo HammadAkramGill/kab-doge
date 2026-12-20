@@ -1,14 +1,14 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, FileUp, RotateCcw } from "lucide-react";
+import { FileUp, RotateCcw } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useBusiness } from "@/lib/business";
 import { useType } from "@/lib/useType";
 import { usePlans } from "@/lib/plans";
 import { refreshBills } from "@/lib/useBills";
+import BackButton from "@/components/BackButton";
 import { useEntrance } from "@/lib/useEntrance";
 import { addMonths, formatRs, monthStart } from "@/lib/bills";
 import { SHEET_ACCEPT, isSheetFile, readTable } from "@/lib/sheet";
@@ -103,9 +103,7 @@ export default function ImportCustomersPage() {
     return (
         <main data-still={still} className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10 pb-10">
             <header className="in flex items-center gap-3">
-                <Link href="/customers" aria-label={`Back to ${people}`} className="press size-11 rounded-full bg-mist flex items-center justify-center">
-                    <ChevronLeft size={22} strokeWidth={1.9} />
-                </Link>
+                <BackButton parent="/customers" />
                 <h1 className="text-[28px] lg:text-[34px] font-bold tracking-[-1.2px]">Import {people}</h1>
             </header>
 

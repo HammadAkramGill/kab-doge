@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import BackButton from "./BackButton";
 import Logo from "./Logo";
 import { LegalLinks, MadeBy } from "./LegalLinks";
 import { LEGAL_UPDATED } from "@/lib/site";
@@ -9,10 +9,8 @@ export default function LegalPage({ title, intro, children }: { title: string; i
     return (
         <main className="min-h-dvh px-5 pt-[calc(env(safe-area-inset-top)+16px)] pb-[max(env(safe-area-inset-bottom),40px)] lg:pt-12">
             <div className="mx-auto w-full max-w-2xl">
-                <div className="in flex items-center justify-between">
-                    <Link href="/" className="press h-11 pl-2 pr-4 rounded-full bg-mist text-[15px] font-semibold flex items-center gap-1">
-                        <ChevronLeft size={20} strokeWidth={2} /> Back
-                    </Link>
+                <div className="flex items-center justify-between">
+                    <BackButton parent="/" />
                     <Link href="/" aria-label="Kab Doge? home" className="size-11 rounded-full bg-mist flex items-center justify-center">
                         <Logo size={26} />
                     </Link>

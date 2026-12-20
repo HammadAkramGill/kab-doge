@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { Suspense } from "react";
+import Trail from "@/components/Trail";
 import { TAP_SCRIPT } from "@/lib/tap";
 import { SITE_LINE, TYPES_LINE } from "@/lib/site";
 import "./globals.css";
@@ -31,6 +33,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="font-sans antialiased">
         {/* first thing on the page: taps answer before the app's scripts arrive */}
         <script dangerouslySetInnerHTML={{ __html: TAP_SCRIPT }} />
+        <Suspense fallback={null}>
+          <Trail />
+        </Suspense>
         {children}
       </body>
     </html>

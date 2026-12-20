@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import BackButton from "@/components/BackButton";
 import Logo from "@/components/Logo";
 import Splash from "@/components/Splash";
 import { LegalLinks } from "@/components/LegalLinks";
@@ -55,9 +56,12 @@ export default function DemoPage() {
 
     return (
         <main className="min-h-dvh w-full max-w-md lg:max-w-4xl mx-auto flex flex-col px-5 pt-[calc(env(safe-area-inset-top)+16px)] pb-[max(env(safe-area-inset-bottom),40px)] lg:justify-center lg:py-12">
-            <Link href="/" aria-label="Kab Doge? home" className="in press self-start size-13 rounded-full bg-mist flex items-center justify-center">
-                <Logo />
-            </Link>
+            <div className="flex items-center gap-2 sm:gap-3">
+                <BackButton parent="/" />
+                <Link href="/" aria-label="Kab Doge? home" className="in press size-13 rounded-full bg-mist flex items-center justify-center">
+                    <Logo />
+                </Link>
+            </div>
             <h1 className="in mt-8 text-[34px] lg:text-[44px] leading-[1.05] font-bold tracking-[-1.6px]" style={{ animationDelay: "20ms" }}>
                 Try Kab Doge? as…
             </h1>

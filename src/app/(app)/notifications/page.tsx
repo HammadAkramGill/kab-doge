@@ -1,11 +1,11 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import BackButton from "@/components/BackButton";
 import Handoff from "@/components/Handoff";
 import { useEntrance } from "@/lib/useEntrance";
 import { useStored } from "@/lib/useStored";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, ChevronLeft } from "lucide-react";
+import { Bell } from "lucide-react";
 import NotificationRow from "@/components/NotificationRow";
 import { supabase } from "@/lib/supabase";
 import { useBusiness } from "@/lib/business";
@@ -113,9 +113,7 @@ export default function NotificationsPage() {
         <main data-still={still} className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10 lg:max-w-2xl">
             {/* phone: back and Mark all on top, the title below; laptop: one line */}
             <header className="in flex flex-wrap items-center gap-x-3 gap-y-3">
-                <Link href="/home" aria-label="Back to Home" className="press lg:hidden size-11 shrink-0 rounded-full bg-mist flex items-center justify-center">
-                    <ChevronLeft size={22} strokeWidth={1.9} />
-                </Link>
+                <BackButton parent="/home" />
                 <h1 className="order-last basis-full lg:order-none lg:basis-auto lg:flex-1 min-w-0 text-[34px] lg:text-[40px] font-bold tracking-[-1.6px]">Notifications</h1>
                 {unread > 0 && (
                     <button type="button" onClick={markAllRead} className="press ml-auto lg:ml-0 shrink-0 h-10 px-4 rounded-full bg-mist text-[14px] font-semibold cursor-pointer">

@@ -1,8 +1,9 @@
 "use client";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, ChevronLeft, Minus, Plus } from "lucide-react";
+import { Check, Minus, Plus } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import BackButton from "@/components/BackButton";
 import Handoff from "@/components/Handoff";
 import { useBusiness } from "@/lib/business";
 import { useEntrance } from "@/lib/useEntrance";
@@ -161,9 +162,7 @@ export default function RoundPage() {
     return (
         <main data-still={still} className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10 lg:max-w-3xl">
             <header className="in flex items-center gap-3">
-                <Link href="/home" aria-label="Back to home" className="press size-11 rounded-full bg-mist flex items-center justify-center lg:hidden">
-                    <ChevronLeft size={22} strokeWidth={1.9} />
-                </Link>
+                <BackButton parent="/home" />
                 <div className="min-w-0">
                     <h1 className="text-[28px] lg:text-[40px] font-bold tracking-[-1.2px] lg:tracking-[-1.6px]">Today&apos;s round</h1>
                     <p className="text-[15px] text-muted">{dateLabel}</p>

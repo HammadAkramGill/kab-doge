@@ -9,6 +9,7 @@ import VerifySheet from "@/components/VerifySheet";
 import { supabase } from "@/lib/supabase";
 import { useBusiness } from "@/lib/business";
 import { useLive } from "@/lib/live";
+import BackButton from "@/components/BackButton";
 import Handoff from "@/components/Handoff";
 import { patchStoredBill, patchStoredCustomer, useBillActions } from "@/lib/useBills";
 import { useEntrance } from "@/lib/useEntrance";
@@ -126,7 +127,8 @@ export default function VerifyPage() {
 
     return (
         <main data-still={still} className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
-            <header className="in flex items-baseline gap-3">
+            <header className="in flex items-center gap-3">
+                <BackButton parent="/bills" />
                 <h1 className="text-[34px] lg:text-[40px] font-bold tracking-[-1.6px]">To verify</h1>
                 {open.length > 0 && (
                     <span className="h-8 px-3 rounded-full bg-sky text-[15px] font-bold tabular-nums flex items-center self-center">{open.length}</span>

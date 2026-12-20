@@ -3,6 +3,7 @@ import TryDemoLink from "@/components/TryDemoLink";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import BackButton from "@/components/BackButton";
 import Logo from "@/components/Logo";
 import Busy from "@/components/Busy";
 import { TapLabel } from "@/components/TapLink";
@@ -200,10 +201,13 @@ export default function LoginScreen({ initialMode }: { initialMode: Mode }) {
             {leaving && <Splash cover message="Opening your dashboard…" />}
 
             <div className="min-h-dvh w-full max-w-md mx-auto flex flex-col px-5 pt-[calc(env(safe-area-inset-top)+16px)] pb-10 lg:justify-center lg:py-12">
-                <div className="in flex items-center justify-between gap-3">
-                    <Link href="/" aria-label="Kab Doge? home" className="size-13 rounded-full bg-mist flex items-center justify-center">
-                        <Logo />
-                    </Link>
+                <div className="in flex items-center justify-between gap-2 sm:gap-3">
+                    <div className="flex items-center gap-2 sm:gap-3">
+                        <BackButton parent="/" />
+                        <Link href="/" aria-label="Kab Doge? home" className="size-13 max-sm:size-11 shrink-0 rounded-full bg-mist flex items-center justify-center">
+                            <Logo />
+                        </Link>
+                    </div>
                     {mode !== "reset" && <ModeToggle mode={mode} onChange={setMode} />}
                 </div>
 
@@ -320,7 +324,7 @@ export default function LoginScreen({ initialMode }: { initialMode: Mode }) {
 function ModeToggle({ mode, onChange }: { mode: "signin" | "signup"; onChange: (m: Mode) => void }) {
     const signup = mode === "signup";
     return (
-        <div role="tablist" aria-label="Sign in or create an account" className="relative grid grid-cols-2 h-11 p-1 rounded-full bg-mist text-[14px] font-semibold">
+        <div role="tablist" aria-label="Sign in or create an account" className="relative shrink-0 grid grid-cols-2 h-11 p-1 rounded-full bg-mist text-[13px] min-[24rem]:text-[14px] font-semibold">
             <span
                 aria-hidden
                 className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-ink transition-transform duration-340 ease-ios ${signup ? "translate-x-full" : ""}`}
@@ -332,7 +336,7 @@ function ModeToggle({ mode, onChange }: { mode: "signin" | "signup"; onChange: (
                     role="tab"
                     aria-selected={mode === m}
                     onClick={() => onChange(m)}
-                    className={`relative z-10 px-3.5 rounded-full whitespace-nowrap transition-colors duration-200 cursor-pointer ${mode === m ? "text-white" : "text-ink/70"}`}
+                    className={`relative z-10 px-1.5 min-[24rem]:px-2.5 sm:px-3.5 rounded-full whitespace-nowrap transition-colors duration-200 cursor-pointer ${mode === m ? "text-white" : "text-ink/70"}`}
                 >
                     {m === "signin" ? "Sign in" : "Create account"}
                 </button>

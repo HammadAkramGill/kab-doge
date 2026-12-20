@@ -1,8 +1,7 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, MessageCircle } from "lucide-react";
+import { Check, MessageCircle } from "lucide-react";
 import { useBusiness } from "@/lib/business";
 import { logActivity } from "@/lib/activity";
 import { supabase } from "@/lib/supabase";
@@ -12,6 +11,7 @@ import { welcomeFor } from "@/lib/templates";
 import { useType } from "@/lib/useType";
 import { usePlans } from "@/lib/plans";
 import { refreshBills } from "@/lib/useBills";
+import BackButton from "@/components/BackButton";
 import { useEntrance } from "@/lib/useEntrance";
 import CustomerFields, { draftAmount, draftFrom, draftToPatch, type Draft } from "@/components/CustomerFields";
 import StartBillingChoice, { billFrom, type StartChoice } from "@/components/StartBillingChoice";
@@ -139,9 +139,7 @@ export default function NewCustomerPage() {
     return (
         <main data-still={still} className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
             <header className="in flex items-center gap-3">
-                <Link href="/customers" aria-label={`Back to ${t.people.toLowerCase()}`} className="press size-11 rounded-full bg-mist flex items-center justify-center">
-                    <ChevronLeft size={22} strokeWidth={1.9} />
-                </Link>
+                <BackButton parent="/customers" />
                 <h1 className="text-[28px] lg:text-[34px] font-bold tracking-[-1.2px]">Add {t.person.toLowerCase()}</h1>
             </header>
 
