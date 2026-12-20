@@ -4,6 +4,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import { setDemoLinks } from "./reminder";
 import { isNetworkError } from "./image-upload";
+import { keepOnlyFor } from "./store";
 // catches Android's install prompt early, for "Install app" in Settings
 import "./install";
 import type { BusinessSettings } from "./business-types";
@@ -63,6 +64,8 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
 
     const load = useCallback(async (u: User | null) => {
         const b = u ? await fetchBusiness(u.id) : null;
+        // another account or a new demo: nothing the last one loaded may show
+        keepOnlyFor(b?.id ?? null);
         setDemoLinks(!!b?.is_demo);
         setUser(u);
         setBusiness(b);

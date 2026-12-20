@@ -26,7 +26,7 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active = true) 
         // once it has slid in: focusing lays the page out, which would hold up the first frames
         const t = setTimeout(() => {
             if (!box.contains(document.activeElement)) box.focus({ preventScroll: true });
-        }, 260);
+        }, 360);
 
         function onKey(e: KeyboardEvent) {
             if (e.key !== "Tab" || !box || stack[stack.length - 1] !== box) return;

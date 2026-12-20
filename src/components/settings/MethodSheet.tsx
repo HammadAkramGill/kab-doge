@@ -144,7 +144,7 @@ export default function MethodSheet({ businessId, method, isFirst, onClose, onCh
                                         setKind(k.value);
                                         setError("");
                                     }}
-                                    className={`press h-11 rounded-full text-[13px] font-semibold cursor-pointer transition-colors duration-250 ease-ios ${kind === k.value ? "bg-ink text-white" : "bg-mist text-ink"}`}
+                                    className={`press h-11 rounded-full text-[13px] font-semibold cursor-pointer transition-colors duration-200 ease-ios ${kind === k.value ? "bg-ink text-white" : "bg-mist text-ink"}`}
                                 >
                                     {k.label}
                                 </button>
@@ -219,7 +219,7 @@ export default function MethodSheet({ businessId, method, isFirst, onClose, onCh
                                     </button>
                                 </Morph>
                             </div>
-                            <p id="delete-method-hint" className={`mt-2 h-5 text-center text-[13px] leading-5 text-muted transition-opacity duration-220 ease-ios ${confirmDelete ? "" : "opacity-0"}`}>
+                            <p id="delete-method-hint" className={`mt-2 h-5 text-center text-[13px] leading-5 text-muted transition-opacity duration-200 ease-ios ${confirmDelete ? "" : "opacity-0"}`}>
                                 It disappears from every bill straight away.
                             </p>
                         </div>

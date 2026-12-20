@@ -75,7 +75,7 @@ function PlansManager({ business, t, toast }: { business: Business; t: TypeConfi
     }
 
     const form = (
-        <form onSubmit={save} className="in rounded-[22px] border border-line p-3">
+        <form onSubmit={save} className="pop rounded-[22px] border border-line p-3">
             <PlanPresetsEditor t={t} plans={[draft]} onChange={(ps) => (ps[0] ? setDraft(ps[0]) : setEditing(null))} />
             {formError && <p role="alert" className="mt-2 text-sm font-medium text-late">{formError}</p>}
             <SaveBar busy={busy} onCancel={() => setEditing(null)} label={editing === "new" ? `Add ${one}` : "Save"} />
@@ -117,9 +117,9 @@ function PlansManager({ business, t, toast }: { business: Business; t: TypeConfi
                             aria-checked={p.active}
                             aria-label={`${p.name} can be picked`}
                             onClick={() => toggle(p)}
-                            className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-250 ease-ios cursor-pointer ${p.active ? "bg-paid" : "bg-[#D6D6D2]"}`}
+                            className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200 ease-ios cursor-pointer ${p.active ? "bg-paid" : "bg-[#D6D6D2]"}`}
                         >
-                            <span className={`absolute top-1 left-1 size-5 rounded-full bg-white transition-transform duration-250 ease-ios ${p.active ? "translate-x-5" : ""}`} />
+                            <span className={`absolute top-1 left-1 size-5 rounded-full bg-white transition-transform duration-200 ease-ios ${p.active ? "translate-x-5" : ""}`} />
                         </button>
                     </div>
                 ),

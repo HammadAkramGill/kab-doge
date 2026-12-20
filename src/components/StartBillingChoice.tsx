@@ -25,7 +25,7 @@ export default function StartBillingChoice({ value, onChange, month }: { value: 
                             type="button"
                             aria-pressed={on}
                             onClick={() => onChange(o.value)}
-                            className={`press h-14 rounded-full flex flex-col items-center justify-center leading-tight cursor-pointer transition-colors duration-250 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`}
+                            className={`press h-14 rounded-full flex flex-col items-center justify-center leading-tight cursor-pointer transition-colors duration-200 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`}
                         >
                             <span className="text-[15px] font-semibold">{o.label}</span>
                             <span className={`text-[12px] ${on ? "text-white/70" : "text-muted"}`}>{o.sub}</span>

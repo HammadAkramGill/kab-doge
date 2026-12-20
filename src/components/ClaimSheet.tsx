@@ -129,7 +129,7 @@ export default function ClaimSheet({ token, businessName, methods, onClose, onSe
                                         setVia(m.value);
                                         setError("");
                                     }}
-                                    className={`press h-11 px-1 rounded-full text-[14px] font-semibold truncate cursor-pointer transition-colors duration-250 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`}
+                                    className={`press h-11 px-1 rounded-full text-[14px] font-semibold truncate cursor-pointer transition-colors duration-200 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`}
                                 >
                                     {m.label}
                                 </button>

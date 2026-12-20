@@ -18,17 +18,17 @@ export default function LegalPage({ title, intro, children }: { title: string; i
                     </Link>
                 </div>
 
-                <h1 className="in mt-10 text-[40px] lg:text-[52px] leading-[1.05] font-bold tracking-[-2px]" style={{ animationDelay: "20ms" }}>
+                <h1 className="in mt-10 text-[40px] lg:text-[52px] leading-[1.05] font-bold tracking-[-2px]" style={{ animationDelay: "70ms" }}>
                     {title}
                 </h1>
-                <p className="in mt-3 text-[14px] text-muted" style={{ animationDelay: "30ms" }}>
+                <p className="in mt-3 text-[14px] text-muted" style={{ animationDelay: "140ms" }}>
                     Last updated {LEGAL_UPDATED}
                 </p>
-                <p className="in mt-6 text-[18px] leading-relaxed" style={{ animationDelay: "40ms" }}>
+                <p className="in mt-6 text-[18px] leading-relaxed" style={{ animationDelay: "210ms" }}>
                     {intro}
                 </p>
 
-                <div className="legal in mt-8" style={{ animationDelay: "50ms" }}>
+                <div className="legal in mt-8" style={{ animationDelay: "280ms" }}>
                     {children}
                 </div>
 

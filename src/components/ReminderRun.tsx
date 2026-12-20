@@ -71,7 +71,7 @@ export default function ReminderRun({ items, business, title = "Send reminders",
                         </div>
                     ) : done ? (
                         <div className="py-6 text-center">
-                            <span className="in mx-auto size-20 rounded-full bg-mint text-paid flex items-center justify-center">
+                            <span className="pop mx-auto size-20 rounded-full bg-mint text-paid flex items-center justify-center">
                                 <Check size={34} strokeWidth={2.2} />
                             </span>
                             <p className="mt-5 text-[28px] font-bold tracking-[-1px] tabular-nums">
@@ -101,7 +101,7 @@ export default function ReminderRun({ items, business, title = "Send reminders",
                                 </span>
                                 <span className="flex-1 h-1.5 rounded-full bg-mist overflow-hidden">
                                     <span
-                                        className="block h-full rounded-full bg-[#34C76F] transition-transform duration-250 ease-ios"
+                                        className="block h-full rounded-full bg-[#34C76F] transition-transform duration-500 ease-ios"
                                         style={{ transform: `translateX(${((index + 1) / queue.length) * 100 - 100}%)` }}
                                     />
                                 </span>
@@ -117,7 +117,7 @@ export default function ReminderRun({ items, business, title = "Send reminders",
                             )}
 
                             {queue.length === 0 ? null : (
-                                <div key={item.bill.id} className="in">
+                                <div key={item.bill.id} className="pop">
                                     <div className="mt-5 flex items-center gap-3">
                                         <span className={`size-12 shrink-0 rounded-full ${kindStyle[billStatus(item.bill, business.due_day)].bg} flex items-center justify-center text-[14px] font-semibold`}>
                                             {initials(item.customer.name)}

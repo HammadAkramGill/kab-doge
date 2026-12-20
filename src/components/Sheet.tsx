@@ -3,7 +3,7 @@ import { useId } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useFocusTrap } from "@/lib/useFocusTrap";
-import { useSheetMotion } from "@/lib/useSheetMotion";
+import { sheetPace, useSheetMotion } from "@/lib/useSheetMotion";
 
 type Props = {
     /** Called after the closing slide has finished. */
@@ -42,7 +42,7 @@ export default function Sheet({ onClose, title, subtitle, lg = "panel", icon, lo
             <div
                 aria-hidden
                 onClick={close}
-                className={`fixed inset-0 z-[60] bg-black/30 transition-opacity duration-250 ease-ios ${visible ? "opacity-100" : "opacity-0"}`}
+                className={`fixed inset-0 z-[60] bg-black/30 transition-opacity ${sheetPace(visible)} ${visible ? "opacity-100" : "opacity-0"}`}
             />
             <div
                 ref={box}
@@ -51,7 +51,7 @@ export default function Sheet({ onClose, title, subtitle, lg = "panel", icon, lo
                 aria-labelledby={titleId}
                 aria-describedby={icon && subtitle ? subtitleId : undefined}
                 tabIndex={-1}
-                className={`fixed z-[60] inset-x-0 bottom-0 max-h-[90dvh] flex flex-col outline-none rounded-t-[30px] bg-white lg:shadow-[0_-20px_50px_-20px_rgba(0,0,0,.35)] transition-[translate,transform] duration-250 ease-ios ${visible ? "translate-y-0" : "translate-y-full"} ${place}`}
+                className={`fixed z-[60] inset-x-0 bottom-0 max-h-[90dvh] flex flex-col outline-none rounded-t-[30px] bg-white lg:shadow-[0_-20px_50px_-20px_rgba(0,0,0,.35)] transition-[translate,transform] ${sheetPace(visible)} ${visible ? "translate-y-0" : "translate-y-full"} ${place}`}
             >
                 <div
                     className="lg:hidden h-7 shrink-0 flex justify-center pt-2.5 touch-none cursor-grab"

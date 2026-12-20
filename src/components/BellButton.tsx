@@ -89,7 +89,7 @@ export default function BellButton() {
                 <div
                     role="dialog"
                     aria-label="Notifications"
-                    className="in absolute z-40 right-0 top-16 w-[400px] max-h-[70dvh] overflow-y-auto rounded-[26px] bg-white p-5 pt-4 shadow-[0_24px_50px_-16px_rgba(0,0,0,.35)] ring-1 ring-black/5"
+                    className="pop absolute z-40 right-0 top-16 w-[400px] max-h-[70dvh] overflow-y-auto rounded-[26px] bg-white p-5 pt-4 shadow-[0_24px_50px_-16px_rgba(0,0,0,.35)] ring-1 ring-black/5"
                    
                 >
                     <h2 className="mb-1 text-[17px] font-bold">Notifications</h2>

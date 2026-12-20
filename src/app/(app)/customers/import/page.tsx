@@ -8,7 +8,9 @@ import { supabase } from "@/lib/supabase";
 import { useBusiness } from "@/lib/business";
 import { useType } from "@/lib/useType";
 import { usePlans } from "@/lib/plans";
-import { addMonths, ensureMonthBills, formatRs, monthStart } from "@/lib/bills";
+import { refreshBills } from "@/lib/useBills";
+import { useEntrance } from "@/lib/useEntrance";
+import { addMonths, formatRs, monthStart } from "@/lib/bills";
 import { SHEET_ACCEPT, isSheetFile, readTable } from "@/lib/sheet";
 import { columnsFor, readImport, templateCsv, templateRows, type ImportResult } from "@/lib/import";
 import Busy from "@/components/Busy";
@@ -20,6 +22,7 @@ export default function ImportCustomersPage() {
     const { business } = useBusiness();
     const t = useType();
     const { plans } = usePlans();
+    const still = useEntrance("import");
     const file = useRef<HTMLInputElement>(null);
     const [fileName, setFileName] = useState("");
     const [result, setResult] = useState<ImportResult | null>(null);
@@ -80,7 +83,7 @@ export default function ImportCustomersPage() {
                 if (error) setError("Imported, but the opening balances couldn't be added.");
             }
             setProgress("Making this month's bills");
-            await ensureMonthBills(business).catch(() => {});
+            await refreshBills(business).catch(() => {});
             router.replace(`/customers?imported=${made.length}`);
         } catch {
             setError(`Couldn't import. Nothing after the last saved group was added. Check your internet and try again.`);
@@ -98,7 +101,7 @@ export default function ImportCustomersPage() {
     }
 
     return (
-        <main className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10 pb-10">
+        <main data-still={still} className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10 pb-10">
             <header className="in flex items-center gap-3">
                 <Link href="/customers" aria-label={`Back to ${people}`} className="press size-11 rounded-full bg-mist flex items-center justify-center">
                     <ChevronLeft size={22} strokeWidth={1.9} />
@@ -107,7 +110,7 @@ export default function ImportCustomersPage() {
             </header>
 
             {!result && (
-                <div className="in mt-7 grid gap-4 lg:grid-cols-2 lg:gap-6 max-w-4xl" style={{ animationDelay: "20ms" }}>
+                <div className="in mt-7 grid gap-4 lg:grid-cols-2 lg:gap-6 max-w-4xl" style={{ animationDelay: "70ms" }}>
                     <section className="rounded-[28px] bg-sky p-5 lg:p-7">
                         <p className="text-[13px] font-semibold text-ink/60">Step 1</p>
                         <h2 className="mt-1 text-[20px] font-bold tracking-tight">Get the template</h2>
@@ -147,7 +150,7 @@ export default function ImportCustomersPage() {
             )}
 
             {result && (
-                <div className="in mt-6 max-w-5xl">
+                <div className="pop mt-6 max-w-5xl">
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="h-9 px-3.5 rounded-full bg-mist text-[14px] font-semibold flex items-center max-w-full truncate">{fileName}</span>
                         <span className="h-9 px-3.5 rounded-full bg-mint text-paid text-[14px] font-bold flex items-center tabular-nums">{ready.length} ready</span>

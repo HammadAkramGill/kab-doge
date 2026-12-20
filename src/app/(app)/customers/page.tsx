@@ -13,8 +13,9 @@ import { useWide } from "@/lib/useWide";
 import { usePlans } from "@/lib/plans";
 import { detailLine, isSuspended } from "@/lib/customer-info";
 import { leftToPay, type Payment } from "@/lib/payments";
-import { supabase } from "@/lib/supabase";
-import { useBillActions } from "@/lib/useBills";
+import Handoff from "@/components/Handoff";
+import { useBills } from "@/lib/useBills";
+import { useEntrance } from "@/lib/useEntrance";
 import { collectedText, receiptAction, rejectedAction } from "@/lib/wa-actions";
 import { formatPhone } from "@/lib/phone";
 import { avatarTone, kindStyle, pill, type Kind } from "@/lib/status";
@@ -23,7 +24,6 @@ import {
     addedSince,
     billBadge,
     billStatus,
-    ensureMonthBills,
     formatRs,
     initials,
     monthLabel,
@@ -111,7 +111,7 @@ type PhoneRowProps = {
 const PhoneRow = memo(
     function PhoneRow({ r, i, line, amount, month, dueDay, fresh, onOpen }: PhoneRowProps) {
         return (
-            <li className={`list-row -mx-3 px-3 ${i < 8 ? "in" : ""}`} style={i < 8 ? { animationDelay: `${i * 10}ms` } : undefined}>
+            <li className={`list-row -mx-3 px-3 ${i < 8 ? "in" : ""}`} style={i < 8 ? { animationDelay: `${70 + i * 60}ms` } : undefined}>
                 <button
                     type="button"
                     onClick={() => onOpen(r.c.id)}
@@ -175,7 +175,7 @@ function EmptyState() {
                     <span
                         key={t}
                         className={`in size-16 rounded-[20px] ${t} flex items-center justify-center ${i === 1 ? "translate-y-3" : ""} ${i === 4 ? "-translate-y-3" : ""}`}
-                        style={{ animationDelay: `${30 + i * 20}ms` }}
+                        style={{ animationDelay: `${70 + i * 60}ms` }}
                     >
                         {t === "bg-ink" && <Plus size={26} strokeWidth={2} className="text-white" />}
                     </span>
@@ -207,9 +207,11 @@ export default function CustomersPage() {
     /** the regular fee; milk has none, so this month's running khata */
     const amountOf = useCallback((r: Row) => (khata ? (r.bill?.amount ?? 0) : r.c.monthly_fee), [khata]);
     const wide = useWide();
-    const [customers, setCustomers] = useState<Customer[] | null>(null);
-    const [bills, setBills] = useState<Bill[]>([]);
-    const [error, setError] = useState("");
+    const { customers: everyone, bills: allBills, error: failed, loading, reload, patchBill, patchCustomer, removeCustomer, ...actions } = useBills();
+    const still = useEntrance("customers", everyone !== null);
+    const error = failed && "Couldn't load this list. Check your internet and try again.";
+    // stopped customers stay out of this list
+    const customers = useMemo(() => everyone && everyone.filter((c) => c.active), [everyone]);
     const [query, setQuery] = useState("");
     // typing stays quick: the list catches up a moment later
     const search = useDeferredValue(query);
@@ -221,29 +223,8 @@ export default function CustomersPage() {
     const month = monthStart();
     const dueDay = business?.due_day ?? 5;
 
-    const load = useCallback(async () => {
-        if (!business) return;
-        try {
-            await ensureMonthBills(business);
-            const [c, b] = await Promise.all([
-                supabase.from("customers").select("*").eq("business_id", business.id).eq("active", true).order("name"),
-                supabase.from("bills").select("*").eq("business_id", business.id).gte("month", addMonths(month, -4)).lte("month", addMonths(month, 1)),
-            ]);
-            if (c.error) throw c.error;
-            if (b.error) throw b.error;
-            setError("");
-            setCustomers(c.data as Customer[]);
-            setBills(b.data as Bill[]);
-        } catch {
-            setError("Couldn't load this list. Check your internet and try again.");
-        }
-    }, [business, month]);
-
-    useEffect(() => {
-        // fetch on mount; load only sets state after the network calls return
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        load();
-    }, [load]);
+    // this month, the four before it, and an ISP's next one
+    const bills = useMemo(() => allBills.filter((b) => b.month >= addMonths(month, -4)), [allBills, month]);
 
     // /customers?filter=late (from Home) preselects a chip
     useEffect(() => {
@@ -332,15 +313,6 @@ export default function CustomersPage() {
         setToast({ id: toastCount.current, message, action, extra });
     }
 
-    const patchBill = useCallback((id: string, patch: Partial<Bill>) => {
-        setBills((bs) => bs.map((b) => (b.id === id ? { ...b, ...patch } : b)));
-    }, []);
-    const actions = useBillActions(
-        patchBill,
-        (b) => customers?.find((c) => c.id === b.customer_id),
-        (c) => setCustomers((cs) => (cs ?? []).map((x) => (x.id === c.id ? c : x))),
-    );
-
     async function undo(bill: Bill) {
         if (!(await actions.restore(bill))) showToast("Couldn't undo. Try again.");
     }
@@ -371,37 +343,36 @@ export default function CustomersPage() {
     }
 
     function onSaved(c: Customer, billAmount?: number) {
-        setCustomers((cs) => (cs ?? []).map((x) => (x.id === c.id ? c : x)));
+        patchCustomer(c);
         const bill = rows.find((r) => r.c.id === c.id)?.bill;
         if (bill && billAmount !== undefined) patchBill(bill.id, { amount: billAmount });
         showToast("Saved");
     }
 
     function onStopped(id: string) {
-        const name = customers?.find((c) => c.id === id)?.name;
+        const c = customers?.find((x) => x.id === id);
+        const name = c?.name;
         setSelectedId(null);
-        setCustomers((cs) => (cs ?? []).filter((c) => c.id !== id));
+        if (c) patchCustomer({ ...c, active: false });
         showToast(name ? `Stopped billing ${name.split(" ")[0]}` : "Stopped billing");
     }
 
     function onDeleted(id: string) {
         setSelectedId(null);
-        setCustomers((cs) => (cs ?? []).filter((c) => c.id !== id));
-        setBills((bs) => bs.filter((b) => b.customer_id !== id));
+        removeCustomer(id);
         showToast("Customer deleted");
     }
 
     const selected = rows.find((r) => r.c.id === selectedId);
-    const loading = customers === null && !error;
     const empty = customers !== null && customers.length === 0;
 
     return (
-        <main className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
+        <main data-still={still} className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
             <header className="in flex items-baseline gap-2 lg:gap-3">
                 {/* "Households" and "Subscribers" are long: smaller on phones, so both buttons fit (the count is on the All chip too) */}
                 <h1 className={`${t.people.length > 8 ? "text-[27px]" : "text-[34px] max-[380px]:text-[27px]"} lg:text-[40px] font-bold tracking-[-1.6px]`}>{t.people}</h1>
                 {customers && customers.length > 0 && (
-                    <span className="max-[420px]:hidden text-[17px] font-semibold text-muted tabular-nums">{customers.length}</span>
+                    <span className="reveal max-[420px]:hidden text-[17px] font-semibold text-muted tabular-nums">{customers.length}</span>
                 )}
                 <div className="self-center ml-auto flex items-center gap-1.5 lg:gap-2">
                     <Link href="/customers/import" className="press h-10 pl-3 pr-3.5 lg:pl-3.5 lg:pr-4 rounded-full border border-line text-[14px] font-semibold flex items-center gap-1.5">
@@ -416,25 +387,40 @@ export default function CustomersPage() {
             {error && (
                 <div className="mt-6 flex flex-col items-start gap-3">
                     <p role="alert" className="text-[15px] font-medium text-late">{error}</p>
-                    <button onClick={() => { setError(""); load(); }} className="press h-11 px-5 rounded-full bg-ink text-white text-[15px] font-semibold cursor-pointer">
+                    <button onClick={reload} className="press h-11 px-5 rounded-full bg-ink text-white text-[15px] font-semibold cursor-pointer">
                         Try again
                     </button>
                 </div>
             )}
 
-            {loading && (
-                <div className="mt-6 flex flex-col gap-3" aria-label="Loading customers" role="status">
-                    {[0, 1, 2, 3, 4].map((i) => (
-                        <div key={i} className="pulse h-16 rounded-[22px] bg-mist" style={{ animationDelay: `${i * 120}ms` }} />
-                    ))}
-                </div>
-            )}
+            <Handoff
+                ready={!loading}
+                stagger
+                skeleton={
+                    <div className="mt-4">
+                        {/* search, chips and rows, where they'll be */}
+                        <div className="flex flex-col lg:flex-row-reverse lg:items-center gap-3">
+                            <div className="pulse h-12 lg:w-[220px] xl:w-[260px] lg:ml-auto rounded-full bg-mist" />
+                            <div className="flex gap-2">
+                                {["w-16", "w-20", "w-18"].map((w) => (
+                                    <div key={w} className={`pulse h-10 ${w} rounded-full bg-mist`} />
+                                ))}
+                            </div>
+                        </div>
+                        <div className="mt-4 lg:mt-5 flex flex-col gap-2">
+                            {[0, 1, 2, 3, 4].map((i) => (
+                                <div key={i} className="pulse h-16 rounded-[22px] bg-mist" style={{ animationDelay: `${i * 120}ms` }} />
+                            ))}
+                        </div>
+                    </div>
+                }
+            >
 
             {empty && <EmptyState />}
 
             {customers && customers.length > 0 && (
                 <>
-                    <div className="in mt-4 flex flex-col lg:flex-row-reverse lg:items-center gap-3" style={{ animationDelay: "20ms" }}>
+                    <div className="in mt-4 flex flex-col lg:flex-row-reverse lg:items-center gap-3" style={{ animationDelay: "0ms" }}>
                         <label className="relative lg:ml-auto lg:w-[220px] xl:w-[260px] shrink-0">
                             <span className="sr-only">Search customers</span>
                             <Search size={18} strokeWidth={1.9} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
@@ -461,7 +447,7 @@ export default function CustomersPage() {
                                         type="button"
                                         aria-pressed={on}
                                         onClick={() => setFilter(f.value)}
-                                        className={`press h-10 shrink-0 px-4 rounded-full border text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors duration-250 ease-ios ${tone}`}
+                                        className={`press h-10 shrink-0 px-4 rounded-full border text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors duration-200 ease-ios ${tone}`}
                                     >
                                         {f.value === "late" && (t.billing === "period" || t.billing === "advance") ? "Expired" : f.label}
                                         <span className={`tabular-nums ${on ? "opacity-70" : "text-muted"}`}>{counts[f.value]}</span>
@@ -480,7 +466,7 @@ export default function CustomersPage() {
 
                     {/* laptop: table */}
                     {wide && visible.length > 0 && (
-                        <div className="in mt-5 rounded-[28px] border border-line p-2" style={{ animationDelay: "40ms" }}>
+                        <div className="in mt-5 rounded-[28px] border border-line p-2" style={{ animationDelay: "70ms" }}>
                             <table className="w-full text-left border-separate border-spacing-0">
                                 <thead>
                                     <tr className="text-[13px] text-muted">
@@ -542,6 +528,7 @@ export default function CustomersPage() {
                     )}
                 </>
             )}
+            </Handoff>
 
             {selected && (
                 <CustomerSheet
@@ -553,7 +540,7 @@ export default function CustomersPage() {
                     onMarkPaid={markPaid}
                     onSaved={onSaved}
                     onStopped={onStopped}
-                    onReload={load}
+                    onReload={reload}
                     onReverse={reversePaid}
                     onConfirmClaim={onConfirmClaim}
                     onRejectClaim={onRejectClaim}

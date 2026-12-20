@@ -108,14 +108,14 @@ export default function SetupPage() {
             <span className="in size-13 rounded-full bg-mist flex items-center justify-center">
                 <Logo />
             </span>
-            <h1 className="in mt-8 text-[34px] lg:text-[40px] leading-[1.05] font-bold tracking-[-1.6px]" style={{ animationDelay: "20ms" }}>
+            <h1 className="in mt-8 text-[34px] lg:text-[40px] leading-[1.05] font-bold tracking-[-1.6px]" style={{ animationDelay: "70ms" }}>
                 Set up your business
             </h1>
-            <p className="in mt-2 text-[17px] text-muted" style={{ animationDelay: "30ms" }}>
+            <p className="in mt-2 text-[17px] text-muted" style={{ animationDelay: "140ms" }}>
                 {step === 2 ? "Last step. You can change all of this later in Settings." : "Takes a minute. You can change it later."}
             </p>
 
-            <form onSubmit={submit} noValidate className="in mt-8 flex flex-col gap-6" style={{ animationDelay: "50ms" }}>
+            <form onSubmit={submit} noValidate className="in mt-8 flex flex-col gap-6" style={{ animationDelay: "210ms" }}>
                 {step === 1 && (
                     <>
                 <label className="flex flex-col gap-1.5">
@@ -140,7 +140,7 @@ export default function SetupPage() {
                                     type="button"
                                     aria-pressed={on}
                                     onClick={() => pickType(t.value)}
-                                    className={`press h-11 px-4 rounded-full text-[15px] font-semibold cursor-pointer transition-colors duration-250 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`}
+                                    className={`press h-11 px-4 rounded-full text-[15px] font-semibold cursor-pointer transition-colors duration-200 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`}
                                 >
                                     {t.label}
                                 </button>

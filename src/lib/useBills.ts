@@ -1,7 +1,9 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { putStored, readStored } from "./store";
+import { useStored } from "./useStored";
 import { supabase } from "./supabase";
-import { useBusiness } from "./business";
+import { useBusiness, type Business } from "./business";
 import { logActivity } from "./activity";
 import { BILLS_EVENT, useLive } from "./live";
 import { syncPaidUntil } from "./billing";
@@ -21,43 +23,108 @@ import {
     type Extra,
 } from "./bills";
 
+const MONTHS = 6;
+const NO_BILLS: Bill[] = [];
+
+// changes made on screen, and how many are being saved: what a refresh read before them is out of date
+let edits = 0;
+let saving = 0;
+const refreshing = new Map<string, { business: Business; again: boolean; job: Promise<void> }>();
+
+async function fetchBills(business: Business) {
+    const current = monthStart();
+    await ensureMonthBills(business);
+    const [c, b] = await Promise.all([
+        // stopped customers too, so their old bills still have a name
+        supabase.from("customers").select("*").eq("business_id", business.id).order("name"),
+        supabase
+            .from("bills")
+            .select("*")
+            .eq("business_id", business.id)
+            .gte("month", addMonths(current, -(MONTHS - 1)))
+            // ISP bills for next month are made a few days early
+            .lte("month", addMonths(current, 1)),
+    ]);
+    if (c.error) throw c.error;
+    if (b.error) throw b.error;
+    return { customers: c.data as Customer[], bills: b.data as Bill[] };
+}
+
 /**
- * Bills of the last `months` months (this month included) and every customer of the business,
- * for Home and Bills. Makes this month's bills first. Changes are applied here straight away
- * and rolled back if the server says no.
+ * Loads the customers and bills every page shares. Asked again while it's loading, it loads once more, so whatever
+ * was just saved is in. It never puts an older answer over a change the owner made meanwhile: it asks again instead.
  */
-export function useBills(months = 6) {
+export function refreshBills(business: Business): Promise<void> {
+    const busy = refreshing.get(business.id);
+    if (busy) {
+        busy.business = business;
+        busy.again = true;
+        return busy.job;
+    }
+    const mine = { business, again: false, job: Promise.resolve() };
+    mine.job = (async () => {
+        try {
+            do {
+                mine.again = false;
+                while (saving) await new Promise((r) => setTimeout(r, 80));
+                const before = edits;
+                const got = await fetchBills(mine.business);
+                if (edits !== before || saving) {
+                    mine.again = true;
+                    continue;
+                }
+                putStored(business.id, "customers", got.customers);
+                putStored(business.id, "bills", got.bills);
+            } while (mine.again);
+        } finally {
+            refreshing.delete(business.id);
+        }
+    })();
+    refreshing.set(business.id, mine);
+    return mine.job;
+}
+
+/** A change made on a page with its own list (To verify): Home, Customers and Bills show it too. */
+export function patchStoredBill(businessId: string, id: string, patch: Partial<Bill>) {
+    edits++;
+    const bills = readStored<Bill[]>(businessId, "bills");
+    if (bills) putStored(businessId, "bills", bills.map((b) => (b.id === id ? { ...b, ...patch } : b)));
+}
+
+export function patchStoredCustomer(c: Customer) {
+    edits++;
+    const customers = readStored<Customer[] | null>(c.business_id, "customers");
+    if (customers) putStored(c.business_id, "customers", customers.map((x) => (x.id === c.id ? c : x)));
+}
+
+/**
+ * Bills of the last six months (this one included) and every customer of the business, for Home, Customers and
+ * Bills: one copy for all three, shown at once when a page opens again and refreshed behind it. Makes this month's
+ * bills first. Changes are applied here straight away and rolled back if the server says no.
+ */
+export function useBills() {
     const { business } = useBusiness();
     const current = monthStart();
-    const [customers, setCustomers] = useState<Customer[] | null>(null);
-    const [bills, setBills] = useState<Bill[]>([]);
+    const [customers, setCustomers] = useStored<Customer[] | null>("customers", null);
+    const [bills, setBills] = useStored<Bill[]>("bills", NO_BILLS);
     const [error, setError] = useState("");
     const { version } = useLive();
 
     const load = useCallback(async () => {
         if (!business) return;
         try {
-            await ensureMonthBills(business);
-            const [c, b] = await Promise.all([
-                // stopped customers too, so their old bills still have a name
-                supabase.from("customers").select("*").eq("business_id", business.id).order("name"),
-                supabase
-                    .from("bills")
-                    .select("*")
-                    .eq("business_id", business.id)
-                    .gte("month", addMonths(current, -(months - 1)))
-                    // ISP bills for next month are made a few days early
-                    .lte("month", addMonths(current, 1)),
-            ]);
-            if (c.error) throw c.error;
-            if (b.error) throw b.error;
+            await refreshBills(business);
             setError("");
-            setCustomers(c.data as Customer[]);
-            setBills(b.data as Bill[]);
         } catch {
             setError("Couldn't load your bills. Check your internet and try again.");
         }
-    }, [business, current, months]);
+    }, [business]);
+
+    /** Try again: back to the loading shapes meanwhile */
+    const reload = useCallback(() => {
+        setError("");
+        return load();
+    }, [load]);
 
     useEffect(() => {
         // fetch on mount; load only sets state after the network calls return
@@ -68,18 +135,21 @@ export function useBills(months = 6) {
     const customerById = useMemo(() => new Map((customers ?? []).map((c) => [c.id, c])), [customers]);
 
     const patchBill = useCallback((id: string, patch: Partial<Bill>) => {
+        edits++;
         setBills((bs) => bs.map((b) => (b.id === id ? { ...b, ...patch } : b)));
-    }, []);
+    }, [setBills]);
 
     const patchCustomer = useCallback((c: Customer) => {
-        setCustomers((cs) => (cs ?? []).map((x) => (x.id === c.id ? c : x)));
-    }, []);
+        edits++;
+        setCustomers((cs) => cs && cs.map((x) => (x.id === c.id ? c : x)));
+    }, [setCustomers]);
 
     /** Drops a deleted customer and their bills. */
     const removeCustomer = useCallback((id: string) => {
-        setCustomers((cs) => (cs ?? []).filter((c) => c.id !== id));
+        edits++;
+        setCustomers((cs) => cs && cs.filter((c) => c.id !== id));
         setBills((bs) => bs.filter((b) => b.customer_id !== id));
-    }, []);
+    }, [setBills, setCustomers]);
 
     const actions = useBillActions(patchBill, (b) => customerById.get(b.customer_id), patchCustomer);
 
@@ -91,7 +161,9 @@ export function useBills(months = 6) {
         bills,
         error,
         loading: customers === null && !error,
-        reload: load,
+        /** nothing to show yet: numbers stay grey shapes, also when loading failed */
+        waiting: customers === null,
+        reload,
         patchBill,
         patchCustomer,
         removeCustomer,
@@ -139,7 +211,11 @@ export function useBillActions(
     const once = useCallback((key: string, work: () => Promise<boolean>) => {
         const busy = running.current.get(key);
         if (busy) return busy;
-        const job = work().finally(() => running.current.delete(key));
+        saving++;
+        const job = work().finally(() => {
+            saving--;
+            running.current.delete(key);
+        });
         running.current.set(key, job);
         return job;
     }, []);

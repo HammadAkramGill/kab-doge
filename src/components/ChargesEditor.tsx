@@ -80,7 +80,7 @@ export default function ChargesEditor({ extras, onChange }: { extras: Extra[]; o
             {!extras.length && !open && <p className="mt-1 text-[14px] text-muted">Add a late fee, installation or admission fee to this bill.</p>}
 
             {open && (
-                <form onSubmit={add} noValidate className="in mt-3 flex flex-col gap-2.5">
+                <form onSubmit={add} noValidate className="pop mt-3 flex flex-col gap-2.5">
                     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Common charges">
                         {presets.map((p) => (
                             <button
@@ -88,7 +88,7 @@ export default function ChargesEditor({ extras, onChange }: { extras: Extra[]; o
                                 type="button"
                                 aria-pressed={label === p}
                                 onClick={() => setLabel(p)}
-                                className={`press h-9 px-3.5 rounded-full text-[13px] font-semibold cursor-pointer transition-colors duration-250 ease-ios ${label === p ? "bg-ink text-white" : "bg-mist text-ink"}`}
+                                className={`press h-9 px-3.5 rounded-full text-[13px] font-semibold cursor-pointer transition-colors duration-200 ease-ios ${label === p ? "bg-ink text-white" : "bg-mist text-ink"}`}
                             >
                                 {p}
                             </button>

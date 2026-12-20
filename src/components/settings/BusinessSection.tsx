@@ -78,7 +78,7 @@ export default function BusinessSection({ business, toast }: { business: Busines
                                     type="button"
                                     aria-pressed={on}
                                     onClick={() => set("type", t.value)}
-                                    className={`press h-11 px-4 rounded-full text-[15px] font-semibold cursor-pointer transition-colors duration-250 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`}
+                                    className={`press h-11 px-4 rounded-full text-[15px] font-semibold cursor-pointer transition-colors duration-200 ease-ios ${on ? "bg-ink text-white" : "bg-mist text-ink"}`}
                                 >
                                     {t.label}
                                 </button>

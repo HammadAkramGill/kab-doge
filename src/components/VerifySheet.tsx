@@ -56,11 +56,11 @@ export default function VerifySheet({ items: initial, billById, onConfirm, onRej
                         </button>
                     </div>
                 ) : (
-                    <div key={bill.id} className="in">
+                    <div key={bill.id} className="pop">
                         {/* progress */}
                         <div className="flex gap-1" aria-hidden>
                             {items.map((it, i) => (
-                                <span key={it.bill.id} className={`h-1 flex-1 rounded-full transition-colors duration-250 ease-ios ${i <= index ? "bg-ink" : "bg-mist"}`} />
+                                <span key={it.bill.id} className={`h-1 flex-1 rounded-full transition-colors duration-200 ease-ios ${i <= index ? "bg-ink" : "bg-mist"}`} />
                             ))}
                         </div>
 

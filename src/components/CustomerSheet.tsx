@@ -9,7 +9,7 @@ import ClaimCard from "./ClaimCard";
 import { logActivity } from "@/lib/activity";
 import { useAdding } from "@/lib/adding";
 import { useFocusTrap } from "@/lib/useFocusTrap";
-import { SHEET_MS, useSheetMotion } from "@/lib/useSheetMotion";
+import { SHEET_MS, sheetPace, useSheetMotion } from "@/lib/useSheetMotion";
 import StartBillingChoice, { billFrom, type StartChoice } from "./StartBillingChoice";
 import { avatarTone } from "@/lib/status";
 import { formatPhone, telLink, waLink } from "@/lib/phone";
@@ -149,7 +149,7 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
             <div
                 aria-hidden
                 onClick={close}
-                className={`fixed inset-0 z-[60] bg-black/30 transition-opacity duration-250 ease-ios ${shown ? "opacity-100" : "opacity-0"}`}
+                className={`fixed inset-0 z-[60] bg-black/30 transition-opacity ${sheetPace(shown)} ${shown ? "opacity-100" : "opacity-0"}`}
             />
             <div
                 ref={box}
@@ -157,7 +157,7 @@ export default function CustomerSheet({ customer, bill, dueDay, onClose, onMarkP
                 aria-modal="true"
                 aria-labelledby="sheet-name"
                 tabIndex={-1}
-                className={`outline-none fixed z-[60] inset-x-0 bottom-0 max-h-[90dvh] lg:inset-x-auto lg:right-0 lg:top-0 lg:max-h-none lg:w-[420px] flex flex-col rounded-t-[30px] lg:rounded-none lg:rounded-l-[30px] bg-white lg:shadow-[0_-20px_50px_-20px_rgba(0,0,0,.35)] transition-[translate,transform] duration-250 ease-ios ${shown ? "translate-y-0 lg:translate-x-0" : "translate-y-full lg:translate-y-0 lg:translate-x-full"}`}
+                className={`outline-none fixed z-[60] inset-x-0 bottom-0 max-h-[90dvh] lg:inset-x-auto lg:right-0 lg:top-0 lg:max-h-none lg:w-[420px] flex flex-col rounded-t-[30px] lg:rounded-none lg:rounded-l-[30px] bg-white lg:shadow-[0_-20px_50px_-20px_rgba(0,0,0,.35)] transition-[translate,transform] ${sheetPace(shown)} ${shown ? "translate-y-0 lg:translate-x-0" : "translate-y-full lg:translate-y-0 lg:translate-x-full"}`}
             >
                 {/* handle (phone) */}
                 <div

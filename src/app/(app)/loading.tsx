@@ -3,7 +3,7 @@ import { Bone } from "@/components/Skeleton";
 /** Any owner screen while it opens: heading, a card and rows (the tab bar and sidebar are already there). */
 export default function Loading() {
     return (
-        <main role="status" aria-label="Loading" className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
+        <main role="status" aria-label="Loading" className="opening px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
             <Bone className="h-10 w-44 rounded-[14px]" />
             <Bone className="mt-6 h-44 rounded-[28px]" />
             <div className="mt-5 flex flex-col gap-3">

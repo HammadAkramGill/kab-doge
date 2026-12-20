@@ -1,5 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Handoff from "@/components/Handoff";
+import { useEntrance } from "@/lib/useEntrance";
+import { useStored } from "@/lib/useStored";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, ChevronLeft } from "lucide-react";
@@ -24,8 +27,9 @@ export default function NotificationsPage() {
     const router = useRouter();
     const { business } = useBusiness();
     const { latest, unread, markRead, markAllRead, readNow } = useLive();
-    const [rows, setRows] = useState<Activity[] | null>(null);
-    const [more, setMore] = useState(true);
+    const [rows, setRows] = useStored<Activity[] | null>("activity", null);
+    const [more, setMore] = useStored("activity-more", true);
+    const still = useEntrance("notifications", rows !== null);
     const [error, setError] = useState("");
     const busy = useRef(false);
     const end = useRef<HTMLDivElement>(null);
@@ -51,13 +55,33 @@ export default function NotificationsPage() {
         } finally {
             busy.current = false;
         }
-    }, [business, rows]);
+    }, [business, rows, setRows, setMore]);
 
     // first page
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the fetch returns
         if (rows === null) loadMore();
     }, [rows, loadMore]);
+
+    // seen before: shown at once, and the newest ones are fetched behind it
+    const opened = useRef(rows !== null);
+    useEffect(() => {
+        if (!business || !opened.current) return;
+        supabase
+            .from("activity")
+            .select("*")
+            .eq("business_id", business.id)
+            .order("created_at", { ascending: false })
+            .limit(PAGE)
+            .then(({ data }) => {
+                const fresh = data as Activity[] | null;
+                if (!fresh?.length) return;
+                const last = fresh[fresh.length - 1].created_at;
+                // no gap between the two: keep the older ones already loaded
+                setRows((old) => (old?.some((a) => a.id === fresh[fresh.length - 1].id) ? [...fresh, ...old.filter((a) => a.created_at < last)] : fresh));
+                setMore((m) => m || fresh.length === PAGE);
+            });
+    }, [business, setRows, setMore]);
 
     // the next 20 when the end of the list comes into view
     useEffect(() => {
@@ -86,7 +110,7 @@ export default function NotificationsPage() {
     }, [all, now]);
 
     return (
-        <main className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10 lg:max-w-2xl">
+        <main data-still={still} className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10 lg:max-w-2xl">
             {/* phone: back and Mark all on top, the title below; laptop: one line */}
             <header className="in flex flex-wrap items-center gap-x-3 gap-y-3">
                 <Link href="/home" aria-label="Back to Home" className="press lg:hidden size-11 shrink-0 rounded-full bg-mist flex items-center justify-center">
@@ -107,14 +131,17 @@ export default function NotificationsPage() {
                 </div>
             )}
 
-            {rows === null && !error && (
-                <div className="mt-6 flex flex-col gap-2" aria-hidden>
-                    {[0, 1, 2, 3, 4].map((i) => (
-                        <span key={i} className="pulse h-16 rounded-2xl bg-mist" style={{ animationDelay: `${i * 100}ms` }} />
-                    ))}
-                </div>
-            )}
-
+            <Handoff
+                ready={rows !== null || !!error}
+                stagger
+                skeleton={
+                    <div className="mt-6 flex flex-col gap-2">
+                        {[0, 1, 2, 3, 4].map((i) => (
+                            <span key={i} className="pulse h-16 rounded-2xl bg-mist" style={{ animationDelay: `${i * 120}ms` }} />
+                        ))}
+                    </div>
+                }
+            >
             {rows !== null && all.length === 0 && (
                 <div className="in mt-14 flex flex-col items-center text-center">
                     <span className="size-20 rounded-[28px] bg-mist flex items-center justify-center">
@@ -126,7 +153,7 @@ export default function NotificationsPage() {
             )}
 
             {groups.map((g, gi) => (
-                <section key={g.title} className="in mt-6" style={{ animationDelay: `${Math.min(20 + gi * 20, 100)}ms` }}>
+                <section key={g.title} className="in mt-6" style={{ animationDelay: `${70 + gi * 70}ms` }}>
                     <h2 className="text-[13px] font-semibold text-muted">{g.title}</h2>
                     <div className="mt-1">
                         {g.items.map((a, i) => (
@@ -146,6 +173,8 @@ export default function NotificationsPage() {
                     </div>
                 </section>
             ))}
+
+            </Handoff>
 
             <div ref={end} className="h-10" aria-hidden />
             {rows !== null && more && !error && all.length > 0 && <p className="text-center text-[13px] text-muted pulse">Loading more…</p>}

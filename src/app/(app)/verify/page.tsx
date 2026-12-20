@@ -9,7 +9,10 @@ import VerifySheet from "@/components/VerifySheet";
 import { supabase } from "@/lib/supabase";
 import { useBusiness } from "@/lib/business";
 import { useLive } from "@/lib/live";
-import { useBillActions } from "@/lib/useBills";
+import Handoff from "@/components/Handoff";
+import { patchStoredBill, patchStoredCustomer, useBillActions } from "@/lib/useBills";
+import { useEntrance } from "@/lib/useEntrance";
+import { useStored } from "@/lib/useStored";
 import { useToast } from "@/lib/useToast";
 import { receiptAction, rejectedAction } from "@/lib/wa-actions";
 import { formatRs, hasOpenClaim, initials, monthLabel, paidViaLabel, timeAgo, type Bill, type Customer } from "@/lib/bills";
@@ -20,7 +23,7 @@ type Item = { bill: Bill; customer: Customer };
 function useClaims() {
     const { business } = useBusiness();
     const { version } = useLive();
-    const [items, setItems] = useState<Item[] | null>(null);
+    const [items, setItems] = useStored<Item[] | null>("claims", null);
     const [error, setError] = useState("");
 
     const load = useCallback(async () => {
@@ -45,7 +48,7 @@ function useClaims() {
         } catch {
             setError("Couldn't load payments to verify. Check your internet and try again.");
         }
-    }, [business]);
+    }, [business, setItems]);
 
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the fetch returns
@@ -54,7 +57,8 @@ function useClaims() {
 
     const patchBill = useCallback((id: string, patch: Partial<Bill>) => {
         setItems((xs) => (xs ?? []).map((x) => (x.bill.id === id ? { ...x, bill: { ...x.bill, ...patch } } : x)));
-    }, []);
+        if (business) patchStoredBill(business.id, id, patch);
+    }, [business, setItems]);
 
     return { items, error, reload: load, patchBill };
 }
@@ -89,7 +93,8 @@ export default function VerifyPage() {
     const { toast, show, clear } = useToast();
     const { business } = useBusiness();
     const customerOf = useCallback((b: Bill) => items?.find((x) => x.bill.id === b.id)?.customer, [items]);
-    const { confirmClaim, rejectClaim, restore, collected } = useBillActions(patchBill, customerOf);
+    const { confirmClaim, rejectClaim, restore, collected } = useBillActions(patchBill, customerOf, patchStoredCustomer);
+    const still = useEntrance("verify", items !== null);
 
     // answered claims leave the list; Undo brings them back
     const open = useMemo(() => (items ?? []).filter((x) => hasOpenClaim(x.bill)), [items]);
@@ -120,14 +125,14 @@ export default function VerifyPage() {
     }
 
     return (
-        <main className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
+        <main data-still={still} className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
             <header className="in flex items-baseline gap-3">
                 <h1 className="text-[34px] lg:text-[40px] font-bold tracking-[-1.6px]">To verify</h1>
                 {open.length > 0 && (
                     <span className="h-8 px-3 rounded-full bg-sky text-[15px] font-bold tabular-nums flex items-center self-center">{open.length}</span>
                 )}
             </header>
-            <p className="in mt-1 text-[15px] text-muted" style={{ animationDelay: "10ms" }}>
+            <p className="in mt-1 text-[15px] text-muted" style={{ animationDelay: "70ms" }}>
                 Parents who say they&apos;ve paid. Check your account, then confirm.
             </p>
 
@@ -138,13 +143,17 @@ export default function VerifyPage() {
                 </div>
             )}
 
-            {items === null && !error && (
-                <div className="mt-6 flex flex-col gap-3" aria-hidden>
-                    {[0, 1, 2].map((i) => (
-                        <span key={i} className="pulse h-[88px] rounded-[24px] bg-mist" />
-                    ))}
-                </div>
-            )}
+            <Handoff
+                ready={items !== null || !!error}
+                stagger
+                skeleton={
+                    <div className="mt-6 flex flex-col gap-2.5 lg:max-w-[360px]">
+                        {[0, 1, 2].map((i) => (
+                            <span key={i} className="pulse h-[88px] rounded-[24px] bg-mist" style={{ animationDelay: `${i * 120}ms` }} />
+                        ))}
+                    </div>
+                }
+            >
 
             {items !== null && open.length === 0 && (
                 <div className="in mt-10 lg:mt-16 flex flex-col items-center text-center">
@@ -165,7 +174,7 @@ export default function VerifyPage() {
                         {open.map((x, i) => {
                             const on = selected?.bill.id === x.bill.id;
                             return (
-                                <li key={x.bill.id} className="in" style={{ animationDelay: `${Math.min(30 + i * 15, 150)}ms` }}>
+                                <li key={x.bill.id} className="in" style={{ animationDelay: `${Math.min(70 + i * 70, 560)}ms` }}>
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -174,7 +183,7 @@ export default function VerifyPage() {
                                             if (!window.matchMedia("(min-width: 1024px)").matches) setSheetAt(i);
                                         }}
                                         aria-current={on ? "true" : undefined}
-                                        className={`well w-full rounded-[24px] p-3 flex items-center gap-3 text-left cursor-pointer transition-colors duration-250 ease-ios ${on ? "lg:bg-sky" : "bg-mist"} max-lg:bg-sky`}
+                                        className={`well w-full rounded-[24px] p-3 flex items-center gap-3 text-left cursor-pointer transition-colors duration-200 ease-ios ${on ? "lg:bg-sky" : "bg-mist"} max-lg:bg-sky`}
                                     >
                                         <Thumb bill={x.bill} />
                                         <span className="flex-1 min-w-0">
@@ -195,7 +204,7 @@ export default function VerifyPage() {
 
                     {/* laptop: the chosen claim, large */}
                     {selected && (
-                        <section key={selected.bill.id} className="in hidden lg:block sticky top-10 rounded-[30px] border border-line bg-white p-6">
+                        <section key={selected.bill.id} className="pop hidden lg:block sticky top-10 rounded-[30px] border border-line bg-white p-6">
                             <div className="flex items-center gap-3">
                                 <span className="size-12 shrink-0 rounded-full bg-sky flex items-center justify-center text-[14px] font-semibold">{initials(selected.customer.name)}</span>
                                 <span className="flex-1 min-w-0">
@@ -217,6 +226,7 @@ export default function VerifyPage() {
                     )}
                 </div>
             )}
+            </Handoff>
 
             {sheetAt !== null && (
                 <VerifySheet

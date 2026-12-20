@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { useStored } from "./useStored";
 import { supabase } from "./supabase";
 import { useBusiness } from "./business";
 import type { PlanPreset } from "./business-types";
@@ -26,7 +27,7 @@ export function periodLabel(months: number) {
 /** The business's plans, in their order, active first. */
 export function usePlans() {
     const { business } = useBusiness();
-    const [plans, setPlans] = useState<Plan[] | null>(null);
+    const [plans, setPlans] = useStored<Plan[] | null>("plans", null);
     const [error, setError] = useState("");
 
     const load = useCallback(async () => {
@@ -35,7 +36,7 @@ export function usePlans() {
         if (error) return setError("Couldn't load your plans. Check your internet.");
         setError("");
         setPlans(data as Plan[]);
-    }, [business]);
+    }, [business, setPlans]);
 
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the fetch returns

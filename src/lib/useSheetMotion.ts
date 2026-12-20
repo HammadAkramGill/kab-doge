@@ -1,8 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** How long sheets take to open and close. */
-export const SHEET_MS = 250;
+/** How long a sheet takes to slide away; it opens in 340 ms (see sheetPace). */
+export const SHEET_MS = 260;
+
+/** Transition classes for a sheet and its backdrop: calm in, a little quicker out. */
+export const sheetPace = (visible: boolean) => `${visible ? "duration-340" : "duration-260"} ease-ios`;
 
 /**
  * What every sheet does: slides in, slides away before onClose, closes on Escape, stops the page behind from

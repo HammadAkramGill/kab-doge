@@ -31,7 +31,7 @@ export default function CollectForm({
     const amount = Number(text);
     const valid = Number.isInteger(amount) && amount > 0 && amount <= 10_000_000;
     const chipOff = tone === "white" ? "bg-white text-ink" : "bg-mist text-ink";
-    const chip = (on: boolean) => `press h-10 px-3 rounded-full text-[13px] font-semibold cursor-pointer transition-colors duration-250 ease-ios ${on ? "bg-ink text-white" : chipOff}`;
+    const chip = (on: boolean) => `press h-10 px-3 rounded-full text-[13px] font-semibold cursor-pointer transition-colors duration-200 ease-ios ${on ? "bg-ink text-white" : chipOff}`;
 
     async function submit(e: React.FormEvent) {
         e.preventDefault();

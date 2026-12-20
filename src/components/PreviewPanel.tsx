@@ -39,7 +39,7 @@ export function HeroCard() {
                                     <div className={`flex-1 w-full flex items-end ${now ? "rounded-[10px] border-[1.5px] border-dashed border-[#4A4A48]" : ""}`}>
                                         <div
                                             className={`grow-bar w-full rounded-[9px] ${now ? "bg-[#4ADE80]" : "bg-[#2E2E2C]"}`}
-                                            style={{ height: `${(v / 90) * 100}%`, animationDelay: `${120 + i * 20}ms` }}
+                                            style={{ height: `${(v / 90) * 100}%`, animationDelay: `${240 + i * 60}ms` }}
                                         />
                                     </div>
                                     <span className={`text-[11px] font-semibold ${now ? "text-white" : "text-[#8A8A86]"}`}>{months[i]}</span>

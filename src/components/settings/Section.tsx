@@ -16,7 +16,7 @@ export const field = "h-13 w-full rounded-[16px] bg-mist px-4 text-base outline-
 /** Cancel + Save, shown only when something changed. */
 export function SaveBar({ busy, onCancel, label = "Save" }: { busy: boolean; onCancel: () => void; label?: string }) {
     return (
-        <div className="in mt-5 flex gap-2">
+        <div className="pop mt-5 flex gap-2">
             <button type="button" onClick={onCancel} className="press h-12 flex-1 lg:flex-none lg:px-6 rounded-full bg-mist text-[15px] font-semibold cursor-pointer">
                 Cancel
             </button>

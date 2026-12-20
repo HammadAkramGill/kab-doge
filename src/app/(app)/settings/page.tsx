@@ -12,6 +12,7 @@ import { typeConfig } from "@/lib/business-types";
 import { LegalLinks, MadeBy } from "@/components/LegalLinks";
 import Toast from "@/components/Toast";
 import { useBusiness } from "@/lib/business";
+import { useEntrance } from "@/lib/useEntrance";
 import { useToast } from "@/lib/useToast";
 import { useWide } from "@/lib/useWide";
 
@@ -32,6 +33,7 @@ function sectionsFor(type: string | null) {
 export default function SettingsPage() {
     const { user, business } = useBusiness();
     const { toast, show, clear } = useToast();
+    const still = useEntrance("settings");
     const sections = sectionsFor(business?.type ?? null);
     const [active, setActive] = useState("business");
 
@@ -139,7 +141,7 @@ export default function SettingsPage() {
     if (!business) return null;
 
     return (
-        <main className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
+        <main data-still={still} className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
             <header className="in">
                 <h1 className="text-[34px] lg:text-[40px] font-bold tracking-[-1.6px]">Settings</h1>
                 <p className="text-[15px] text-muted truncate">{business.name}</p>
@@ -153,7 +155,7 @@ export default function SettingsPage() {
                             href={`#${s.id}`}
                             onClick={(e) => jumpTo(e, s.id)}
                             aria-current={active === s.id ? "true" : undefined}
-                            className={`side-link relative isolate h-11 px-4 rounded-full text-[15px] font-semibold flex items-center transition-colors duration-250 ease-ios ${active === s.id ? "bg-ink text-white" : "text-muted hover:text-ink"}`}
+                            className={`side-link relative isolate h-11 px-4 rounded-full text-[15px] font-semibold flex items-center transition-colors duration-200 ease-ios ${active === s.id ? "bg-ink text-white" : "text-muted hover:text-ink"}`}
                         >
                             {active !== s.id && <span aria-hidden className="side-hover absolute inset-0 -z-10 rounded-full bg-mist" />}
                             {s.label}
@@ -161,7 +163,7 @@ export default function SettingsPage() {
                     ))}
                 </nav>
 
-                <div ref={content} className="in flex flex-col gap-4 lg:gap-6 min-w-0" style={{ animationDelay: "20ms" }}>
+                <div ref={content} className="in flex flex-col gap-4 lg:gap-6 min-w-0" style={{ animationDelay: "70ms" }}>
                     <BusinessSection business={business} toast={show} />
                     <TypeSection key={business.type ?? ""} business={business} toast={show} />
                     <VacationsSection key={`v-${business.type ?? ""}`} business={business} toast={show} />

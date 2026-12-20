@@ -57,7 +57,7 @@ export default function PickSheet({ mode, items, business, onClose, onPay, onSha
         <Sheet title={title} subtitle={subtitle} onClose={onClose}>
             {(close) =>
                 picked ? (
-                    <div className="in">
+                    <div className="pop">
                         <button onClick={() => setPicked(null)} className="press -ml-1 h-9 pr-3 rounded-full text-[14px] font-semibold text-muted flex items-center gap-1 cursor-pointer">
                             <ChevronLeft size={18} /> Everyone
                         </button>

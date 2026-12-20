@@ -98,7 +98,7 @@ export default memo(function CollectionsReport({
                         <span className="text-[14px] font-bold tabular-nums">{share}%</span>
                     </div>
                     <span className="mt-3 block h-3 rounded-full bg-white overflow-hidden" aria-hidden>
-                        <span className="block h-full rounded-full bg-[#34C76F] transition-transform duration-250 ease-ios" style={{ transform: `translateX(${share - 100}%)` }} />
+                        <span className="block h-full rounded-full bg-[#34C76F] transition-transform duration-500 ease-ios" style={{ transform: `translateX(${share - 100}%)` }} />
                     </span>
                     <dl className="mt-4 grid grid-cols-3 gap-2 text-[13px]">
                         <div>
@@ -126,7 +126,7 @@ export default memo(function CollectionsReport({
                                     type="button"
                                     aria-pressed={view === v.value}
                                     onClick={() => setView(v.value)}
-                                    className={`press h-9 px-3.5 rounded-full text-[13px] font-semibold cursor-pointer transition-colors duration-250 ease-ios ${view === v.value ? "bg-ink text-white" : "bg-mist text-ink"}`}
+                                    className={`press h-9 px-3.5 rounded-full text-[13px] font-semibold cursor-pointer transition-colors duration-200 ease-ios ${view === v.value ? "bg-ink text-white" : "bg-mist text-ink"}`}
                                 >
                                     {v.label}
                                 </button>
@@ -148,7 +148,7 @@ export default memo(function CollectionsReport({
                                         </span>
                                     </div>
                                     <span className="mt-1 block h-2 rounded-full bg-mist overflow-hidden" aria-hidden>
-                                        <span className="block h-full rounded-full bg-ink transition-transform duration-250 ease-ios" style={{ transform: `translateX(${Math.round((sum / top) * 100) - 100}%)` }} />
+                                        <span className="block h-full rounded-full bg-ink transition-transform duration-500 ease-ios" style={{ transform: `translateX(${Math.round((sum / top) * 100) - 100}%)` }} />
                                     </span>
                                 </li>
                             ))}

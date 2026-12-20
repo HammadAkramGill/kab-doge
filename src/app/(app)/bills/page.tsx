@@ -12,7 +12,10 @@ import StatusPill from "@/components/StatusPill";
 import ReminderRun, { type ReminderItem } from "@/components/ReminderRun";
 import Toast from "@/components/Toast";
 import { supabase } from "@/lib/supabase";
+import Handoff from "@/components/Handoff";
 import { useBills } from "@/lib/useBills";
+import { useEntrance } from "@/lib/useEntrance";
+import { useStored } from "@/lib/useStored";
 import { leftToPay, paidSoFar, type Payment } from "@/lib/payments";
 import { useType } from "@/lib/useType";
 import { useGradual } from "@/lib/useGradual";
@@ -27,6 +30,8 @@ import { addedSince, billBadge, formatRs, isSettled, hasOpenClaim, initials, pai
 
 type Filter = "all" | Kind;
 type Row = { bill: Bill; customer: Customer; kind: Kind; label: string };
+
+const NO_METHODS: BillMethod[] = [];
 
 const filters: { value: Filter; label: string }[] = [
     { value: "all", label: "All" },
@@ -54,7 +59,7 @@ type PhoneRowProps = { r: Row; i: number; now: Date; onOpen: (billId: string) =>
 const PhoneRow = memo(
     function PhoneRow({ r, i, now, onOpen }: PhoneRowProps) {
         return (
-            <li className={`list-row ${i < 8 ? "in" : ""}`} style={i < 8 ? { animationDelay: `${i * 10}ms` } : undefined}>
+            <li className={`list-row ${i < 8 ? "in" : ""}`} style={i < 8 ? { animationDelay: `${140 + i * 60}ms` } : undefined}>
                 <button
                     type="button"
                     onClick={() => onOpen(r.bill.id)}
@@ -93,7 +98,8 @@ export default function BillsPage() {
     const t = useType();
     const { plans } = usePlans();
     const plansType = t.billing === "period" || t.billing === "advance";
-    const { business, current, customerById, bills, error, loading, reload, patchBill, markPaid, restore, reversePaid, confirmClaim, rejectClaim, setExtras, collected } = useBills(6);
+    const { business, current, customerById, bills, error, loading, waiting, reload, patchBill, markPaid, restore, reversePaid, confirmClaim, rejectClaim, setExtras, collected } = useBills();
+    const still = useEntrance("bills", !waiting);
     const [month, setMonth] = useState(current);
     const [filter, setFilter] = useState<Filter>("all");
     const [query, setQuery] = useState("");
@@ -102,7 +108,7 @@ export default function BillsPage() {
     const wide = useWide();
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [run, setRun] = useState<{ title: string; items: ReminderItem[] } | null>(null);
-    const [methods, setMethods] = useState<BillMethod[]>([]);
+    const [methods, setMethods] = useStored<BillMethod[]>("bill-methods", NO_METHODS);
     const [now] = useState(() => new Date());
     const { toast, show, clear } = useToast();
     const dueDay = business?.due_day ?? 5;
@@ -121,7 +127,7 @@ export default function BillsPage() {
         return () => {
             live = false;
         };
-    }, [business]);
+    }, [business, setMethods]);
 
     const rows: Row[] = useMemo(
         () =>
@@ -151,7 +157,7 @@ export default function BillsPage() {
     }, [rows]);
 
     const monthBills = useMemo(() => rows.map((r) => r.bill), [rows]);
-    const money = useMonthPayments(monthBills);
+    const money = useMonthPayments(monthBills, month);
     const customerOf = useCallback((b: Bill) => customerById.get(b.customer_id), [customerById]);
 
     const visible = useMemo(() => {
@@ -219,7 +225,7 @@ export default function BillsPage() {
     const selected = rows.find((r) => r.bill.id === selectedId);
 
     return (
-        <main className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
+        <main data-still={still} className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
             <header className="in flex items-center gap-x-3 gap-y-2 flex-wrap">
                 <h1 className="text-[34px] lg:text-[40px] font-bold tracking-[-1.6px]">Bills</h1>
                 <div className="order-3 basis-full lg:order-none lg:basis-auto">
@@ -246,7 +252,7 @@ export default function BillsPage() {
             )}
 
             {/* summary strip */}
-            <div className="in mt-4 grid grid-cols-3 gap-2 lg:gap-4" style={{ animationDelay: "20ms" }}>
+            <div className="in mt-4 grid grid-cols-3 gap-2 lg:gap-4" style={{ animationDelay: "70ms" }}>
                 {(
                     [
                         { key: "paid", label: "Collected", bg: "bg-mint", text: "text-paid" },
@@ -262,17 +268,22 @@ export default function BillsPage() {
                         className={`press well rounded-[22px] lg:rounded-[26px] ${t.bg} p-3.5 lg:p-5 text-left cursor-pointer`}
                     >
                         <span className={`block text-[12px] lg:text-[14px] font-semibold ${t.text}`}>{t.label}</span>
-                        {loading ? (
-                            <span className="pulse mt-1.5 block h-6 w-16 rounded-full bg-white/60" />
-                        ) : (
-                            <>
+                        <Handoff
+                            as="span"
+                            ready={!waiting}
+                            skeleton={
+                                <>
+                                    <span className="pulse mt-1.5 block h-5 lg:h-8 w-16 lg:w-28 rounded-full bg-white/70" />
+                                    <span className="pulse mt-1.5 block h-3.5 lg:h-4 w-10 lg:w-14 rounded-full bg-white/70" />
+                                </>
+                            }
+                        >
                                 <span className="mt-0.5 block text-[17px] lg:text-[26px] font-bold tracking-tight tabular-nums truncate">{formatRs(t.key === "paid" ? summary.collected : t.key === "due" ? summary.pending.sum : summary.overdue.sum)}</span>
                                 <span className="block text-[12px] lg:text-[14px] text-ink/60 tabular-nums">
                                     {(n => `${n} ${n === 1 ? "bill" : "bills"}`)(t.key === "due" ? summary.pending.n : t.key === "late" ? summary.overdue.n : summary[t.key].n)}
                                     {t.key === "due" && summary.verify.n > 0 && <span className="hidden sm:inline"> · {summary.verify.n} to verify</span>}
                                 </span>
-                            </>
-                        )}
+                        </Handoff>
                     </button>
                 ))}
             </div>
@@ -280,7 +291,7 @@ export default function BillsPage() {
             {!loading && <CollectedBy money={money} collectors={business?.settings?.collectors ?? []} />}
 
             {/* chips + search */}
-            <div className="in mt-4 flex flex-col lg:flex-row-reverse lg:items-center gap-3" style={{ animationDelay: "30ms" }}>
+            <div className="in mt-4 flex flex-col lg:flex-row-reverse lg:items-center gap-3" style={{ animationDelay: "140ms" }}>
                 <label className="relative lg:ml-auto lg:w-[220px] xl:w-[260px] shrink-0">
                     <span className="sr-only">Search bills</span>
                     <Search size={18} strokeWidth={1.9} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
@@ -307,28 +318,31 @@ export default function BillsPage() {
                                 type="button"
                                 aria-pressed={on}
                                 onClick={() => setFilter(f.value)}
-                                className={`press h-10 shrink-0 px-4 rounded-full border text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors duration-250 ease-ios ${tone}`}
+                                className={`press h-10 shrink-0 px-4 rounded-full border text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors duration-200 ease-ios ${tone}`}
                             >
                                 {f.value === "late" && plansType ? "Expired" : f.label}
-                                <span className={`tabular-nums ${on ? "opacity-70" : "text-muted"}`}>{n}</span>
+                                {waiting ? <span aria-hidden className="pulse h-3.5 w-4 rounded-full bg-ink/10" /> : <span className={`reveal tabular-nums ${on ? "opacity-70" : "text-muted"}`}>{n}</span>}
                             </button>
                         );
                     })}
                 </div>
             </div>
 
-            {loading && (
-                <div className="mt-5 flex flex-col gap-2.5" role="status" aria-label="Loading bills">
-                    {[0, 1, 2, 3].map((i) => (
-                        <div key={i} className="pulse h-[76px] rounded-[22px] bg-mist" style={{ animationDelay: `${i * 120}ms` }} />
-                    ))}
-                </div>
-            )}
-
-            {!loading && !error && rows.length === 0 && (
+            <Handoff
+                ready={!loading}
+                stagger
+                skeleton={
+                    <div className="mt-4 lg:mt-5 flex flex-col gap-2.5">
+                        {[0, 1, 2, 3].map((i) => (
+                            <div key={i} className="pulse h-[78px] rounded-[22px] bg-mist" style={{ animationDelay: `${i * 120}ms` }} />
+                        ))}
+                    </div>
+                }
+            >
+            {!error && rows.length === 0 && (
                 <p className="mt-12 text-center text-[15px] text-muted">No bills for this month. Add customers and their bills are made for you.</p>
             )}
-            {!loading && rows.length > 0 && visible.length === 0 && (
+            {rows.length > 0 && visible.length === 0 && (
                 <p className="mt-12 text-center text-[15px] text-muted">No bills match. Try another name or filter.</p>
             )}
 
@@ -337,7 +351,7 @@ export default function BillsPage() {
 
             {/* laptop: table */}
             {wide && visible.length > 0 && (
-                <div className="in mt-5 rounded-[28px] border border-line p-2" style={{ animationDelay: "50ms" }}>
+                <div className="in mt-5 rounded-[28px] border border-line p-2" style={{ animationDelay: "210ms" }}>
                     <table className="w-full text-left border-separate border-spacing-0">
                         <thead>
                             <tr className="text-[13px] text-muted">
@@ -434,6 +448,8 @@ export default function BillsPage() {
                     </table>
                 </div>
             )}
+
+            </Handoff>
 
             {!loading && rows.length > 0 && <CollectionsReport month={month} bills={monthBills} customerOf={customerOf} money={money} t={t} plans={plans} />}
 

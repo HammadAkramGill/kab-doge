@@ -6,11 +6,13 @@ import { Check, ChevronLeft, MessageCircle } from "lucide-react";
 import { useBusiness } from "@/lib/business";
 import { logActivity } from "@/lib/activity";
 import { supabase } from "@/lib/supabase";
-import { ensureMonthBills, formatRs, monthStart, type Bill, type Customer } from "@/lib/bills";
+import { formatRs, monthStart, type Bill, type Customer } from "@/lib/bills";
 import { waMessageLink } from "@/lib/reminder";
 import { welcomeFor } from "@/lib/templates";
 import { useType } from "@/lib/useType";
 import { usePlans } from "@/lib/plans";
+import { refreshBills } from "@/lib/useBills";
+import { useEntrance } from "@/lib/useEntrance";
 import CustomerFields, { draftAmount, draftFrom, draftToPatch, type Draft } from "@/components/CustomerFields";
 import StartBillingChoice, { billFrom, type StartChoice } from "@/components/StartBillingChoice";
 import Busy from "@/components/Busy";
@@ -21,6 +23,7 @@ export default function NewCustomerPage() {
     const t = useType();
     const { plans } = usePlans();
     const settings = business?.settings;
+    const still = useEntrance("new");
     const fresh = () => ({ ...draftFrom(), firstCharge: t.key === "tuition" && settings?.admission_fee ? String(settings.admission_fee) : "" });
     const [draft, setDraft] = useState<Draft>(fresh);
     const [start, setStart] = useState<StartChoice>("this");
@@ -54,7 +57,8 @@ export default function NewCustomerPage() {
             }
             // their first bill, by the business's rules (none if billing starts next month);
             // if this fails, the list makes it on load anyway
-            await ensureMonthBills(business).catch(() => {});
+            // (and the lists already have both when the owner gets back to them)
+            await refreshBills(business).catch(() => {});
             logActivity("customer_added", { customer: { id: data.id, name: row.name, business_id: business.id, monthly_fee: row.monthly_fee } });
             // the saved row and its first bill, for the welcome message (a failed read only skips it)
             const [{ data: saved }, { data: first }] = await Promise.all([
@@ -133,7 +137,7 @@ export default function NewCustomerPage() {
     }
 
     return (
-        <main className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
+        <main data-still={still} className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10">
             <header className="in flex items-center gap-3">
                 <Link href="/customers" aria-label={`Back to ${t.people.toLowerCase()}`} className="press size-11 rounded-full bg-mist flex items-center justify-center">
                     <ChevronLeft size={22} strokeWidth={1.9} />
@@ -141,7 +145,7 @@ export default function NewCustomerPage() {
                 <h1 className="text-[28px] lg:text-[34px] font-bold tracking-[-1.2px]">Add {t.person.toLowerCase()}</h1>
             </header>
 
-            <form onSubmit={submit} noValidate className="in mt-7 lg:mt-9 max-w-lg flex flex-col gap-6" style={{ animationDelay: "20ms" }}>
+            <form onSubmit={submit} noValidate className="in mt-7 lg:mt-9 max-w-lg flex flex-col gap-6" style={{ animationDelay: "70ms" }}>
                 <CustomerFields t={t} draft={draft} set={set} plans={plans} settings={settings} quickChips firstCharge />
 
                 <StartBillingChoice value={start} onChange={setStart} month={month} />

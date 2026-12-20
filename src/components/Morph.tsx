@@ -22,7 +22,7 @@ export default function Morph({ on, className = "", children, ...rest }: { on: b
             // unless the person has already moved on to something else
             const at = document.activeElement;
             if (on && (!at || at === document.body || at.closest("[inert]"))) el.querySelector<HTMLElement>("[data-first]")?.focus({ preventScroll: true });
-        }, 260);
+        }, 320);
         return () => {
             clearTimeout(t);
             el.style.willChange = "";

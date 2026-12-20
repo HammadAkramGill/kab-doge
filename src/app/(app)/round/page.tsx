@@ -3,7 +3,10 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft, Minus, Plus } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import Handoff from "@/components/Handoff";
 import { useBusiness } from "@/lib/business";
+import { useEntrance } from "@/lib/useEntrance";
+import { useStored } from "@/lib/useStored";
 import { useType } from "@/lib/useType";
 import { initials, type Customer } from "@/lib/bills";
 import { isoDay } from "@/lib/billing";
@@ -19,7 +22,7 @@ const RoundRow = memo(function RoundRow({ c, i, q, unit, onMark }: { c: Customer
     const tone = state === "skipped" ? "bg-coral" : state === "todo" ? "bg-white border border-line" : "bg-mint";
     const where = [typeof c.details?.address === "string" ? c.details.address : "", typeof c.details?.delivery === "string" ? c.details.delivery : ""].filter(Boolean).join(" · ");
     return (
-        <li className={`list-row ${i < 8 ? "in" : ""} rounded-[22px] ${tone} p-3 pl-4 flex flex-col sm:flex-row sm:items-center gap-3`} style={i < 8 ? { animationDelay: `${i * 15}ms` } : undefined}>
+        <li className={`list-row ${i < 8 ? "in" : ""} rounded-[22px] ${tone} p-3 pl-4 flex flex-col sm:flex-row sm:items-center gap-3`} style={i < 8 ? { animationDelay: `${140 + i * 60}ms` } : undefined}>
             <div className="flex items-center gap-3 flex-1 min-w-0">
                 <span className="size-10 shrink-0 rounded-full bg-white/70 flex items-center justify-center text-[13px] font-semibold">{initials(c.name)}</span>
                 <span className="min-w-0">
@@ -73,15 +76,18 @@ const RoundRow = memo(function RoundRow({ c, i, q, unit, onMark }: { c: Customer
     );
 });
 
+const NOTHING_YET = new Map<string, number>();
+
 /** Milk: today's households, ticked off one by one. Each tap saves that day's delivery. */
 export default function RoundPage() {
     const { business } = useBusiness();
     const t = useType();
-    const [customers, setCustomers] = useState<Customer[] | null>(null);
-    const [today, setToday] = useState<Map<string, number>>(new Map());
+    const [day] = useState(() => isoDay(new Date()));
+    const [customers, setCustomers] = useStored<Customer[] | null>("round", null);
+    const still = useEntrance("round", customers !== null);
+    const [today, setToday] = useStored<Map<string, number>>(`round:${day}`, NOTHING_YET);
     const [error, setError] = useState("");
     const [saving, setSaving] = useState<Set<string>>(new Set());
-    const [day] = useState(() => isoDay(new Date()));
     const unit = unitLabel(business?.settings);
 
     const load = useCallback(async () => {
@@ -98,7 +104,7 @@ export default function RoundPage() {
         } catch {
             setError("Couldn't load today's round. Check your internet and try again.");
         }
-    }, [business, day]);
+    }, [business, day, setCustomers, setToday]);
 
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the fetch returns
@@ -153,7 +159,7 @@ export default function RoundPage() {
     const dateLabel = new Date(day + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
     return (
-        <main className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10 lg:max-w-3xl">
+        <main data-still={still} className="px-5 pt-[calc(var(--sat)+16px)] lg:pt-10 lg:max-w-3xl">
             <header className="in flex items-center gap-3">
                 <Link href="/home" aria-label="Back to home" className="press size-11 rounded-full bg-mist flex items-center justify-center lg:hidden">
                     <ChevronLeft size={22} strokeWidth={1.9} />
@@ -164,8 +170,26 @@ export default function RoundPage() {
                 </div>
             </header>
 
+            {error && (
+                <p role="alert" className="mt-4 text-[15px] font-medium text-late">
+                    {error}
+                </p>
+            )}
+
+            <Handoff
+                ready={customers !== null || !!error}
+                stagger
+                skeleton={
+                    <div className="mt-5 flex flex-col gap-2">
+                        <div className="pulse mb-3 h-[86px] rounded-[24px] bg-butter/60" />
+                        {[0, 1, 2, 3].map((i) => (
+                            <div key={i} className="pulse h-20 rounded-[22px] bg-mist" style={{ animationDelay: `${i * 120}ms` }} />
+                        ))}
+                    </div>
+                }
+            >
             {customers && list.length > 0 && (
-                <div className="in mt-5 rounded-[24px] bg-butter px-5 py-4 flex items-center justify-between" style={{ animationDelay: "20ms" }}>
+                <div className="in mt-5 rounded-[24px] bg-butter px-5 py-4 flex items-center justify-between" style={{ animationDelay: "70ms" }}>
                     <div>
                         <p className="text-[22px] font-bold tabular-nums tracking-tight">
                             {done} of {list.length}
@@ -178,20 +202,6 @@ export default function RoundPage() {
                         </p>
                         <p className="text-[13px] text-due font-medium">delivered</p>
                     </div>
-                </div>
-            )}
-
-            {error && (
-                <p role="alert" className="mt-4 text-[15px] font-medium text-late">
-                    {error}
-                </p>
-            )}
-
-            {customers === null && !error && (
-                <div className="mt-6 flex flex-col gap-3" role="status" aria-label="Loading">
-                    {[0, 1, 2, 3].map((i) => (
-                        <div key={i} className="pulse h-20 rounded-[22px] bg-mist" />
-                    ))}
                 </div>
             )}
 
@@ -209,6 +219,7 @@ export default function RoundPage() {
                     <RoundRow key={c.id} c={c} i={i} q={today.get(c.id)} unit={unit} onMark={onMark} />
                 ))}
             </ul>
+            </Handoff>
         </main>
     );
 }

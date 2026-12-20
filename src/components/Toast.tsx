@@ -41,7 +41,7 @@ export default function Toast({
             setVisible(true);
         });
         const hide = setTimeout(() => setVisible(false), duration);
-        const done = setTimeout(onDone, duration + 260);
+        const done = setTimeout(onDone, duration + 240);
         return () => {
             cancelAnimationFrame(raf);
             clearTimeout(hide);
@@ -59,7 +59,7 @@ export default function Toast({
         <div
             role="status"
             aria-live="polite"
-            className={`fixed-bar fixed z-[70] left-1/2 -translate-x-1/2 print:hidden ${plain ? "bottom-[max(env(safe-area-inset-bottom),24px)]" : "lg:left-[calc(50%+128px)] bottom-[calc(max(env(safe-area-inset-bottom),20px)+96px)] lg:bottom-8"} ${overSheet ? "max-lg:top-[calc(env(safe-area-inset-top)+16px)] max-lg:bottom-auto" : ""} transition-[opacity,translate] duration-250 ease-ios ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3 pointer-events-none"}`}
+            className={`fixed-bar fixed z-[70] left-1/2 -translate-x-1/2 print:hidden ${plain ? "bottom-[max(env(safe-area-inset-bottom),24px)]" : "lg:left-[calc(50%+128px)] bottom-[calc(max(env(safe-area-inset-bottom),20px)+96px)] lg:bottom-8"} ${overSheet ? "max-lg:top-[calc(env(safe-area-inset-top)+16px)] max-lg:bottom-auto" : ""} transition-[opacity,translate] ease-ios ${visible ? "duration-300 opacity-100 translate-y-0" : "duration-220 opacity-0 translate-y-3 pointer-events-none"}`}
         >
             {/* with two buttons a phone puts the message on its own line, so it isn't cut short */}
             <div

@@ -5,6 +5,8 @@ import Section from "./Section";
 import Sheet from "@/components/Sheet";
 import MethodSheet from "./MethodSheet";
 import { supabase } from "@/lib/supabase";
+import Handoff from "@/components/Handoff";
+import { useStored } from "@/lib/useStored";
 import { useBusiness, type Business } from "@/lib/business";
 import { kindInfo, maskedNumber } from "@/lib/methods";
 import { pill } from "@/lib/status";
@@ -29,8 +31,8 @@ const kindIcon: Record<string, typeof Smartphone> = { easypaisa: Smartphone, jaz
 
 export default function PaymentsSection({ business, toast }: { business: Business; toast: (m: string) => void }) {
     const { refresh } = useBusiness();
-    const [methods, setMethods] = useState<PaymentMethod[] | null>(null);
-    const [newestToken, setNewestToken] = useState<string | null>(null);
+    const [methods, setMethods] = useStored<PaymentMethod[] | null>("methods", null);
+    const [newestToken, setNewestToken] = useStored<string | null>("newest-token", null);
     const [showQr, setShowQr] = useState(!!business.show_qr);
     const [uploading, setUploading] = useState(false);
     const [qrError, setQrError] = useState("");
@@ -48,11 +50,10 @@ export default function PaymentsSection({ business, toast }: { business: Busines
         ]);
         setMethods((m.data as PaymentMethod[]) ?? []);
         setNewestToken((b.data as { token: string } | null)?.token ?? null);
-    }, [business.id]);
+    }, [business.id, setMethods, setNewestToken]);
 
     useEffect(() => {
         // fetch on mount; load only sets state after the network calls return
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         load();
     }, [load]);
 
@@ -164,7 +165,7 @@ export default function PaymentsSection({ business, toast }: { business: Busines
                             </button>
                             <span
                                 onClick={() => setQrMenu(false)}
-                                className={`absolute inset-0 bg-ink/55 flex items-center justify-center gap-2.5 transition-opacity duration-250 ease-ios group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto ${qrMenu ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+                                className={`absolute inset-0 bg-ink/55 flex items-center justify-center gap-2.5 transition-opacity duration-200 ease-ios group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto ${qrMenu ? "opacity-100" : "opacity-0 pointer-events-none"}`}
                             >
                                 <button
                                     type="button"
@@ -222,8 +223,8 @@ export default function PaymentsSection({ business, toast }: { business: Busines
                             className="shrink-0 flex items-center gap-2 cursor-pointer"
                         >
                             <span className="text-[13px] font-semibold hidden sm:inline">Show on bills</span>
-                            <span className={`relative w-12 h-7 rounded-full transition-colors duration-250 ease-ios ${showQr ? "bg-paid" : "bg-[#D6D6D2]"}`}>
-                                <span className={`absolute top-1 left-1 size-5 rounded-full bg-white shadow transition-transform duration-250 ease-ios ${showQr ? "translate-x-5" : ""}`} />
+                            <span className={`relative w-12 h-7 rounded-full transition-colors duration-200 ease-ios ${showQr ? "bg-paid" : "bg-[#D6D6D2]"}`}>
+                                <span className={`absolute top-1 left-1 size-5 rounded-full bg-white shadow transition-transform duration-200 ease-ios ${showQr ? "translate-x-5" : ""}`} />
                             </span>
                         </button>
                     </div>
@@ -265,13 +266,17 @@ export default function PaymentsSection({ business, toast }: { business: Busines
 
             {/* methods */}
             <div className="mt-5">
-                {methods === null ? (
-                    <div className="flex flex-col gap-2">
-                        {[0, 1].map((i) => (
-                            <div key={i} className="pulse h-16 rounded-2xl bg-mist" />
-                        ))}
-                    </div>
-                ) : list.length === 0 ? (
+                <Handoff
+                    ready={methods !== null}
+                    skeleton={
+                        <div className="flex flex-col gap-2">
+                            {[0, 1].map((i) => (
+                                <div key={i} className="pulse h-16 rounded-2xl bg-mist" />
+                            ))}
+                        </div>
+                    }
+                >
+                {list.length === 0 ? (
                     <p className="text-[15px] text-muted">No payment methods yet. Add your Easypaisa, JazzCash or bank so customers know where to pay.</p>
                 ) : (
                     <ul>
@@ -309,6 +314,7 @@ export default function PaymentsSection({ business, toast }: { business: Busines
                         })}
                     </ul>
                 )}
+                </Handoff>
 
                 <div className="mt-4 flex flex-col sm:flex-row gap-2">
                     <button

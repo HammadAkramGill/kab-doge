@@ -24,13 +24,11 @@ body {
 }
 
 .press {
-  transition: transform .25s var(--ease-ios);
+  transition: transform .2s var(--ease-ios);
 }
 
 .press:active {
   transform: scale(.97);
-  /* down at once, back up gently */
-  transition-duration: .1s;
 }
 
 /* Tapped: the label makes way for the moving dots (lib/tap.ts sets data-busy, even before the app's scripts arrive) */
@@ -66,7 +64,7 @@ body {
 }
 
 .in {
-  animation: rise .25s var(--ease-ios) backwards;
+  animation: rise .5s var(--ease-ios) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -84,7 +82,52 @@ body {
 
 .grow-bar {
   transform-origin: bottom;
-  animation: grow .25s var(--ease-ios) both;
+  animation: grow .8s var(--ease-ios) backwards;
+}
+
+/* Small things that open on the page: menus, popovers, a form. Quicker than .in, and never held still */
+.pop {
+  animation: rise-small .3s var(--ease-ios) backwards;
+}
+
+/* Grey shapes hand over to the real content (components/Handoff.tsx) */
+.reveal {
+  animation: rise-small .3s var(--ease-ios) backwards;
+}
+
+.shapes-out {
+  opacity: 0;
+  animation: shapes-out .3s var(--ease-ios);
+}
+
+@keyframes rise-small {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes shapes-out {
+  from {
+    opacity: 1;
+  }
+}
+
+/* A page's entrance plays once (lib/useEntrance.ts): coming back to it, everything is simply there */
+[data-still] .in,
+[data-still] .reveal,
+[data-still] .grow-bar {
+  animation: none;
+}
+
+/* Changing page: the content fades in, the sidebar and tab bar stay put */
+.route main {
+  animation: cover-in .18s var(--ease-ios) backwards;
+}
+
+/* the loading shapes of a page wait a moment, so a page that opens quickly never flashes them */
+.route main.opening {
+  animation-delay: .15s;
 }
 
 /* loading: soft breathing logo, no spinner */
@@ -190,25 +233,25 @@ body {
 }
 
 .bell-badge {
-  transition: transform .25s var(--ease-ios)
+  transition: transform .2s var(--ease-ios)
 }
 
 @media (hover: hover) and (pointer: fine) {
   .bell,
   .row {
-    transition: background-color .25s var(--ease-ios)
+    transition: background-color .2s var(--ease-ios)
   }
 
   .press.row {
-    transition: transform .25s var(--ease-ios), background-color .25s var(--ease-ios)
+    transition: transform .2s var(--ease-ios), background-color .2s var(--ease-ios)
   }
 
   .well {
-    transition: transform .25s var(--ease-ios), box-shadow .25s var(--ease-ios), background-color .25s var(--ease-ios), filter .25s var(--ease-ios)
+    transition: transform .2s var(--ease-ios), box-shadow .2s var(--ease-ios), background-color .2s var(--ease-ios), filter .2s var(--ease-ios)
   }
 
   .well svg {
-    transition: transform .25s var(--ease-ios)
+    transition: transform .2s var(--ease-ios)
   }
 
   .bell:hover {
@@ -253,16 +296,16 @@ body {
 .side-hover {
   opacity: 0;
   transform: scale(.96);
-  transition: opacity .25s var(--ease-ios), transform .25s var(--ease-ios);
+  transition: opacity .2s var(--ease-ios), transform .2s var(--ease-ios);
 }
 
 .side-icon,
 .side-plus {
-  transition: transform .25s var(--ease-ios)
+  transition: transform .2s var(--ease-ios)
 }
 
 .side-add {
-  transition: background-color .25s var(--ease-ios), box-shadow .25s var(--ease-ios)
+  transition: background-color .2s var(--ease-ios), box-shadow .2s var(--ease-ios)
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -407,7 +450,7 @@ select:focus-visible,
 
 /* Login: the heading and fields cross-fade when switching Sign in / Create account */
 .swap {
-  animation: swap-in 0.25s cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation: swap-in 0.3s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
 @keyframes swap-in {
@@ -434,7 +477,7 @@ select:focus-visible,
   opacity: 0;
   transform: scale(.96);
   transform-origin: right center;
-  transition: opacity .22s var(--ease-ios), transform .22s var(--ease-ios);
+  transition: opacity .3s var(--ease-ios), transform .3s var(--ease-ios);
 }
 
 .morph[data-on] {
@@ -449,11 +492,11 @@ select:focus-visible,
 
 @media (hover: hover) and (pointer: fine) {
   .sign-out {
-    transition: transform .25s var(--ease-ios), box-shadow .25s var(--ease-ios);
+    transition: transform .2s var(--ease-ios), box-shadow .2s var(--ease-ios);
   }
 
   .sign-out svg {
-    transition: transform .25s var(--ease-ios);
+    transition: transform .2s var(--ease-ios);
   }
 
   .sign-out:hover:not(:focus-visible) {
@@ -467,7 +510,7 @@ select:focus-visible,
 
 /* A full-screen cover fades in over the page */
 .cover {
-  animation: cover-in .25s var(--ease-ios) both;
+  animation: cover-in .3s var(--ease-ios) both;
 }
 
 @keyframes cover-in {
@@ -505,7 +548,7 @@ select:focus-visible,
   z-index: -1;
   border-radius: inherit;
   background: var(--color-mint);
-  animation: cover-in .25s var(--ease-ios), flash-out .25s 2.3s var(--ease-ios) forwards;
+  animation: cover-in .3s var(--ease-ios), flash-out .3s 2.3s var(--ease-ios) forwards;
 }
 
 @keyframes flash-out {

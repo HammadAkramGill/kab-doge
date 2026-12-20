@@ -255,7 +255,7 @@ export default function LoginScreen({ initialMode }: { initialMode: Mode }) {
                                 <div id="pw-help" className="flex items-center gap-3 pt-1">
                                     <span className="flex-1 grid grid-cols-4 gap-1" aria-hidden>
                                         {[1, 2, 3, 4].map((i) => (
-                                            <span key={i} className={`h-1.5 rounded-full transition-colors duration-250 ${i <= score ? STRENGTH[score].tone : "bg-mist"}`} />
+                                            <span key={i} className={`h-1.5 rounded-full transition-colors duration-200 ${i <= score ? STRENGTH[score].tone : "bg-mist"}`} />
                                         ))}
                                     </span>
                                     <span className="w-[150px] text-right text-[12px] font-semibold text-muted">{password ? STRENGTH[score].label : "At least 8 characters"}</span>
@@ -323,7 +323,7 @@ function ModeToggle({ mode, onChange }: { mode: "signin" | "signup"; onChange: (
         <div role="tablist" aria-label="Sign in or create an account" className="relative grid grid-cols-2 h-11 p-1 rounded-full bg-mist text-[14px] font-semibold">
             <span
                 aria-hidden
-                className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-ink transition-transform duration-250 ease-ios ${signup ? "translate-x-full" : ""}`}
+                className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-ink transition-transform duration-340 ease-ios ${signup ? "translate-x-full" : ""}`}
             />
             {(["signin", "signup"] as const).map((m) => (
                 <button
@@ -332,7 +332,7 @@ function ModeToggle({ mode, onChange }: { mode: "signin" | "signup"; onChange: (
                     role="tab"
                     aria-selected={mode === m}
                     onClick={() => onChange(m)}
-                    className={`relative z-10 px-3.5 rounded-full whitespace-nowrap transition-colors duration-250 cursor-pointer ${mode === m ? "text-white" : "text-ink/70"}`}
+                    className={`relative z-10 px-3.5 rounded-full whitespace-nowrap transition-colors duration-200 cursor-pointer ${mode === m ? "text-white" : "text-ink/70"}`}
                 >
                     {m === "signin" ? "Sign in" : "Create account"}
                 </button>
