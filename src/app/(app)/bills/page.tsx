@@ -12,7 +12,10 @@ import StatusPill from "@/components/StatusPill";
 import ReminderRun, { type ReminderItem } from "@/components/ReminderRun";
 import Toast from "@/components/Toast";
 import { supabase } from "@/lib/supabase";
+import Amount from "@/components/Amount";
+import Fade from "@/components/Fade";
 import Handoff from "@/components/Handoff";
+import { useFadeOn } from "@/lib/motion";
 import { useBills } from "@/lib/useBills";
 import { useEntrance } from "@/lib/useEntrance";
 import { useStored } from "@/lib/useStored";
@@ -128,6 +131,8 @@ export default function BillsPage() {
             live = false;
         };
     }, [business, setMethods]);
+
+    const list = useFadeOn<HTMLDivElement>(month);
 
     const rows: Row[] = useMemo(
         () =>
@@ -278,17 +283,17 @@ export default function BillsPage() {
                                 </>
                             }
                         >
-                                <span className="mt-0.5 block text-[17px] lg:text-[26px] font-bold tracking-tight tabular-nums truncate">{formatRs(t.key === "paid" ? summary.collected : t.key === "due" ? summary.pending.sum : summary.overdue.sum)}</span>
-                                <span className="block text-[12px] lg:text-[14px] text-ink/60 tabular-nums">
+                                <span className="mt-0.5 block text-[17px] lg:text-[26px] font-bold tracking-tight tabular-nums truncate"><Amount value={t.key === "paid" ? summary.collected : t.key === "due" ? summary.pending.sum : summary.overdue.sum} /></span>
+                                <Fade k={`${t.key === "due" ? `${summary.pending.n}:${summary.verify.n}` : t.key === "late" ? summary.overdue.n : summary[t.key].n}`} className="text-[12px] lg:text-[14px] text-ink/60 tabular-nums whitespace-nowrap">
                                     {(n => `${n} ${n === 1 ? "bill" : "bills"}`)(t.key === "due" ? summary.pending.n : t.key === "late" ? summary.overdue.n : summary[t.key].n)}
                                     {t.key === "due" && summary.verify.n > 0 && <span className="hidden sm:inline"> · {summary.verify.n} to verify</span>}
-                                </span>
+                                </Fade>
                         </Handoff>
                     </button>
                 ))}
             </div>
 
-            {!loading && <CollectedBy money={money} collectors={business?.settings?.collectors ?? []} />}
+            {!loading && <CollectedBy month={month} money={money} collectors={business?.settings?.collectors ?? []} />}
 
             {/* chips + search */}
             <div className="in mt-4 flex flex-col lg:flex-row-reverse lg:items-center gap-3" style={{ animationDelay: "140ms" }}>
@@ -321,7 +326,7 @@ export default function BillsPage() {
                                 className={`press h-10 shrink-0 px-4 rounded-full border text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors duration-200 ease-ios ${tone}`}
                             >
                                 {f.value === "late" && plansType ? "Expired" : f.label}
-                                {waiting ? <span aria-hidden className="pulse h-3.5 w-4 rounded-full bg-ink/10" /> : <span className={`reveal tabular-nums ${on ? "opacity-70" : "text-muted"}`}>{n}</span>}
+                                {waiting ? <span aria-hidden className="pulse h-3.5 w-4 rounded-full bg-ink/10" /> : <span className={`reveal tabular-nums ${on ? "opacity-70" : "text-muted"}`}><Fade k={`${n}`}>{n}</Fade></span>}
                             </button>
                         );
                     })}
@@ -339,6 +344,7 @@ export default function BillsPage() {
                     </div>
                 }
             >
+            <div ref={list}>
             {!error && rows.length === 0 && (
                 <p className="mt-12 text-center text-[15px] text-muted">No bills for this month. Add customers and their bills are made for you.</p>
             )}
@@ -449,6 +455,7 @@ export default function BillsPage() {
                 </div>
             )}
 
+            </div>
             </Handoff>
 
             {!loading && rows.length > 0 && <CollectionsReport month={month} bills={monthBills} customerOf={customerOf} money={money} t={t} plans={plans} />}

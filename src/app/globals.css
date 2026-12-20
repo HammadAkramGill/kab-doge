@@ -113,6 +113,21 @@ body {
   }
 }
 
+/* Cross-fade in place (components/Fade.tsx). Transitions, so a change halfway carries on from what's on screen */
+.fade-layer {
+  transition: opacity .3s var(--ease-ios);
+}
+
+.fade-layer[data-out] {
+  opacity: 0;
+}
+
+@starting-style {
+  .fade-layer[data-new] {
+    opacity: 0;
+  }
+}
+
 /* A page's entrance plays once (lib/useEntrance.ts): coming back to it, everything is simply there */
 [data-still] .in,
 [data-still] .reveal,

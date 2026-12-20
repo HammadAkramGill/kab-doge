@@ -10,6 +10,8 @@ import PersonRow from "@/components/PersonRow";
 import PickSheet from "@/components/PickSheet";
 import ReminderRun, { type ReminderItem } from "@/components/ReminderRun";
 import Toast from "@/components/Toast";
+import Amount from "@/components/Amount";
+import Fade from "@/components/Fade";
 import Handoff from "@/components/Handoff";
 import MonthChart from "@/components/MonthChart";
 import { useBills } from "@/lib/useBills";
@@ -307,7 +309,9 @@ export default function HomePage() {
                     <div className="flex justify-between items-center gap-2">
                         <MonthSwitcher month={month} onChange={setMonth} tone="dark" />
                         <Handoff ready={!waiting} skeleton={<div className="pulse ml-auto h-8 w-16 rounded-full bg-white/10" />}>
+                            <Fade k={`${pct}`} align="right">
                             <span className={`h-8 px-3 rounded-full text-[13px] font-bold flex items-center tabular-nums whitespace-nowrap ${pct > 0 ? "bg-[#4ADE80] text-ink" : "bg-white/10 text-[#A3A3A0]"}`}>{pct}% in</span>
+                            </Fade>
                         </Handoff>
                     </div>
 
@@ -321,7 +325,7 @@ export default function HomePage() {
                             </>
                         }
                     >
-                        <p className="text-[clamp(40px,9vw,46px)] lg:text-[56px] font-bold tracking-[-2.4px] leading-none tabular-nums whitespace-nowrap">{formatRs(view.collected)}</p>
+                        <p className="text-[clamp(40px,9vw,46px)] lg:text-[56px] font-bold tracking-[-2.4px] leading-none tabular-nums whitespace-nowrap"><Amount value={view.collected} /></p>
                         {empty ? (
                             <div className="mt-2 flex items-center justify-between gap-3">
                                 <p className="text-[15px] text-[#A3A3A0]">Add {t.people.toLowerCase()} to start collecting</p>
@@ -330,15 +334,16 @@ export default function HomePage() {
                                 </Link>
                             </div>
                         ) : (
-                            <p className="mt-1.5 text-[15px] text-[#A3A3A0] tabular-nums">
+                            <Fade k={`${view.total}:${toGo}`} as="div" className="mt-1.5 text-[15px] text-[#A3A3A0] tabular-nums">
                                 collected of {formatRs(view.total)} ·{" "}
                                 <span className="text-[#4ADE80] font-semibold whitespace-nowrap">{toGo ? `${formatRs(toGo)} to go` : "all in"}</span>
-                            </p>
+                            </Fade>
                         )}
                     </Handoff>
 
                     <MonthChart series={view.series} month={month} onPick={setMonth} waiting={waiting} empty={empty} />
                     <Handoff ready={!waiting} className="mt-2.5" skeleton={<div className="pulse h-4 w-[210px] rounded-full bg-white/10" />}>
+                        <Fade k={`${view.paidCount}:${view.verify.length}:${view.due.length}:${view.late.length}:${view.total}`} as="div">
                         <div className="flex gap-x-2.5 lg:gap-x-3 text-xs text-[#A3A3A0] whitespace-nowrap tabular-nums">
                             <Dot color="#4ADE80" text={`${view.paidCount} paid`} />
                             {view.verify.length > 0 && <Dot color="#8EC5F0" text={`${view.verify.length} verify`} />}
@@ -351,6 +356,7 @@ export default function HomePage() {
                                 <span className={view.verify.length ? "hidden lg:inline" : ""}> target</span>
                             </span>
                         </div>
+                        </Fade>
                     </Handoff>
                 </section>
 
@@ -379,8 +385,10 @@ export default function HomePage() {
                                         </>
                                     }
                                 >
-                                    <span className="block text-xl font-bold tracking-tight tabular-nums">{title}</span>
-                                    <span className="block text-sm text-muted tabular-nums">{sub}</span>
+                                    <Fade k={`${title}|${sub}`}>
+                                        <span className="block text-xl font-bold tracking-tight tabular-nums">{title}</span>
+                                        <span className="block text-sm text-muted tabular-nums">{sub}</span>
+                                    </Fade>
                                 </Handoff>
                                 </>
                             );
