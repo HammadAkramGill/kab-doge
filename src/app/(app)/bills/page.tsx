@@ -153,12 +153,18 @@ export default function BillsPage() {
         // sums are money still to come, except Paid: everything collected, part payments included
         const s: Record<Kind, { n: number; sum: number }> = { paid: { n: 0, sum: 0 }, verify: { n: 0, sum: 0 }, partial: { n: 0, sum: 0 }, due: { n: 0, sum: 0 }, late: { n: 0, sum: 0 }, suspended: { n: 0, sum: 0 } };
         let partPaid = 0;
+        // milk khatas that are "Paid so far" but have had more milk since
+        const added = { n: 0, sum: 0 };
         for (const r of rows) {
             s[r.kind].n++;
             s[r.kind].sum += r.kind === "paid" ? paidSoFar(r.bill) : leftToPay(r.bill);
             if (r.kind !== "paid") partPaid += paidSoFar(r.bill);
+            else if (leftToPay(r.bill) > 0) {
+                added.n++;
+                added.sum += leftToPay(r.bill);
+            }
         }
-        return { ...s, collected: s.paid.sum + partPaid, pending: { n: s.due.n + s.verify.n + s.partial.n, sum: s.due.sum + s.verify.sum + s.partial.sum }, overdue: { n: s.late.n + s.suspended.n, sum: s.late.sum + s.suspended.sum } };
+        return { ...s, collected: s.paid.sum + partPaid, pending: { n: s.due.n + s.verify.n + s.partial.n + added.n, sum: s.due.sum + s.verify.sum + s.partial.sum + added.sum }, overdue: { n: s.late.n + s.suspended.n, sum: s.late.sum + s.suspended.sum } };
     }, [rows]);
 
     const monthBills = useMemo(() => rows.map((r) => r.bill), [rows]);
@@ -261,7 +267,7 @@ export default function BillsPage() {
                 {(
                     [
                         { key: "paid", label: "Collected", bg: "bg-mint", text: "text-paid" },
-                        { key: "due", label: "Pending", bg: "bg-butter", text: "text-due" }, // due + to verify
+                        { key: "due", label: "Pending", bg: "bg-butter", text: "text-due" }, // due + to verify + part paid + milk added since
                         { key: "late", label: plansType ? "Expired" : "Late", bg: "bg-coral", text: "text-late" },
                     ] as const
                 ).map((t) => (
