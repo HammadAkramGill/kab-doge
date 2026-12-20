@@ -3,22 +3,25 @@ import { HeroCard } from "./PreviewPanel";
 
 /**
  * Laptop-only black panel next to the login form. Sign in shows the Home hero; Create account shows a WhatsApp
- * reminder with its bill link and the Paid that follows. The two cross-fade when the mode changes.
+ * reminder with its bill link and the Paid that follows. When the mode changes one fades out, then the other in (see .panel-card).
  */
 export default function LoginPanel({ mode }: { mode: "signin" | "signup" }) {
     return (
         <aside className="hidden lg:block relative m-4 rounded-[30px] bg-ink text-white overflow-hidden" aria-hidden>
             <Layer show={mode === "signin"}>
-                <div className="w-full max-w-[380px]">
+                <div className="panel-card w-full max-w-[380px]">
                     <HeroCard />
                 </div>
-                <p className="mt-10 max-w-[380px] text-center text-[22px] font-semibold leading-snug tracking-tight">
+                <p className="panel-text mt-10 max-w-[380px] text-center text-[22px] font-semibold leading-snug tracking-tight">
                     Who paid, who&apos;s due, who&apos;s late.
                     <span className="block text-[#8A8A86]">On one screen.</span>
                 </p>
             </Layer>
             <Layer show={mode === "signup"}>
-                <ReminderPreview show={mode === "signup"} />
+                <div className="panel-card w-full max-w-[380px]">
+                    <ReminderPreview />
+                </div>
+                <div className="panel-text flex flex-col items-center">
                 <p className="mt-10 max-w-[380px] text-center text-[22px] font-semibold leading-snug tracking-tight">
                     Remind on WhatsApp. Get paid.
                     <span className="block text-[#8A8A86]">Done.</span>
@@ -32,6 +35,7 @@ export default function LoginPanel({ mode }: { mode: "signin" | "signup" }) {
                         </li>
                     ))}
                 </ol>
+                </div>
             </Layer>
             <p className="absolute bottom-5 inset-x-0 text-center text-[12px] text-white/50">Example data</p>
         </aside>
@@ -40,20 +44,16 @@ export default function LoginPanel({ mode }: { mode: "signin" | "signup" }) {
 
 function Layer({ show, children }: { show: boolean; children: React.ReactNode }) {
     return (
-        <div
-            className={`absolute inset-0 flex flex-col items-center justify-center p-12 transition-[opacity,translate] duration-340 ease-ios ${
-                show ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2 pointer-events-none"
-            }`}
-        >
+        <div data-on={show || undefined} className="absolute inset-0 flex flex-col items-center justify-center p-12 pointer-events-none">
             {children}
         </div>
     );
 }
 
 /** A WhatsApp chat: the owner's reminder with the bill link, and a Paid card floating in over its corner. */
-function ReminderPreview({ show }: { show: boolean }) {
+function ReminderPreview() {
     return (
-        <div className="relative w-full max-w-[380px]">
+        <div className="in relative w-full" style={{ animationDelay: "70ms" }}>
             <div className="rounded-[30px] bg-[#161615] border border-white/10 overflow-hidden shadow-[0_30px_60px_-30px_rgba(0,0,0,.8)]">
                 <div className="h-14 px-5 flex items-center gap-3 border-b border-white/10">
                     <span className="size-8 rounded-full bg-butter text-ink text-[12px] font-bold flex items-center justify-center">IK</span>
@@ -79,7 +79,7 @@ function ReminderPreview({ show }: { show: boolean }) {
                 </div>
             </div>
             {/* the payment that follows */}
-            <div className={`absolute -bottom-7 -left-8 w-[310px] transition-[opacity,translate] duration-340 ease-ios ${show ? "opacity-100 translate-y-0 delay-150" : "opacity-0 translate-y-4"} rounded-[22px] bg-white text-ink p-3.5 flex items-center gap-3 shadow-[0_24px_40px_-18px_rgba(0,0,0,.6)]`}>
+            <div className="panel-paid absolute -bottom-7 -left-8 w-[310px] rounded-[22px] bg-white text-ink p-3.5 flex items-center gap-3 shadow-[0_24px_40px_-18px_rgba(0,0,0,.6)]">
                 <span className="size-10 rounded-full bg-mint text-paid text-[13px] font-bold flex items-center justify-center">AK</span>
                 <span className="flex-1 min-w-0">
                     <span className="flex items-center gap-1.5">

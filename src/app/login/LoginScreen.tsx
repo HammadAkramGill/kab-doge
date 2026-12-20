@@ -1,6 +1,6 @@
 "use client";
 import TryDemoLink from "@/components/TryDemoLink";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import BackButton from "@/components/BackButton";
@@ -13,6 +13,7 @@ import Splash, { OPENING_KEY } from "@/components/Splash";
 import { LegalLinks } from "@/components/LegalLinks";
 import { supabase } from "@/lib/supabase";
 import { useBusiness } from "@/lib/business";
+import { EASE, reducedMotion } from "@/lib/motion";
 import { safeNext } from "@/lib/next-path";
 
 export type Mode = "signin" | "signup" | "reset";
@@ -36,6 +37,58 @@ function friendly(message: string, mode: Mode) {
     if (m.includes("fetch") || m.includes("network") || m.includes("load failed")) return "No internet – try again.";
     if (mode === "reset") return "Couldn't change your password. Try again.";
     return mode === "signin" ? "Couldn't sign you in. Try again." : "Couldn't create your account. Try again.";
+}
+
+const OUT_MS = 180;
+
+/**
+ * What the form shows follows `mode`: it fades out, changes while nobody sees it, and the new fields come in while the
+ * boxes given `box` grow or shrink to fit, so the buttons below glide. Changed back before it's out, it just returns.
+ */
+function useSwap(mode: Mode, onSwap: () => void) {
+    const [shown, setShown] = useState(mode);
+    /** the first time the page's own entrance plays instead */
+    const [swapped, setSwapped] = useState(false);
+    const boxes = useRef(new Map<string, HTMLElement>());
+    const before = useRef(new Map<string, number>());
+    const growing = useRef<Animation[]>([]);
+    const swap = useRef(onSwap);
+    useEffect(() => {
+        swap.current = onSwap;
+    });
+
+    useEffect(() => {
+        if (shown === mode) return;
+        const t = setTimeout(() => {
+            before.current = new Map([...boxes.current].map(([k, el]) => [k, el.getBoundingClientRect().height]));
+            swap.current();
+            setSwapped(true);
+            setShown(mode);
+        }, OUT_MS);
+        return () => clearTimeout(t);
+    }, [mode, shown]);
+
+    useLayoutEffect(() => {
+        if (!before.current.size) return;
+        growing.current.forEach((a) => a.cancel());
+        growing.current = [];
+        for (const [k, el] of boxes.current) {
+            const from = before.current.get(k) ?? 0;
+            const to = el.getBoundingClientRect().height;
+            if (Math.abs(to - from) > 0.5 && !reducedMotion())
+                growing.current.push(el.animate([{ height: `${from}px`, overflow: "clip" }, { height: `${to}px`, overflow: "clip" }], { duration: 400, easing: EASE }));
+        }
+        before.current.clear();
+    }, [shown]);
+
+    const box = (k: string) => (el: HTMLElement | null) => {
+        if (!el) return;
+        boxes.current.set(k, el);
+        return () => void boxes.current.delete(k);
+    };
+    /** class and delay of the nth thing to come in */
+    const enter = (n: number) => ({ className: swapped ? "swap-in" : "in", style: { animationDelay: `${swapped ? Math.min(n, 4) * 40 : 70 + n * 60}ms` } });
+    return { shown, out: shown !== mode || undefined, box, enter };
 }
 
 /** 0–4: length first, then a mix of letters, digits and symbols. */
@@ -75,6 +128,11 @@ export default function LoginScreen({ initialMode }: { initialMode: Mode }) {
     const [sendingReset, setSendingReset] = useState(false);
     // set once sign-in worked and the page is on its way out, so nothing else navigates or resets the form
     const [leaving, setLeaving] = useState(false);
+    // what the last screen said goes with its fields
+    const { shown, out, box, enter } = useSwap(mode, () => {
+        setError("");
+        setNote("");
+    });
 
     // Opened while already signed in: send them on. Not while the form is signing in (it navigates itself),
     // and not while setting a new password (the reset link signs them in first).
@@ -110,8 +168,6 @@ export default function LoginScreen({ initialMode }: { initialMode: Mode }) {
     function setMode(next: Mode) {
         if (next === mode) return;
         setModeState(next);
-        setError("");
-        setNote("");
         const url = new URL(window.location.href);
         if (next === "signin") url.searchParams.delete("mode");
         else url.searchParams.set("mode", next);
@@ -192,11 +248,11 @@ export default function LoginScreen({ initialMode }: { initialMode: Mode }) {
         }
     }
 
-    const copy = COPY[mode];
+    const copy = COPY[shown];
     const score = strength(password);
 
     return (
-        <main className="min-h-dvh lg:grid lg:grid-cols-2">
+        <main className="signin min-h-dvh lg:grid lg:grid-cols-2">
             {/* signed in: a calm white screen until the next page has loaded, so it never looks frozen */}
             {leaving && <Splash cover message="Opening your dashboard…" />}
 
@@ -211,35 +267,47 @@ export default function LoginScreen({ initialMode }: { initialMode: Mode }) {
                     {mode !== "reset" && <ModeToggle mode={mode} onChange={setMode} />}
                 </div>
 
-                {/* the heading, line and fields cross-fade when the mode changes */}
-                <div key={mode} className="swap mt-10 lg:mt-12">
-                    <h1 className="text-[36px] lg:text-[44px] leading-[1.05] font-bold tracking-[-1.8px] text-balance">{copy.title}</h1>
-                    <p className="mt-3 text-[17px] text-muted">{copy.line}</p>
-                    {mode === "signup" && <TypeChips small className="mt-4" />}
+                <div ref={box("head")} className="mt-10 lg:mt-12">
+                    <div key={shown} data-out={out} className="swap">
+                        <div {...enter(0)}>
+                            <h1 className="text-[36px] lg:text-[44px] leading-[1.05] font-bold tracking-[-1.8px] text-balance">{copy.title}</h1>
+                        </div>
+                        <div {...enter(1)}>
+                            <p className="pt-3 text-[17px] text-muted">{copy.line}</p>
+                            {shown === "signup" && <TypeChips small className="pt-4" />}
+                        </div>
+                    </div>
                 </div>
 
                 <form ref={form} data-wait="" suppressHydrationWarning onSubmit={submit} noValidate className="mt-9 flex flex-col gap-3">
-                    <div key={mode} className="swap flex flex-col gap-3" style={{ animationDelay: "10ms" }}>
-                        {mode === "signup" && (
+                    {/* room for the focus ring while it's clipped */}
+                    <div ref={box("fields")} className="-m-1 p-1">
+                    <div key={shown} data-out={out} className="swap flex flex-col gap-3">
+                        {shown === "signup" && (
+                            <div {...enter(2)}>
                             <label className="flex flex-col gap-1.5">
                                 <span className="text-sm font-semibold">
                                     Your name <span className="font-normal text-muted">· optional</span>
                                 </span>
                                 <input type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ali Raza" className={input} />
                             </label>
+                            </div>
                         )}
-                        {mode !== "reset" && (
+                        {shown !== "reset" && (
+                            <div {...enter(shown === "signup" ? 3 : 2)}>
                             <label className="flex flex-col gap-1.5">
                                 <span className="text-sm font-semibold">Email</span>
                                 <input type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={input} />
                             </label>
+                            </div>
                         )}
+                        <div {...enter(shown === "signup" ? 4 : 3)}>
                         <div className="flex flex-col gap-1.5">
                             <div className="flex items-baseline justify-between gap-3">
                                 <label htmlFor="password" className="text-sm font-semibold">
-                                    {mode === "reset" ? "New password" : "Password"}
+                                    {shown === "reset" ? "New password" : "Password"}
                                 </label>
-                                {mode === "signin" && (
+                                {shown === "signin" && (
                                     <button type="button" onClick={forgot} disabled={sendingReset} className="text-[13px] font-semibold text-muted underline underline-offset-[3px] cursor-pointer disabled:cursor-default">
                                         {sendingReset ? <Busy>Sending</Busy> : "Forgot password?"}
                                     </button>
@@ -248,14 +316,14 @@ export default function LoginScreen({ initialMode }: { initialMode: Mode }) {
                             <input
                                 id="password"
                                 type="password"
-                                autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                                autoComplete={shown === "signin" ? "current-password" : "new-password"}
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
-                                placeholder={mode === "signin" ? "Your password" : "At least 8 characters"}
-                                aria-describedby={mode === "signin" ? undefined : "pw-help"}
+                                placeholder={shown === "signin" ? "Your password" : "At least 8 characters"}
+                                aria-describedby={shown === "signin" ? undefined : "pw-help"}
                                 className={input}
                             />
-                            {mode !== "signin" && (
+                            {shown !== "signin" && (
                                 <div id="pw-help" className="flex items-center gap-3 pt-1">
                                     <span className="flex-1 grid grid-cols-4 gap-1" aria-hidden>
                                         {[1, 2, 3, 4].map((i) => (
@@ -266,7 +334,7 @@ export default function LoginScreen({ initialMode }: { initialMode: Mode }) {
                                 </div>
                             )}
                         </div>
-                    </div>
+                        </div>
 
                     {error && (
                         <p role="alert" className="text-sm font-medium text-late">
@@ -278,18 +346,28 @@ export default function LoginScreen({ initialMode }: { initialMode: Mode }) {
                             {note}
                         </p>
                     )}
+                    </div>
+                    </div>
 
                     <button
                         type="submit"
                         data-tap=""
                         suppressHydrationWarning
                         disabled={busy || leaving}
-                        className="press mt-2 h-14 rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:cursor-default"
+                        className="in side-add press mt-2 h-14 rounded-full bg-ink text-white text-base font-semibold cursor-pointer disabled:cursor-default"
+                        style={{ animationDelay: "350ms" }}
                     >
+                        <span key={shown} data-out={out} className="swap block">
+                        <span className={`block ${enter(0).className === "in" ? "" : "swap-in"}`}>
                         {busy || leaving ? <Busy>{copy.busy}</Busy> : <TapLabel>{copy.button}</TapLabel>}
+                        </span>
+                        </span>
                     </button>
-                    {mode === "signup" && (
-                        <p className="text-center text-[13px] text-muted">
+                    <div ref={box("terms")} className="-mt-3">
+                    {shown === "signup" && (
+                        <div data-out={out} className="swap">
+                        <div {...enter(4)}>
+                        <p className="pt-3 text-center text-[13px] text-muted">
                             By creating an account you agree to the{" "}
                             <Link href="/terms" className="font-semibold text-ink underline underline-offset-[3px]">
                                 Terms
@@ -300,18 +378,25 @@ export default function LoginScreen({ initialMode }: { initialMode: Mode }) {
                             </Link>
                             .
                         </p>
+                        </div>
+                        </div>
                     )}
+                    </div>
                 </form>
 
                 {mode !== "reset" && (
-                    <p className="mt-5 text-center text-[15px] text-muted">
-                        {mode === "signin" ? "New here? " : "Have an account? "}
-                        <button type="button" onClick={() => setMode(mode === "signin" ? "signup" : "signin")} className="font-semibold text-ink underline underline-offset-[3px] cursor-pointer">
-                            {mode === "signin" ? "Create account" : "Sign in"}
+                    <div key={shown} data-out={out} className="swap mt-5">
+                    <div {...enter(4)}>
+                    <p className="text-center text-[15px] text-muted">
+                        {shown === "signin" ? "New here? " : "Have an account? "}
+                        <button type="button" onClick={() => setMode(shown === "signin" ? "signup" : "signin")} className="font-semibold text-ink underline underline-offset-[3px] cursor-pointer">
+                            {shown === "signin" ? "Create account" : "Sign in"}
                         </button>
                     </p>
+                    </div>
+                    </div>
                 )}
-                {mode !== "reset" && <TryDemoLink className="mt-4" />}
+                {mode !== "reset" && <TryDemoLink className="in well mt-4" />}
                 <LegalLinks className="mt-auto lg:mt-10 pt-8 text-center" />
             </div>
 
@@ -327,7 +412,7 @@ function ModeToggle({ mode, onChange }: { mode: "signin" | "signup"; onChange: (
         <div role="tablist" aria-label="Sign in or create an account" className="relative shrink-0 grid grid-cols-2 h-11 p-1 rounded-full bg-mist text-[13px] min-[24rem]:text-[14px] font-semibold">
             <span
                 aria-hidden
-                className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-ink transition-transform duration-340 ease-ios ${signup ? "translate-x-full" : ""}`}
+                className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full mode-pill bg-ink ${signup ? "translate-x-full" : ""}`}
             />
             {(["signin", "signup"] as const).map((m) => (
                 <button
