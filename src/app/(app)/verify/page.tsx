@@ -135,7 +135,7 @@ export default function VerifyPage() {
                 )}
             </header>
             <p className="in mt-1 text-[15px] text-muted" style={{ animationDelay: "70ms" }}>
-                Parents who say they&apos;ve paid. Check your account, then confirm.
+                Customers who say they&apos;ve paid. Check your account, then confirm.
             </p>
 
             {error && (
@@ -163,7 +163,7 @@ export default function VerifyPage() {
                         <Check size={36} strokeWidth={2.4} />
                     </span>
                     <p className="mt-5 text-[24px] font-bold tracking-tight">All caught up</p>
-                    <p className="mt-1 max-w-xs text-[15px] text-muted">When a parent says they&apos;ve paid, it shows up here for you to check.</p>
+                    <p className="mt-1 max-w-xs text-[15px] text-muted">When a customer says they&apos;ve paid, it shows up here for you to check.</p>
                     <Link href="/home" className="press mt-6 h-12 px-7 rounded-full bg-ink text-white text-[15px] font-semibold flex items-center">
                         Back to Home
                     </Link>

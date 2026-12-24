@@ -30,7 +30,7 @@ export default function BillLinkQR({ token }: { token: string }) {
             </span>
             <span className="min-w-0">
                 <span className="block text-[15px] font-bold">Open on your phone</span>
-                <span className="block mt-0.5 text-[13px] leading-snug text-ink/70">Scan to see the bill as the parent does, then tap &ldquo;I&apos;ve paid&rdquo;.</span>
+                <span className="block mt-0.5 text-[13px] leading-snug text-ink/70">Scan to see the bill as your customer does, then tap &ldquo;I&apos;ve paid&rdquo;.</span>
                 <a href={`/b/${token}`} target="_blank" rel="noopener noreferrer" className="press mt-2 h-9 px-3.5 rounded-full bg-white text-[13px] font-semibold inline-flex items-center gap-1.5">
                     <ExternalLink size={14} strokeWidth={2} /> Open here
                 </a>

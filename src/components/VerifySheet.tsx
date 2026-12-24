@@ -49,7 +49,7 @@ export default function VerifySheet({ items: initial, billById, onConfirm, onRej
                         <p className="mt-4 text-[22px] font-bold tracking-tight">{answered === items.length ? "All checked" : "That's all for now"}</p>
                         <p className="mt-1 text-[15px] text-muted">
                             {answered} {answered === 1 ? "payment" : "payments"} answered
-                            {answered < items.length ? `, ${items.length - answered} skipped` : ""}. Parents see it on their bill.
+                            {answered < items.length ? `, ${items.length - answered} skipped` : ""}. Customers see it on their bill.
                         </p>
                         <button type="button" onClick={close} className="press mt-6 h-13 px-8 rounded-full bg-ink text-white text-[15px] font-semibold cursor-pointer">
                             Done
